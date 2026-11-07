@@ -10,8 +10,8 @@
 
 ## 3. 项目概况
 
-- 320×180 · 瓦片 16×16 · 5 个输入动作 · 7 个碰撞层
-- 输入动作：move_left / move_right / jump / attack / pause
+- 320×180 · 瓦片 16×16 · 6 个输入动作 · 7 个碰撞层
+- 输入动作：move_left / move_right / jump / attack / block / pause
 
 ## 4. 目录约定
 

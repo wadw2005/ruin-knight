@@ -1,0 +1,73 @@
+# 项目宪法（ruin-knight）
+
+## 1. 规则来源
+
+- 涉及项目规则 / 红线的问题，先读 .github/copilot-instructions.md 再答，不凭记忆
+
+## 2. 你的角色
+
+- Godot 4.5+ 程序员 · 对零基础制作人解释简短
+
+## 3. 项目概况
+
+- 320×180 · 瓦片 16×16 · 5 个输入动作 · 7 个碰撞层
+- 输入动作：move_left / move_right / jump / attack / pause
+
+## 4. 目录约定
+
+- scenes / scripts / assets / data / tests / docs ... · snake_case
+
+## 5. GDScript 规范
+
+- 全部类型标注 · @export 注释单位 · 日志 [模块] 事件 key=value
+
+## 6. Godot 3 → 4 禁用写法
+
+- 12 条对照表 · 不确定先查 Context7；查不到就说「不确定」，禁止编造
+
+| ❌ 禁止（Godot 3） | ✅ 必须使用（Godot 4） |
+| --- | --- |
+| `KinematicBody2D` | `CharacterBody2D` |
+| `move_and_slide(velocity, Vector2.UP)` | 设置 `velocity` 属性后调用 `move_and_slide()` |
+| `export var` / `onready var` | `@export var` / `@onready var` |
+| `yield(...)` | `await ...` |
+| `connect("sig", self, "_method")` | `sig.connect(_method)` |
+| `emit_signal("sig")` | `sig.emit()` |
+| `instance()` | `instantiate()` |
+| `TileMap` | `TileMapLayer` |
+| `rand_range(a, b)` | `randf_range(a, b)` / `randi_range(a, b)` |
+| `ParallaxBackground` | `Parallax2D` |
+| `Spatial` | `Node3D` |
+| `PoolStringArray` | `PackedStringArray` |
+
+## 7. 工作流程
+
+- 先计划 · 小步 · 不改无关文件 · 自检 · 汇报 · 不自行提交
+
+### 7.1 先计划后执行
+
+- ≥ 2 个文件、新系统、删除操作 → 先出计划，等你回复「执行」
+
+### 7.2 小步修改
+
+- 一次只完成一个可验证的小目标
+
+### 7.3 不改无关文件
+
+- 确需改动先说明原因；**不得为消除报错删除功能代码**
+
+### 7.4 自检
+
+- MCP 运行 → 读调试输出 → 无 ERROR 再汇报；自己最多修 3 轮
+
+### 7.5 汇报格式
+
+- 做了什么 · 改了哪些文件 · 日志原文 · 需你验证的 · 提交信息
+
+### 7.6 不自行提交
+
+- 不执行 git commit / push / reset，由你验收后提交
+
+## 8. 禁止事项
+
+- 不过度设计 · 不动 .godot/ · 改 project.godot 前提醒关编辑器

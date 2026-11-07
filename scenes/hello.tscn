@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hello.gd" id="1_xtpkc"]
+
+[node name="Hello" type="Node2D" unique_id=1018751732]
+script = ExtResource("1_xtpkc")
+
+[node name="HelloLabel" type="Label" parent="." unique_id=1765059905]
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 40.0
+offset_bottom = 40.0
+text = "Hello, Agent!"

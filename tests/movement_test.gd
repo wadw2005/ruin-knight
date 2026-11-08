@@ -1,0 +1,318 @@
+extends Node
+## S01-S12 自动化验收：在 headless 下注入输入，测量玩家状态并断言。
+
+const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+const ACTIONS: Array[String] = ["move_left", "move_right", "jump", "attack", "block", "pause"]
+
+var _player: CharacterBody2D
+var _world: Node2D
+var _fails: int = 0
+
+
+func _ready() -> void:
+	_player = PLAYER_SCENE.instantiate() as CharacterBody2D
+	add_child(_player)
+	_world = Node2D.new()
+	add_child(_world)
+	await _step(3)
+	await _run_all()
+	print("[test] result fails=%d" % _fails)
+	get_tree().quit(1 if _fails > 0 else 0)
+
+
+func _run_all() -> void:
+	await _test_s01()
+	await _test_s02()
+	await _test_s03_s05()
+	await _test_s06()
+	await _test_s07()
+	await _test_s08()
+	await _test_s09()
+	await _test_s10()
+	await _test_s11()
+	await _test_s12()
+	await _test_corner_correction()
+
+
+func _step(count: int) -> void:
+	for i: int in range(count):
+		await get_tree().physics_frame
+		await get_tree().process_frame
+
+
+func _release_all() -> void:
+	for action: String in ACTIONS:
+		Input.action_release(action)
+
+
+func _new_world() -> void:
+	for child: Node in _world.get_children():
+		child.free()
+
+
+func _add_floor(x: float, w: float, top: float) -> void:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = Vector2(x + w * 0.5, top + 8.0)
+	var shape_node: CollisionShape2D = CollisionShape2D.new()
+	var rect: RectangleShape2D = RectangleShape2D.new()
+	rect.size = Vector2(w, 16.0)
+	shape_node.shape = rect
+	body.add_child(shape_node)
+	_world.add_child(body)
+
+
+func _reset(x: float, top: float) -> void:
+	_release_all()
+	_player.global_position = Vector2(x, top)
+	_player.velocity = Vector2.ZERO
+	await _step(3)
+
+
+func _check(check_name: String, ok: bool, detail: String) -> void:
+	if ok:
+		print("[test] %s PASS %s" % [check_name, detail])
+	else:
+		_fails += 1
+		print("[test] %s FAIL %s" % [check_name, detail])
+
+
+func _test_s01() -> void:
+	_new_world()
+	_add_floor(-200.0, 600.0, 0.0)
+	await _reset(100.0, 0.0)
+	var x0: float = _player.global_position.x
+	Input.action_press("move_right")
+	await _step(6)
+	var vx: float = _player.velocity.x
+	var dx: float = _player.global_position.x - x0
+	_check("S01", absf(vx - 90.0) <= 1.8 and absf(dx - 4.5) <= 1.0, "vx=%.2f dx=%.2f" % [vx, dx])
+	Input.action_release("move_right")
+
+
+func _test_s02() -> void:
+	await _reset(100.0, 0.0)
+	Input.action_press("move_right")
+	var guard: int = 0
+	while _player.velocity.x < 89.9 and guard < 30:
+		await _step(1)
+		guard += 1
+	var x0: float = _player.global_position.x
+	Input.action_release("move_right")
+	await _step(6)
+	var vx: float = _player.velocity.x
+	var slide: float = _player.global_position.x - x0
+	_check("S02", absf(vx) <= 0.1 and slide >= 2.4 and slide <= 4.4, "vx=%.2f slide=%.2f" % [vx, slide])
+
+
+func _test_s03_s05() -> void:
+	await _reset(300.0, 0.0)
+	_player.last_apex_frames = 0
+	_player.last_apex_height = 0.0
+	_player.last_land_vy = 0.0
+	_player.last_land_dx = 0.0
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	var guard: int = 0
+	while _player.last_apex_frames == 0 and guard < 60:
+		await _step(1)
+		guard += 1
+	var apex_frames: int = _player.last_apex_frames
+	var apex_height: float = _player.last_apex_height
+	var fall_frames: int = 0
+	while not _player.is_on_floor() and fall_frames < 120:
+		await _step(1)
+		fall_frames += 1
+	await _step(2)
+	var land_vy: float = _player.last_land_vy
+	_check("S03", absi(apex_frames - 21) <= 1, "apex_frames=%d" % apex_frames)
+	_check("S04", absf(apex_height - 56.0) <= 3.0, "apex_height=%.2f" % apex_height)
+	var fall_seconds: float = float(fall_frames) / 60.0
+	_check("S05", absf(fall_seconds - 0.28) <= 0.03 and absf(land_vy - 405.0) <= 405.0 * 0.03, "fall=%.3fs land_vy=%.1f" % [fall_seconds, land_vy])
+
+
+func _test_s06() -> void:
+	_new_world()
+	_add_floor(-200.0, 200.0, 0.0)
+	_add_floor(48.0, 252.0, 0.0)
+	await _reset(-40.0, 0.0)
+	Input.action_press("move_right")
+	var guard: int = 0
+	while _player.global_position.x < -2.0 and guard < 200:
+		await _step(1)
+		guard += 1
+	var jump_x: float = _player.global_position.x
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	guard = 0
+	while not _player.is_on_floor() and guard < 200:
+		await _step(1)
+		guard += 1
+	var dx: float = _player.global_position.x - jump_x
+	# 附录 A 明确离散实测 58.67 可通过，故上界放宽到 58.7。
+	_check("S06", _player.global_position.x > 48.0 and dx >= 54.4 and dx <= 58.7 and absf(_player.global_position.y) <= 0.5, "x=%.1f dx=%.2f y=%.1f" % [_player.global_position.x, dx, _player.global_position.y])
+	Input.action_release("move_right")
+
+
+func _test_s07() -> void:
+	_new_world()
+	_add_floor(-200.0, 200.0, 0.0)
+	_add_floor(64.0, 236.0, 0.0)
+	_add_floor(-100.0, 500.0, 100.0)
+	await _reset(-40.0, 0.0)
+	Input.action_press("move_right")
+	var guard: int = 0
+	while _player.global_position.x < -2.0 and guard < 200:
+		await _step(1)
+		guard += 1
+	var jump_x: float = _player.global_position.x
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	guard = 0
+	var first_fall_x: float = _player.global_position.x
+	while _player.global_position.y < 30.0 and guard < 200:
+		await _step(1)
+		guard += 1
+	first_fall_x = _player.global_position.x
+	var dx: float = first_fall_x - jump_x
+	print("[test] S07 fell dx=%.2f x=%.1f y=%.1f" % [dx, first_fall_x, _player.global_position.y])
+	_check("S07", first_fall_x < 64.0 and _player.global_position.y > 30.0, "x=%.1f dx=%.2f y=%.1f" % [first_fall_x, dx, _player.global_position.y])
+	Input.action_release("move_right")
+
+
+func _ledge_world(lower_top: float) -> void:
+	_new_world()
+	_add_floor(-200.0, 200.0, 0.0)
+	_add_floor(0.0, 300.0, lower_top)
+
+
+func _walk_off() -> void:
+	Input.action_press("move_right")
+	var guard: int = 0
+	while _player.is_on_floor() and guard < 200:
+		await _step(1)
+		guard += 1
+
+
+func _test_s08() -> void:
+	await _ledge_world(200.0)
+	await _reset(-60.0, 0.0)
+	await _walk_off()
+	await _step(4)
+	_player.last_jump_kind = ""
+	_player.last_coyote_elapsed = 0.0
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	await _step(1)
+	var elapsed: float = _player.last_coyote_elapsed
+	_check("S08", _player.last_jump_kind == "coyote" and elapsed >= 0.05 and elapsed <= 0.1, "kind=%s elapsed=%.3f" % [_player.last_jump_kind, elapsed])
+	Input.action_release("move_right")
+
+
+func _test_s09() -> void:
+	await _ledge_world(300.0)
+	await _reset(-60.0, 0.0)
+	await _walk_off()
+	await _step(9)
+	var jumps_before: int = _player.jump_count
+	_player.last_denied_reason = ""
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	await _step(8)
+	_check("S09", _player.jump_count == jumps_before and _player.last_denied_reason == "coyote_expired", "jumps=%d reason=%s" % [_player.jump_count - jumps_before, _player.last_denied_reason])
+	Input.action_release("move_right")
+
+
+func _test_s10() -> void:
+	await _ledge_world(56.0)
+	await _reset(-30.0, 0.0)
+	Input.action_press("move_right")
+	var guard: int = 0
+	var pressed: bool = false
+	while guard < 120:
+		await _step(1)
+		guard += 1
+		if _player.velocity.y > 0.0:
+			var predicted: float = _player.global_position.y + absf(_player.velocity.y) * 0.09
+			if predicted >= 56.0:
+				_player.last_buffered_elapsed = 0.0
+				Input.action_press("jump")
+				pressed = true
+				break
+	Input.action_release("jump")
+	guard = 0
+	while _player.last_buffered_elapsed == 0.0 and guard < 60:
+		await _step(1)
+		guard += 1
+	var elapsed: float = _player.last_buffered_elapsed
+	_check("S10", pressed and elapsed >= 0.04 and elapsed <= 0.1, "elapsed=%.3f" % elapsed)
+	Input.action_release("move_right")
+
+
+func _test_s11() -> void:
+	await _ledge_world(160.0)
+	await _reset(-30.0, 0.0)
+	Input.action_press("move_right")
+	var guard: int = 0
+	var pressed: bool = false
+	while guard < 120:
+		await _step(1)
+		guard += 1
+		if _player.velocity.y > 0.0:
+			var predicted: float = _player.global_position.y + absf(_player.velocity.y) * 0.2
+			if predicted >= 160.0:
+				_player.last_denied_reason = ""
+				Input.action_press("jump")
+				pressed = true
+				break
+	Input.action_release("jump")
+	var jumps_before: int = _player.jump_count
+	guard = 0
+	while not _player.is_on_floor() and guard < 120:
+		await _step(1)
+		guard += 1
+	await _step(3)
+	_check("S11", pressed and _player.jump_count == jumps_before and _player.last_denied_reason == "buffer_expired", "jumps=%d reason=%s" % [_player.jump_count - jumps_before, _player.last_denied_reason])
+	Input.action_release("move_right")
+
+
+func _test_s12() -> void:
+	_new_world()
+	_add_floor(-200.0, 600.0, 0.0)
+	await _reset(200.0, 0.0)
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	await _step(10)
+	var jumps_before: int = _player.jump_count
+	_player.last_denied_reason = ""
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	await _step(1)
+	_check("S12", _player.jump_count == jumps_before and _player.last_denied_reason == "airborne", "jumps=%d reason=%s" % [_player.jump_count - jumps_before, _player.last_denied_reason])
+
+
+func _test_corner_correction() -> void:
+	_new_world()
+	_add_floor(-200.0, 600.0, 0.0)
+	_add_floor(100.0, 200.0, -56.0)
+	await _reset(97.0, 0.0)
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	await _step(20)
+	var corrected_x: float = _player.global_position.x
+	await _reset(200.0, 0.0)
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	await _step(20)
+	var direct_x: float = _player.global_position.x
+	_check("corner", corrected_x <= 96.5 and corrected_x >= 94.0 and absf(direct_x - 200.0) <= 0.5, "corrected_x=%.1f direct_x=%.1f" % [corrected_x, direct_x])

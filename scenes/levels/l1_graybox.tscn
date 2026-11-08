@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://lacy5j26xyba"]
+
+[ext_resource type="Script" uid="uid://da8s3nbf0cfqd" path="res://scripts/levels/graybox_level.gd" id="1_level"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://ber1gam16gxav" path="res://scripts/camera/follow_camera.gd" id="3_camera"]
+[ext_resource type="Script" uid="uid://7qabsfhnid85" path="res://scripts/debug/fps_monitor.gd" id="4_fps"]
+
+[node name="L1Graybox" type="Node2D" unique_id=529717648]
+script = ExtResource("1_level")
+
+[node name="Player" parent="." unique_id=209272527 instance=ExtResource("2_player")]
+position = Vector2(24, 148)
+max_speed = 400.0
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=541686821]
+position = Vector2(160, 90)
+script = ExtResource("3_camera")
+
+[node name="FpsMonitor" type="Node" parent="." unique_id=1676144605]
+script = ExtResource("4_fps")

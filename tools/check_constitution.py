@@ -176,7 +176,8 @@ def check_project_settings(rep: Report) -> None:
         problems.append("viewport_width 应为 320")
     if h is None or h.group(1) != "180":
         problems.append("viewport_height 应为 180")
-    if "rendering/textures/canvas_textures/default_texture_filter" not in text:
+    m = re.search(r"^textures/canvas_textures/default_texture_filter\s*=\s*(\d+)\s*$", text, re.M)
+    if m is None or m.group(1) not in ("0", "1"):
         problems.append("建议设置 default_texture_filter=0(最近邻)/1，保持像素清晰")
     rep.check("§3 基础分辨率 320x180", not problems, "; ".join(problems))
 

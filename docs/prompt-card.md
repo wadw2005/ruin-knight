@@ -84,7 +84,7 @@ THEN  velocity.x = 90 px/s（±2 %）；日志 [player] accel_to_max speed=90.0
 2. **改了无关文件 / 看不懂它改了什么 → 回滚**（看不懂就等于没通过）。
 3. **对话太长、又开始出现 Godot 3 写法 → 交接摘要 + 新对话**（上下文脏了要换新）。
 
-## 7. Godot 4 速查（本项目）
+## 7. Godot 4 速查（本项目，完整 17 条以宪法 §6 为准）
 
 ```text
 CharacterBody2D | @export / @onready | await | sig.connect(_m) | sig.emit()
@@ -103,6 +103,8 @@ instantiate() | randf_range() | TileMapLayer | Parallax2D
 | `TileMap` | `TileMapLayer` |
 | `rand_range(a, b)` | `randf_range(a, b)` / `randi_range(a, b)` |
 | `ParallaxBackground` | `Parallax2D` |
+| `Spatial` | `Node3D` |
+| `PoolStringArray` | `PackedStringArray` |
 
 ## 8. 项目常量（粘贴用）
 

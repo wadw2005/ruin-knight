@@ -10,7 +10,7 @@
 
 ## 3. 项目概况
 
-- 320×180 · 瓦片 16×16 · 6 个输入动作 · 7 个碰撞层
+- 320×180 · 瓦片 16×16 · 6 个输入动作 · 7 个碰撞层（world / player / player_attack / enemy / enemy_attack / projectile / trigger，见 GDD §2.7）
 - 输入动作：move_left / move_right / jump / attack / block / pause
 
 ## 4. 目录约定
@@ -23,7 +23,7 @@
 
 ## 6. Godot 3 → 4 禁用写法
 
-- 12 条对照表 · 不确定先查 Context7；查不到就说「不确定」，禁止编造
+- 17 条对照表 · 不确定先查 Context7；查不到就说「不确定」，禁止编造
 
 | ❌ 禁止（Godot 3） | ✅ 必须使用（Godot 4） |
 | --- | --- |
@@ -39,6 +39,11 @@
 | `ParallaxBackground` | `Parallax2D` |
 | `Spatial` | `Node3D` |
 | `PoolStringArray` | `PackedStringArray` |
+| `KinematicBody3D` | `CharacterBody3D` |
+| `PoolVector2Array` | `PackedVector2Array` |
+| `PoolIntArray` | `PackedInt32Array` |
+| `OS.get_ticks_usec()` | `Time.get_ticks_usec()` |
+| `get_node("/root/...")` | `get_tree().current_scene`（或 `get_node_or_null`） |
 
 ## 7. 工作流程
 

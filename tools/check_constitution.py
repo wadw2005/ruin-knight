@@ -44,6 +44,9 @@ UNTYPED_VAR = re.compile(r"^(?P<indent>\s*)var\s+(?P<name>[A-Za-z_]\w*)\s*=(?!=)
 ALLOWED_UNTYPED = {"_unused"}
 
 SNAKE_CASE = re.compile(r"^[a-z][a-z0-9_]*\.(gd|tscn|tres|py|md)$")
+# §4 例外：调参面板「保存」按时间戳另存的实验存档（scripts/ui/tuning_panel.gd 生成），
+# 属于可回溯的手感测试用例，允许保留在 data/ 下。
+TUNING_SAVE = re.compile(r"^player_tuning_\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.tres$")
 
 # 检查范围
 SCAN_DIRS = ["scripts", "scenes", "data", "tests"]
@@ -135,8 +138,11 @@ def check_snake_case(rep: Report) -> None:
         if not base.exists():
             continue
         for p in sorted(base.rglob("*")):
-            if p.is_file() and p.suffix in SCAN_SUFFIXES and not SNAKE_CASE.match(p.name):
-                hits.append(p.relative_to(ROOT).as_posix())
+            if not p.is_file() or p.suffix not in SCAN_SUFFIXES:
+                continue
+            if SNAKE_CASE.match(p.name) or TUNING_SAVE.match(p.name):
+                continue
+            hits.append(p.relative_to(ROOT).as_posix())
     rep.check("§4 目录/文件 snake_case", not hits, "; ".join(hits[:10]))
 
 

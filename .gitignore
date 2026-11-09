@@ -1,3 +1,11 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# pixelize 输出与临时目录（确认后再进 assets/）
+/out/
+/tests/_tmp_pixelize/
+
+# Python
+__pycache__/
+*.pyc

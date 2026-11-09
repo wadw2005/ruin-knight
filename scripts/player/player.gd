@@ -198,7 +198,8 @@ func _post_move(pre_move_vy: float) -> void:
 		last_land_vy = absf(pre_move_vy)
 		last_land_dx = global_position.x - _jump_start_x
 		if _is_jumping:
-			print("[player] land vy=%.1f dx=%.1f" % [last_land_vy, last_land_dx])
+			var apex_text: String = ("%.2f" % last_apex_height) if _apex_logged else "unknown"
+			print("[player] land vy=%.1f dx=%.1f apex=%s" % [last_land_vy, last_land_dx, apex_text])
 		_is_jumping = false
 		_jump_used = false
 		velocity.y = 0.0

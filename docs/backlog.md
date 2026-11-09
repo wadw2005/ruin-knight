@@ -1,6 +1,6 @@
 # Ruin Knight 开发 Backlog
 
-> 版本 **v1.1** · 2026-11-08 · 依据 `docs/GDD.md` v1.3、`docs/style-bible.md` v0.3（v1.1 对齐阶段命名、阶段映射、帧数、坐标、UI 与红线）
+> 版本 **v1.2** · 2026-11-09 · 依据 `docs/GDD.md` v1.3、`docs/style-bible.md` v0.3（v1.1 对齐阶段命名、阶段映射、帧数、坐标、UI 与红线；v1.2 追加第 12 节完成记录，M1 标记已完成）
 > **前置（第 01–04 课已完成）**：环境搭建、GDD、项目宪法、风格圣经——本仓库四者均已存在，故本清单从**第 05 课**起编号，不虚构前四课的任务。
 > 全部 57 项 + 1 项可选泳道。改动优先级只需改「优先级」列，编号不复用。
 
@@ -204,3 +204,38 @@
 | **合计** | — | **57** | **50** | **6** | **1** |
 
 另：可选泳道 1 项（RK-058，P2，不计入）。
+
+---
+
+## 12. 完成记录
+
+> 规则：每完成一个里程碑，在此追加一行；**「已完成」= 该节「退出标准」全部满足，且下表证据可复跑通过**（宪法 §7：验收不过不进下一项）。
+
+| 里程碑 | 状态 | 完成日期 | 验收证据 |
+|---|---|---|---|
+| M1 灰盒 | ✅ **已完成** | 2026-11-09 | 见下 |
+| M2 美术 | ⬜ 未开始 | — | — |
+| M3 战斗 | ⬜ 未开始 | — | — |
+| M4 关卡 | ⬜ 未开始 | — | — |
+| M5 完整流程 | ⬜ 未开始 | — | — |
+| M6 发布 | ⬜ 未开始 | — | — |
+
+### M1 验收明细（2026-11-09 复跑）
+
+| 检查 | 命令 / 场景 | 结果 |
+|---|---|---|
+| 宪法自检 | `python tools/check_constitution.py` | **退出 0**，8 项全 PASS（§1/§3/§4×2/§5×2/§6/§8） |
+| RK-004 ~ RK-009 | `scenes/tests/movement_test.tscn` | `[test] result fails=0`：S01–S12 全 PASS（S03 apex=21 帧、S04 高度 58.74 px 在 56±3 内、S05 落地 vy=414.5、S08 coyote 0.083 s、S10 buffer 0.083 s、S12 `reason=airborne`），拐角修正 `corrected_x=95.0 direct_x=200.0` |
+| RK-010 ~ RK-012 | `scenes/tests/l1_traversal_test.tscn` | `[test] L1 PASS frames=2364 x=3131.9 goal=true respawns=0 camera_violations=0`；区段 S0→S8 依次触发（场景共 13 段）、2 个检查点 1080/2200 激活、低穹顶段可走可跳；稳定后 FPS=60（启动首帧 41 为加载抖动） |
+| RK-001 ~ RK-003 | `scenes/tests/scene_contract_test.tscn` | `fails=0`：viewport 320×180、窗口 1280×720、`canvas_items`+integer、纹理 Nearest；Input Map 6 动作（手柄 8 路）、`layer_names` 7 行；碰撞盒 8×14、身体 16×24、`layer=2 mask=1` |
+
+复跑命令（Godot 4.7.2，逐条串行执行）：
+
+```bash
+godot --headless --path . --quit-after 900 scenes/tests/movement_test.tscn
+godot --headless --path . --quit-after 5000 scenes/tests/l1_traversal_test.tscn
+godot --headless --path . --quit-after 600 scenes/tests/scene_contract_test.tscn
+python tools/check_constitution.py
+```
+
+**已知遗留（不阻断 M1 完成）**：`docs/audit-2026-11-08.md` 的 AUD-01（动画时长与判定时长口径）与 AUD-09（`dead`/`death` 命名）将在 M2 接入 `SpriteFrames`（RK-022）时一并生效，需在该项验收前先按审计文档拍板修法。

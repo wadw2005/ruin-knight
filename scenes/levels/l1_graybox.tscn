@@ -10,7 +10,6 @@ script = ExtResource("1_level")
 
 [node name="Player" parent="." unique_id=209272527 instance=ExtResource("2_player")]
 position = Vector2(24, 148)
-max_speed = 80.0
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=541686821]
 position = Vector2(160, 90)

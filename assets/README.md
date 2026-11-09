@@ -1,0 +1,65 @@
+# assets/ 素材目录说明
+
+> 上级依据：[`docs/style-bible.md`](../docs/style-bible.md) v0.4（像素规则）、[`docs/GDD.md`](../docs/GDD.md) v1.3（玩法数值）。
+> 本文件只说明「东西放哪、叫什么」，**像素规则一律以 style-bible 为准**。
+
+## 1. 目录与内容
+
+| 目录 | 放什么 | 命名示例 |
+| --- | --- | --- |
+| `sprites/player/` | 玩家身体动画条带（32×32 画布，身体 16×24） | `player_run_sheet_6f_32x32.png` |
+| `sprites/enemies/mossguard/` | 苔甲卫（32×32 画布，身体 24×24） | `mossguard_sweep_sheet_2f_32x32.png` |
+| `sprites/enemies/weeping_idol/` | 泣石像（32×32 画布，身体 16×20） | `weeping_idol_charge_sheet_4f_32x32.png` |
+| `sprites/enemies/moss_crow/` | 苔鸦（32×32 画布，身体 16×12） | `moss_crow_dive_sheet_2f_32x32.png` |
+| `sprites/boss/` | Boss 身体动画条带（64×64 画布，身体 48×64） | `boss_phase_shift_sheet_8f_64x64.png` |
+| `sprites/fx/` | 刀光、落点虚影、弹丸、落石、命中火花（独立精灵） | `fx_hit_spark_sheet_4f_16x16.png` |
+| `sprites/weapon/` | 独立武器/锤头/剑刃，**不并入身体帧** | `weapon_mossguard_hammer_sheet_3f_56x32.png` |
+| `sprites/props/` | 非 16×16 的场景物件：石柱 24×64、碎石平台 48×8 | `prop_temple_pillar_24x64.png` |
+| `tiles/temple/` | L1 神殿瓦片（16×16、无描边、顶行 1 px 高光） | `temple_wall_moss_a_16x16.png` |
+| `backgrounds/l1_temple/` | L1 三层视差背景，每层 320×180 可平铺（0.2/0.5/0.8） | `bg_l1_far_320x180.png` |
+| `backgrounds/l2_ruin/` | L2 三层视差背景 | `bg_l2_mid_320x180.png` |
+| `backgrounds/boss/` | Boss 场地三层视差背景 | `bg_boss_near_320x180.png` |
+| `ui/` | 血条 60×4 / 200×5、8×8 字模、菜单框、图标 | `ui_heart_full_8x8.png` |
+| `fonts/` | 像素字体文件与授权说明（来源登记到 `docs/credits.md`） | `ui_font_8x8.png` |
+| `audio/sfx/` | 18 条音效（GDD §9.3） | `sfx_parry_success.ogg` |
+| `audio/music/` | 4 首 BGM（GDD §9.4） | `bgm_l1_temple.ogg` |
+
+## 2. 命名公式（style-bible §7.2）
+
+```text
+动画条带  {subject}_{state}_sheet_{帧数}f_{帧宽}x{帧高}.png
+单帧/静物 {subject}_{variant}_{宽}x{高}.png
+瓦片      {区域}_{材质}_{变体}_{宽}x{高}.png
+特效条带  fx_{效果}_sheet_{帧数}f_{宽}x{高}.png
+武器条带  weapon_{subject}_{state}_sheet_{帧数}f_{宽}x{高}.png
+```
+
+硬规则：全小写 ASCII snake_case；文件名必须带 `_{w}x{h}`；条带必须带 `_sheet_{n}f_`；禁止空格、中文、大写、版本号、日期、作者、`final`、`v2`、`copy`；朝左不另画（运行时 `flip_h`）。
+
+## 3. 尺寸与锚点速查（style-bible §1.2）
+
+| 对象 | 帧画布 | 身体可见框 | `Sprite2D offset.y` |
+| --- | --- | --- | --- |
+| 玩家 | 32×32 | 16×24 | -16 |
+| 苔甲卫 | 32×32 | 24×24 | -16 |
+| 泣石像 | 32×32 | 16×20 | -16 |
+| 苔鸦 | 32×32 | 16×12 | 0（帧中心） |
+| Boss | 64×64 | 48×64 | -32 |
+
+固定小件：弹丸 6×6、Boss 落石 12×12、落点虚影 16/48/26 px、玩家血条 60×4、Boss 血条 200×5、石柱 24×64、碎石平台 48×8。
+
+## 4. 导入设置（style-bible §1.9）
+
+- 格式：PNG RGBA；素材 alpha 只有 0/255。
+- Filter=**Nearest**、Mipmaps=**Off**、Compress=**Lossless**；`.import` 与 PNG 成对提交。
+- 全屏 320×180、4× 整数放大；位置按整数 `round()`。
+
+## 5. 色板与入库检查
+
+- 唯一色板：`docs/palette/endesga-32.hex`（Endesga 32）；禁纯黑，描边 `#181425`。
+- 入库前跑 style-bible 附录 A「单张图 12 问」，12 个「是」才允许入库；命名自检用 §7.3 的 PowerShell 片段。
+- 占位色块不得混入本目录成品；源文件（`.aseprite`/`.psd`）一律放 `../art_source/`。
+
+## 6. 对应待办
+
+素材制作进度见 `docs/backlog.md`：RK-013 管线、RK-014~RK-021（玩家/敌人/Boss/瓦片/FX/UI）、RK-022 接入、RK-023 入库检查。

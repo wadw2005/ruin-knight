@@ -80,6 +80,7 @@ func _physics_process(_delta: float) -> void:
 		print("[player] fell respawn x=%.1f" % _checkpoint_position.x)
 		_player.global_position = _checkpoint_position
 		_player.velocity = Vector2.ZERO
+		_camera.call("reset_look_ahead")
 
 
 func is_goal_reached() -> bool:

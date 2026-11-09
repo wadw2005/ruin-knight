@@ -40,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 		print("[player] fell respawn x=%.1f" % SPAWN.x)
 		_player.global_position = SPAWN
 		_player.velocity = Vector2.ZERO
+		_camera.call("reset_look_ahead")
 
 
 func _build_backdrop() -> void:

@@ -105,8 +105,10 @@ M1 退出标准：S01–S12 可复现 ✓；L1 起点→终点不掉出世界 �
 ### 4.2 S06 的 58.7 上界现在是余量
 规格正文写 56.4±2（上界 58.4），但 `docs/specs/player-movement.md` 附录 A 允许离散实现留余量，测试上界取 58.7。半步重力后实测 dx=57.02，已落在 56.4 附近；上界之所以不下调，是为了容纳「整帧重力 + 先位移后重力」这类朴素顺序（会跑到 58.5–58.7）。**如果用户报"跳跃距离太长/太短"，先确认期望以哪段口径为准，不要直接改常量，也不要只改测试上界。**
 
-### 4.3 Sprite2D offset 符号与 style-bible 相反
-style-bible 写"脚底 = offset.y = 帧高/2 = +16（32×32 帧）"。实测 Godot 4.7：`centered=true` 时 `get_rect()` 左上 = offset - size/2。offset +16 会把帧画到节点下方 32px，**不是脚底贴原点**。M1 因此用 Polygon2D 直接画 -24..0（脚底锚点），未使用 Sprite2D。M2 接 SpriteFrames 时必须注意，否则角色会悬空/陷地。backlog 验收只查 16×24、8×14、脚贴地，已满足。
+### 4.3 Sprite2D offset 符号与 style-bible 相反（2026-11-09 已订正）
+style-bible 旧版写"脚底 = offset.y = 帧高/2 = +16（32×32 帧）"。实测 Godot 4.7：`centered=true` 时 `get_rect()` 左上 = offset - size/2。offset +16 会把帧画到节点下方 32px，**不是脚底贴原点**。M1 因此用 Polygon2D 直接画 -24..0（脚底锚点），未使用 Sprite2D。M2 接 SpriteFrames 时必须注意，否则角色会悬空/陷地。backlog 验收只查 16×24、8×14、脚贴地，已满足。
+
+**订正结论（v1.4）**：`offset.y = 帧高/2 − 脚底行号`；脚底贴帧底即 `−帧高/2`（32×32 → `-16`，Boss 64×64 → `-32`，苔鸦按帧中心 → `0`）。`docs/style-bible.md` §1.2 表格与规则 1.20、`docs/backlog.md` RK-019/RK-022 已同步改。headless 探针实测（Godot 4.7.2）：32×32 帧 `offset.y=+16` → `get_rect().end.y=32`；`-16` → `end.y=0`；64×64 `+32` → `end.y=64`，`-32` → `end.y=0`。验收断言用 `get_rect().end.y == 0`，不要凭文档数字。
 
 ### 4.4 测试几何的坑
 - RayCast2D 起点若在地板碰撞体内部（如 position.y=+1），**不会命中**，机器人会误判没地面不停乱跳并掉坑。必须从地面之上起（y=-2）向下探 8px。

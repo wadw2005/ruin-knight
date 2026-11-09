@@ -62,8 +62,8 @@ M1 退出标准：S01–S12 可复现 ✓；L1 起点→终点不掉出世界 �
 
 最近一次实测结果（可直接复现）：
 
-- movement：`fails=0`。S01 vx=90.00 dx=5.25；S02 slide=2.67；S03 apex=21；S04 height=58.74；S05 fall=0.300s vy=414.5；S06 x=56.8 dx=58.52；S07 x=59.9 dx=61.68 fell；S08 coyote=0.083；S09 coyote_expired；S10 buffered=0.083；S11 buffer_expired；S12 airborne；corner corrected_x=95.0 direct_x=200.0。
-- L1：`frames=2098 x=3132.9 goal=true respawns=0 camera_violations=0`；zone S0→S8 全触发；checkpoint 1@1080、2@2200 均 active；goal_reached x=3150。
+- movement（参数外置 + 半步重力后复跑）：`fails=0`。S01 vx=90.00 dx=5.25；S02 slide=2.67；S03 apex=21；S04 height=56.07；S05 fall=0.283s vy=402.3；S06 x=55.3 dx=57.02；S07 x=59.9 dx=61.68 fell；S08 coyote=0.083；S09 coyote_expired；S10 buffered=0.083；S11 buffer_expired；S12 airborne；corner corrected_x=95.0 direct_x=200.0。
+- L1：`frames=2108 x=3132.9 goal=true respawns=0 camera_violations=0`；zone S0→S8 全触发；checkpoint 1@1080、2@2200 均 active；goal_reached x=3150。
 - 契约：`contract fails=0`。
 - 宪法：`PASS: 全部宪法检查通过`，exit 0。
 
@@ -74,7 +74,8 @@ M1 退出标准：S01–S12 可复现 ✓；L1 起点→终点不掉出世界 �
 ### 脚本
 | 文件 | 职责 / 关键点 |
 |---|---|
-| `scripts/player/player.gd` | 玩家控制器。常量 MAX_SPEED=90、ACCELERATION=900、FRICTION=1200、AIR_ACCELERATION=700、MAX_FALL_SPEED=420、JUMP_HEIGHT=56、TIME_TO_APEX=0.35、FALL_GRAVITY_MULTIPLIER=1.6、COYOTE_TIME=0.10、JUMP_BUFFER_TIME=0.10、CORNER_CORRECTION=3；派生 JUMP_VELOCITY=320、GRAVITY_UP=914.2857、GRAVITY_DOWN=1462.857 |
+| `scripts/player/player.gd` | 玩家控制器。手感数值一律来自 `@export var tuning`（类型 `PlayerTuningRes`，preload 自 `scripts/resources/player_tuning.gd`）；脚本内不再出现 90/900/1200 等数值，跳跃参数通过 `tuning.get_jump_velocity()` / `get_jump_gravity()` / `get_fall_gravity()` 每次调用推导 |
+| `scripts/resources/player_tuning.gd` | 手感参数资源（`extends Resource`，不用 class_name，跨文件走 preload）。三组 `@export_group`：水平移动（max_speed 90 / acceleration 900 / friction 1200 / air_acceleration 700 / max_fall_speed 420）、跳跃（jump_height 56 / time_to_apex 0.35 / fall_gravity_multiplier 1.6）、容错（coyote_time 0.10 / jump_buffer_time 0.10 / corner_correction 3）；每个 `@export_range` 带单位后缀。推导：`v0=2h/t`、`g_up=v0/t`、`g_down=g_up×倍率`，均不存储 |
 | `scripts/camera/follow_camera.gd` | 水平死区 ±16；x clamp [160, room_width-160]；y = room_height/2（垂直锁定）；`target/room_width/room_height` 通过 `set()` 注入 |
 | `scripts/levels/graybox_level.gd` | L1 运行时搭建：13 段 StaticBody2D+CollisionShape2D+Polygon2D；地形 y=148/132/116，S4 116/84，S5 天花板底 68（净高 48），S7 高台 116；ZONES S0–S8；检查点 1@1080、2@2200（48px Area2D，0.30s 亮起）；终点门 Area2D@3150；y>260 重生；公开 `is_goal_reached()`、`respawn_count()` |
 | `scripts/levels/test_room.gd` | 640 宽测试房；3 格坑 160–208（坑底 top=180）；台阶 y=132@256、y=116@320 |
@@ -84,7 +85,7 @@ M1 退出标准：S01–S12 可复现 ✓；L1 起点→终点不掉出世界 �
 | `tests/scene_contract_test.gd` | 分辨率/拉伸/过滤/输入/层/玩家尺寸契约 |
 
 ### 场景
-`scenes/player.tscn`（Player：layer=2，mask=1，floor_snap_length=4；CollisionShape2D 8×14 position (0,-7)；Body Polygon2D 16×24 画在 -8,-24..8,0；Head 金色）、`scenes/levels/l1_graybox.tscn`、`scenes/levels/test_room.tscn`、`scenes/tests/{movement_test,l1_traversal_test,scene_contract_test}.tscn`。
+`scenes/player.tscn`（Player：layer=2，mask=1，floor_snap_length=4，挂 `tuning = ExtResource("res://data/player_tuning.tres")`；CollisionShape2D 8×14 position (0,-7)；Body Polygon2D 16×24 画在 -8,-24..8,0；Head 金色）、`scenes/levels/l1_graybox.tscn`、`scenes/levels/test_room.tscn`、`scenes/tests/{movement_test,l1_traversal_test,scene_contract_test}.tscn`。
 
 ### 配置
 `project.godot`：viewport 320×180；window override 1280×720；stretch mode canvas_items、scale_mode integer；`[rendering] textures/canvas_textures/default_texture_filter=0`；`[layer_names]` 7 层（world/player/player_attack/enemy/enemy_attack/projectile/trigger）；6 个 input 动作均含键盘+手柄事件；`run/main_scene=res://scenes/levels/l1_graybox.tscn`；`application/run/max_fps=60`。
@@ -94,14 +95,15 @@ M1 退出标准：S01–S12 可复现 ✓；L1 起点→终点不掉出世界 �
 ## 4. 已踩过的坑（修 bug 前先看，避免重蹈）
 
 ### 4.1 物理帧顺序决定跳跃手感
-当前 `_physics_process` 顺序：`_update_buffer → _handle_horizontal → _handle_jump_input → 记录 pre_move_vy → move_and_slide → _correct_ceiling → _apply_gravity → _post_move`。即**先位移后重力**。
+当前 `_physics_process` 顺序：`_update_buffer → _handle_horizontal → _handle_jump_input → _apply_gravity(0.5δ) → 记录 pre_move_vy → move_and_slide → _correct_ceiling → _apply_gravity(0.5δ) → _post_move`。即**半步重力（速度 Verlet）**：重力每帧调用两次、各半帧。
 
-- 若把重力放在起跳前（常见直觉顺序），实测 apex=22 帧、滞空约 0.65s、水平位移 58.5，S06 会超上界。
-- 当前顺序 apex=21、高度 58.74、落地 vy=414.5、dx=58.52。
+- 半步顺序实测 apex=21 帧、高度 56.07 px、落地 vy=402.3、dx=57.02，与解析值（56.0 / 405 / 56.4）基本重合。
+- 历史对照：改之前「整帧重力 + 先位移后重力」实测 apex=21、高度 58.74、vy=414.5、dx=58.52；把重力放在起跳前实测 apex=22 帧、滞空约 0.65s、水平位移 58.5，S06 会超上界。
+- 落地速度取**位移起点**的 `velocity.y`（第一次 `_apply_gravity` 之后），比帧首速度多半帧重力；取帧首会得到 390.1，低于 S05 的 392.9 下界——这不是手感问题，是测量口径问题。
 - `_apply_gravity` 在 `is_on_floor() and not _jump_used` 时提前 return；顶点判定用 `velocity.y >= -0.001`；落地帧 `_post_move` 把 `velocity.y=0`。
 
-### 4.2 S06 的 58.7 上界不是作弊
-规格正文写 56.4±2（上界 58.4），但 `docs/specs/player-movement.md` 附录 A 明确"离散实测 58.67 可通过"。当前实测 58.52，测试上界取 58.7 并在代码注释引用附录 A。**如果用户报"跳跃距离太长/太短"，先确认期望以哪段为准，不要直接改常量。**
+### 4.2 S06 的 58.7 上界现在是余量
+规格正文写 56.4±2（上界 58.4），但 `docs/specs/player-movement.md` 附录 A 允许离散实现留余量，测试上界取 58.7。半步重力后实测 dx=57.02，已落在 56.4 附近；上界之所以不下调，是为了容纳「整帧重力 + 先位移后重力」这类朴素顺序（会跑到 58.5–58.7）。**如果用户报"跳跃距离太长/太短"，先确认期望以哪段口径为准，不要直接改常量，也不要只改测试上界。**
 
 ### 4.3 Sprite2D offset 符号与 style-bible 相反
 style-bible 写"脚底 = offset.y = 帧高/2 = +16（32×32 帧）"。实测 Godot 4.7：`centered=true` 时 `get_rect()` 左上 = offset - size/2。offset +16 会把帧画到节点下方 32px，**不是脚底贴原点**。M1 因此用 Polygon2D 直接画 -24..0（脚底锚点），未使用 Sprite2D。M2 接 SpriteFrames 时必须注意，否则角色会悬空/陷地。backlog 验收只查 16×24、8×14、脚贴地，已满足。

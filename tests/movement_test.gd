@@ -152,7 +152,7 @@ func _test_s06() -> void:
 		await _step(1)
 		guard += 1
 	var dx: float = _player.global_position.x - jump_x
-	# 附录 A 明确离散实测 58.67 可通过，故上界放宽到 58.7。
+	# 附录 A 允许离散实现留余量：半步重力实测 57.02，上界 58.7 用来容纳朴素顺序的 58.5–58.7。
 	_check("S06", _player.global_position.x > 48.0 and dx >= 54.4 and dx <= 58.7 and absf(_player.global_position.y) <= 0.5, "x=%.1f dx=%.2f y=%.1f" % [_player.global_position.x, dx, _player.global_position.y])
 	Input.action_release("move_right")
 

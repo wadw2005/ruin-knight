@@ -2,32 +2,11 @@ extends CharacterBody2D
 ## M1 灰盒玩家控制器：地面移动、跳跃曲线、土狼时间、跳跃缓冲、拐角修正。
 ## 观测位置统一使用碰撞盒底部中点（脚底），碰撞盒 8x14 位于节点上方。
 
-## 水平手感参数：暴露到 Inspector，便于边跑边调；默认值与 M1 验收一致。
-## 水平最大速度（px/s）
-@export_range(0.0, 400.0, 1.0) var max_speed: float = 90.0
-## 地面加速度（px/s²）
-@export_range(0.0, 5000.0, 10.0) var acceleration: float = 900.0
-## 地面摩擦减速度（px/s²）
-@export_range(0.0, 8000.0, 10.0) var friction: float = 1200.0
-## 空中加速度（px/s²）
-@export_range(0.0, 5000.0, 10.0) var air_acceleration: float = 700.0
-## 最大下落速度（px/s）
-@export_range(0.0, 1200.0, 10.0) var max_fall_speed: float = 420.0
-## 土狼时间（s）
-@export_range(0.0, 0.5, 0.005) var coyote_time: float = 0.10
-## 跳跃缓冲时间（s）
-@export_range(0.0, 0.5, 0.005) var jump_buffer_time: float = 0.10
-## 拐角修正的最大水平偏移（px）
-@export_range(0.0, 8.0, 0.5) var corner_correction: float = 3.0
+## 手感参数资源（scripts/resources/player_tuning.gd）：数值全部来自该资源，本脚本不再保存。
+const PlayerTuningRes = preload("res://scripts/resources/player_tuning.gd")
 
-const JUMP_HEIGHT: float = 56.0
-const TIME_TO_APEX: float = 0.35
-const FALL_GRAVITY_MULTIPLIER: float = 1.6
-
-## 派生常量：v0 = 2h/t，g_up = v0/t，g_down = g_up * 1.6。
-const JUMP_VELOCITY: float = 2.0 * JUMP_HEIGHT / TIME_TO_APEX
-const GRAVITY_UP: float = JUMP_VELOCITY / TIME_TO_APEX
-const GRAVITY_DOWN: float = GRAVITY_UP * FALL_GRAVITY_MULTIPLIER
+## 资源默认值即 M1 验收值，见 data/player_tuning.tres。
+@export var tuning: PlayerTuningRes
 
 ## 供自动化验收读取的最近一次观测值。
 var last_jump_kind: String = ""
@@ -64,7 +43,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var grounded: bool = is_on_floor()
 	if grounded:
-		_coyote_timer = coyote_time
+		_coyote_timer = tuning.coyote_time
 		_air_elapsed = 0.0
 		_jump_used = false
 	else:
@@ -75,10 +54,13 @@ func _physics_process(delta: float) -> void:
 	_handle_horizontal(delta, grounded)
 	_handle_jump_input(grounded)
 
+	## 半步重力（速度 Verlet）：帧内先累积半帧重力再位移，位移后补另半帧，抵消离散误差。
+	_apply_gravity(delta * 0.5, grounded)
+	## 位移起点的竖直速度：落地帧用它作接触速度，比帧首速度少算半帧重力。
 	var pre_move_vy: float = velocity.y
 	move_and_slide()
 	_correct_ceiling()
-	_apply_gravity(delta, is_on_floor())
+	_apply_gravity(delta * 0.5, is_on_floor())
 	_post_move(pre_move_vy)
 
 
@@ -95,10 +77,10 @@ func _update_buffer(delta: float) -> void:
 func _handle_horizontal(delta: float, grounded: bool) -> void:
 	var dir: float = Input.get_axis("move_left", "move_right")
 	if dir != 0.0:
-		var accel: float = acceleration if grounded else air_acceleration
-		velocity.x = move_toward(velocity.x, dir * max_speed, accel * delta)
+		var accel: float = tuning.acceleration if grounded else tuning.air_acceleration
+		velocity.x = move_toward(velocity.x, dir * tuning.max_speed, accel * delta)
 		_sliding = false
-		if grounded and absf(velocity.x) >= max_speed - 0.001 and not _accel_logged:
+		if grounded and absf(velocity.x) >= tuning.max_speed - 0.001 and not _accel_logged:
 			_accel_logged = true
 			print("[player] accel_to_max speed=%.1f" % absf(velocity.x))
 	elif grounded:
@@ -107,7 +89,7 @@ func _handle_horizontal(delta: float, grounded: bool) -> void:
 			if not _sliding:
 				_sliding = true
 				_slide_start_x = global_position.x
-			velocity.x = move_toward(velocity.x, 0.0, friction * delta)
+			velocity.x = move_toward(velocity.x, 0.0, tuning.friction * delta)
 			if velocity.x == 0.0:
 				print("[player] stop slide=%.2f speed=0.0" % absf(global_position.x - _slide_start_x))
 				_sliding = false
@@ -118,8 +100,8 @@ func _apply_gravity(delta: float, grounded: bool) -> void:
 		if velocity.y > 0.0:
 			velocity.y = 0.0
 		return
-	var gravity: float = GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN
-	velocity.y = minf(velocity.y + gravity * delta, max_fall_speed)
+	var gravity: float = tuning.get_jump_gravity() if velocity.y < 0.0 else tuning.get_fall_gravity()
+	velocity.y = minf(velocity.y + gravity * delta, tuning.max_fall_speed)
 
 
 func _handle_jump_input(grounded: bool) -> void:
@@ -127,13 +109,13 @@ func _handle_jump_input(grounded: bool) -> void:
 		if _jump_used and not grounded:
 			last_denied_reason = "airborne"
 			print("[player] jump_denied reason=airborne")
-			_buffer_timer = jump_buffer_time
+			_buffer_timer = tuning.jump_buffer_time
 			_buffer_reason = "airborne"
 			_buffer_denial_logged = true
 		else:
-			_buffer_timer = jump_buffer_time
+			_buffer_timer = tuning.jump_buffer_time
 			_buffer_denial_logged = false
-			if _air_elapsed < coyote_time + 0.08:
+			if _air_elapsed < tuning.coyote_time + 0.08:
 				_buffer_reason = "coyote_expired"
 			else:
 				_buffer_reason = "buffer_expired"
@@ -145,7 +127,7 @@ func _handle_jump_input(grounded: bool) -> void:
 				_buffer_timer = 0.0
 
 	if _buffer_timer > 0.0 and grounded and not _jump_used:
-		var elapsed: float = jump_buffer_time - _buffer_timer
+		var elapsed: float = tuning.jump_buffer_time - _buffer_timer
 		_do_jump("buffered")
 		last_buffered_elapsed = elapsed
 		print("[player] jump_buffered elapsed=%.3f" % elapsed)
@@ -153,7 +135,7 @@ func _handle_jump_input(grounded: bool) -> void:
 
 
 func _do_jump(kind: String) -> void:
-	velocity.y = -JUMP_VELOCITY
+	velocity.y = -tuning.get_jump_velocity()
 	_jump_used = true
 	_is_jumping = true
 	_apex_logged = false
@@ -164,7 +146,7 @@ func _do_jump(kind: String) -> void:
 	last_apex_frames = 0
 	last_apex_height = 0.0
 	jump_count += 1
-	print("[player] jump_start v0=%.1f kind=%s" % [JUMP_VELOCITY, kind])
+	print("[player] jump_start v0=%.1f kind=%s" % [tuning.get_jump_velocity(), kind])
 	if kind == "coyote":
 		last_coyote_elapsed = _air_elapsed
 		print("[player] jump_coyote elapsed=%.3f" % _air_elapsed)
@@ -173,7 +155,7 @@ func _do_jump(kind: String) -> void:
 func _correct_ceiling() -> void:
 	if not is_on_ceiling():
 		return
-	var steps: int = int(roundf(corner_correction))
+	var steps: int = int(roundf(tuning.corner_correction))
 	for step: int in range(1, steps + 1):
 		for direction: float in [1.0, -1.0]:
 			var offset: float = float(step) * direction

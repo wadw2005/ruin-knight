@@ -229,6 +229,8 @@
 | RK-010 ~ RK-012 | `scenes/tests/l1_traversal_test.tscn` | `[test] L1 PASS frames=2364 x=3131.9 goal=true respawns=0 camera_violations=0`；区段 S0→S8 依次触发（场景共 13 段）、2 个检查点 1080/2200 激活、低穹顶段可走可跳；稳定后 FPS=60（启动首帧 41 为加载抖动） |
 | RK-001 ~ RK-003 | `scenes/tests/scene_contract_test.tscn` | `fails=0`：viewport 320×180、窗口 1280×720、`canvas_items`+integer、纹理 Nearest；Input Map 6 动作（手柄 8 路）、`layer_names` 7 行；碰撞盒 8×14、身体 16×24、`layer=2 mask=1` |
 
+> **2026-11-09 追加：手感参数外置 + 半步重力复跑**（`PlayerTuning` 资源 + `_physics_process` 重力拆两半帧）。`movement fails=0`，变化项：S04 height=**56.07**、S05 fall=**0.283s** vy=**402.3**、S06 dx=**57.02**；L1 `frames=2108 x=3132.9 goal=true respawns=0 camera_violations=0`；契约 `fails=0`；宪法 exit 0。上表 2364 帧、58.74 px、414.5 等为**改前历史记录，按原样保留不覆盖**；本行是新的复跑口径。
+
 复跑命令（Godot 4.7.2，逐条串行执行）：
 
 ```bash

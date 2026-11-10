@@ -4,6 +4,7 @@
 > 规则来源：`docs/style-bible.md` §10.1 / §10.3。
 
 - 入库文件名：（例 `player_run_sheet_6f_32x32.png`）
+- 原图：（例 `20261112_pixellab_player_run_v1.png`，多张用逗号分隔，命名见 `../README.md`）
 - 生成日期：（YYYY-MM-DD）
 - 工具 / 模型 / 版本：
 - 种子：

@@ -18,6 +18,40 @@
 | `ui/` | 血条、字模、菜单源文件 |
 | `prompts/` | 每张 AI 生成图的记录（见下） |
 
+## 原始图命名
+
+原图也要名字，否则三个月后分不清哪张是哪次抽的。
+
+```
+<日期>_<工具>_<对象>_<动作>_v<版本>.png
+```
+
+| 字段 | 取值 | 说明 |
+| --- | --- | --- |
+| `日期` | `YYYYMMDD` | 生成当天，8 位不加分隔 |
+| `工具` | `pixellab` / `chatgpt` / `aseprite` / … | 小写，不带版本号与空格 |
+| `对象` | `player` / `mossguard` / `weeping_idol` / `moss_crow` / `boss` / `temple` / … | **沿用 style-bible §7.2 的 subject 词表**，别自成一套 |
+| `动作` | `idle` / `run` / `attack` / `gameover` / `concept` / `parallax_l1` / … | 小写 snake_case |
+| `版本` | `v1` / `v2` / … | 同参数重抽 +1；换提示词也 +1，不覆盖旧图 |
+
+例：`20261020_chatgpt_knight_concept_v1.png`、`20261112_pixellab_player_run_v1.png`
+
+这套只约束 `art_source/` 里的原图。`assets/` 成品仍走 style-bible §7.2 公式（`{subject}_{state}_sheet_{帧数}f_{帧宽}x{帧高}.png`），两套不要混用。
+
+## 原图 → 成品
+
+```
+art_source/sprites/player/20261112_pixellab_player_run_v1.png      ← 原图，未加工，名字按上表
+art_source/prompts/player_run_sheet_6f_32x32.md                    ← 记录按「成品名」建，正文引用原图文件名
+        ↓  python tools/pixelize.py … --target 16x24 --canvas 32x32
+assets/sprites/player/player_run_sheet_6f_32x32.png                ← 成品，进 SpriteFrames
+```
+
+- 记录文件名用**成品名**（`prompts/{入库文件名去掉 .png}.md`，见 `prompts/_template.md`）；原图文件名写在记录的「原图」一行，一张成品可以对应多张原图。
+- 原图**不删**：重生成要花额度，它是“当时抽中了什么”的唯一证据。
+- 没跑过 `pixelize.py` 的原图**不得**进 `assets/`——抗锯齿边缘与板外色会让 `bad≠0`。
+- 机械自检：`python tools/check_art_source.py`（退出码 0 才提交）。
+
 ## AI 生成记录（style-bible §10.1）
 
 每张生成图在 `prompts/` 留一份记录，字段照 [`prompts/_template.md`](prompts/_template.md)：模型名、版本、日期、完整提示词、种子、后处理步骤、最终入库文件名。

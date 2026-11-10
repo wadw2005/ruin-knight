@@ -1,0 +1,13 @@
+{
+  "name": "@ruin-knight/pixellab-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PixelLab MCP (visual) bundle for DSH — pixel art generation for M2",
+  "type": "module",
+  "files": ["cordis.patch.yml"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

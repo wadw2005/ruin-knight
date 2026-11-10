@@ -1,0 +1,26 @@
+# PixelLab MCP —— 视觉生成（像素美术），M2 专用
+#
+# 远程 streamable-http：https://api.pixellab.ai/mcp
+# 工具会以 mcp__pixellab__<name> 出现，共 107 个。
+#
+# 安装（不要手改主 profile 的 cordis.patch.yml，走插件管理器）：
+#   plugin_manager(action="install_bundle", target="<本目录绝对路径>")
+#
+# 令牌：把下面 <PIXELLAB_API_TOKEN> 换成你的 key。
+#   - 不要把这个文件填好的版本提交到 git（见 ../README.md）。
+#   - 另一种写法（未实测）：headers 下改用  Authorization: !!js `Bearer ${process.env.PIXELLAB_API_TOKEN}`
+#     好处是 key 只存在系统环境变量里，仓库永远是占位符。
+
+- insert:
+    - id: mcp-pixellab
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: pixellab
+        transport: streamable-http
+        url: https://api.pixellab.ai/mcp
+        headers:
+          Authorization: Bearer <PIXELLAB_API_TOKEN>
+        # 骨骼动画 / 多帧角色生成常常超过默认 60 s。
+        toolCallTimeoutMs: 300000
+        # 启动即校验令牌，配错时当场报错而不是每次调用才失败。
+        failOnStartupError: true

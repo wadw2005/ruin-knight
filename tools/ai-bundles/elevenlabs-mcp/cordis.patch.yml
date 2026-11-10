@@ -1,0 +1,35 @@
+# ElevenLabs MCP —— 音频（音效 + BGM），M5 / 第 12 课用，M2 期间保持禁用
+#
+# 本地 stdio：uvx elevenlabs-mcp
+# 工具会以 mcp__elevenlabs__<name> 出现（text_to_sound_effects /
+# compose_music / check_subscription 等）。
+#
+# 安装前先准备：
+#   1) 装 uv（uvx 是它的命令行）：winget install astral-sh.uv
+#   2) 填 key：https://elevenlabs.io 免费档 10000 credits/月
+#   3) 建好 art_source/audio/（当前仓库里还没有这个目录）
+# 安装：plugin_manager(action="install_bundle", target="<本目录绝对路径>")
+#   装完立刻 plugin_manager(action="set_bundle", target="<包名>", enabled=false)，
+#   到 M5 再 enabled=true —— 这样 M2 期间既不占上下文、也不每次启动报警。
+#
+# M5 才会用到的文件命名/响度/循环点验收脚本还没写，别提前生成东西。
+
+- insert:
+    - id: mcp-elevenlabs
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: elevenlabs
+        transport: stdio
+        command: uvx
+        args: ['elevenlabs-mcp']
+        env:
+          ELEVENLABS_API_KEY: '<ELEVENLABS_API_KEY>'
+          # 让生成的文件直接落进仓库，而不是桌面。目录要先存在。
+          # ELEVENLABS_MCP_BASE_PATH: 'C:\Users\zhangxian\Documents\ruin-knight\art_source\audio'
+        # compose_music 一首 90 s 曲目可能跑很久。
+        toolCallTimeoutMs: 300000
+        failOnStartupError: true
+
+# 备用启动方式（本机没有 uvx、或想用固定 Python 环境时，改用 pip 安装后换成这个）：
+#   command: python
+#   args: ['-m', 'elevenlabs_mcp']

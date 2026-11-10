@@ -1,0 +1,13 @@
+{
+  "name": "@ruin-knight/elevenlabs-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ElevenLabs MCP (audio) bundle for DSH — SFX and BGM for M5",
+  "type": "module",
+  "files": ["cordis.patch.yml"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

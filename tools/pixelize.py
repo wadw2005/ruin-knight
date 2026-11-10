@@ -90,6 +90,7 @@ class Config:
     bg: str
     alpha_threshold: int
     min_island: int
+    outline: tuple[int, int, int] | None
     canvas: tuple[int, int] | None
     anchor: str
     preview: bool
@@ -147,6 +148,8 @@ class Report:
     semi_alpha: int = 0
     islands_removed: int = 0
     islands_removed_px: int = 0
+    outline_px: int = 0
+    outline_gaps: int = 0
     trimmed: tuple[int, int] = (0, 0)
     warnings: list[str] = field(default_factory=list)
     elapsed_ms: int = 0
@@ -695,6 +698,40 @@ def drop_islands(small: np.ndarray, min_area: int) -> tuple[np.ndarray, int, int
 
 
 # ---------------------------------------------------------------------------
+# 6b. 闭合外轮廓（style-bible §4.1：1 px #181425 闭合外轮廓）
+# ---------------------------------------------------------------------------
+
+
+def silhouette_ring(solid: np.ndarray) -> np.ndarray:
+    """不透明像素里，4 邻域含透明（或已出画布边）的那一圈。"""
+    if not solid.any():
+        return np.zeros_like(solid)
+    pad = np.zeros((solid.shape[0] + 2, solid.shape[1] + 2), dtype=bool)
+    pad[1:-1, 1:-1] = solid
+    inner = (
+        pad[1:-1, 1:-1] & pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]
+    )
+    return solid & ~inner
+
+
+def close_outline(
+    small: np.ndarray, color: Sequence[int] | None
+) -> tuple[np.ndarray, int]:
+    """把轮廓那一圈涂成描边色；只改 RGB，不动 alpha。返回 (新图, 改动像素数)。"""
+    if color is None:
+        return small, 0
+    ring = silhouette_ring(small[:, :, 3] > 0)
+    if not ring.any():
+        return small, 0
+    out = small.copy()
+    target = np.array([int(c) for c in color], dtype=np.uint8)
+    before = out[:, :, :3][ring]
+    changed = int((before != target).any(axis=1).sum())
+    out[:, :, :3][ring] = target
+    return out, changed
+
+
+# ---------------------------------------------------------------------------
 # 7. 放入画布
 # ---------------------------------------------------------------------------
 
@@ -745,17 +782,26 @@ def trim_transparent_edges(small: np.ndarray) -> tuple[np.ndarray, tuple[int, in
 # ---------------------------------------------------------------------------
 
 
-def verify(img: np.ndarray, palette: np.ndarray) -> dict:
-    """硬验收：调色板外色数 = 0，半透明像素 = 0。"""
+def verify(
+    img: np.ndarray, palette: np.ndarray, outline: Sequence[int] | None = None
+) -> dict:
+    """硬验收：调色板外色数 = 0，半透明像素 = 0；顺带数轮廓缺口。"""
     a = img[:, :, 3]
     opaque = a == 255
     pal_set = {tuple(int(v) for v in c) for c in palette.tolist()}
     rgb = img[:, :, :3][opaque]
     bad = sum(1 for px in rgb.tolist() if tuple(int(v) for v in px) not in pal_set)
     semi = int(((a > 0) & (a < 255)).sum())
+    gaps = 0
+    if outline is not None:
+        ring = silhouette_ring(a > 0)
+        if ring.any():
+            target = np.array([int(c) for c in outline], dtype=np.uint8)
+            gaps = int((img[:, :, :3][ring] != target).any(axis=1).sum())
     return {
         "palette_bad": bad,
         "semi_alpha": semi,
+        "outline_gaps": gaps,
         "size": (int(img.shape[1]), int(img.shape[0])),
         "colors_out": int(len(np.unique(rgb.reshape(-1, 3), axis=0))) if rgb.size else 0,
     }
@@ -851,6 +897,8 @@ def process_one(path: Path, cfg: Config, palette: np.ndarray) -> Report:
     rep.islands_removed = comps
     rep.islands_removed_px = px
 
+    small, rep.outline_px = close_outline(small, cfg.outline)
+
     canvas = cfg.canvas if cfg.canvas is not None else (int(small.shape[1]), int(small.shape[0]))
     placed, offset = place(small, canvas, cfg.anchor)
     rep.canvas = canvas
@@ -858,9 +906,10 @@ def process_one(path: Path, cfg: Config, palette: np.ndarray) -> Report:
     rep.offset = offset
     rep.target = cfg.target
 
-    stats = verify(placed, palette)
+    stats = verify(placed, palette, cfg.outline)
     rep.palette_bad = int(stats["palette_bad"])
     rep.semi_alpha = int(stats["semi_alpha"])
+    rep.outline_gaps = int(stats["outline_gaps"])
     rep.colors_out = int(stats["colors_out"])
     if stats["size"] != canvas:
         raise PixelizeError(f"输出尺寸 {stats['size']} 与画布 {canvas} 不符")
@@ -965,6 +1014,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         help="删除面积 < N 的孤立块；1 = 关闭（默认 1）",
     )
+    p.add_argument(
+        "--outline",
+        default="#181425",
+        help="外轮廓色 #RRGGBB；none 关闭（style-bible §4.1，默认 #181425）",
+    )
     p.add_argument("--canvas", default="auto", help="最终帧画布，例 32x32")
     p.add_argument(
         "--anchor",
@@ -1002,6 +1056,12 @@ def build_config(args: argparse.Namespace) -> Config:
     target = None if str(args.target).lower() == "auto" else parse_size(args.target)
     canvas = None if str(args.canvas).lower() == "auto" else parse_size(args.canvas)
 
+    outline: tuple[int, int, int] | None
+    if str(args.outline).lower() in ("none", "off", ""):
+        outline = None
+    else:
+        outline = parse_hex_color(args.outline)
+
     if not 0 <= args.alpha_threshold <= 255:
         raise PixelizeError(f"--alpha-threshold 必须在 0..255：{args.alpha_threshold}")
     if args.min_island < 0:
@@ -1014,6 +1074,7 @@ def build_config(args: argparse.Namespace) -> Config:
         bg=args.bg,
         alpha_threshold=args.alpha_threshold,
         min_island=args.min_island,
+        outline=outline,
         canvas=canvas,
         anchor=args.anchor,
         preview=bool(args.preview),

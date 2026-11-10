@@ -22,5 +22,6 @@
           Authorization: Bearer <PIXELLAB_API_TOKEN>
         # 骨骼动画 / 多帧角色生成常常超过默认 60 s。
         toolCallTimeoutMs: 300000
-        # 启动即校验令牌，配错时当场报错而不是每次调用才失败。
-        failOnStartupError: true
+        # 故意保持 false：令牌失效时只是工具报 401，不会连累整个 profile 加载失败。
+        # 内置值是 true——那意味着令牌一坏就打不开 DSH，改不回来，别用。
+        failOnStartupError: false

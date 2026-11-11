@@ -80,17 +80,18 @@
     已不是有效判据（防止「肉堆」的职责由 L1 + L5 + L3 覆盖），故**从硬下限降为记录项**，待用户确认。
     L5（f4 填黑可辨）判「边缘通过」：14 px 高，靠头盔隆起读作「侧向倒地的身躯」。
 11. **短剑武器层（10 条 48×32 条带，28 帧）不是 AI 生成**：由 `out/weapon/sword.py` 按几何常量
-    （沿轴 19.0 px；内描边后逐帧 bbox 对角 18–19 px）逐角度光栅化，`out/weapon/gen_weapon.py` 用「逐帧握点/角度表」摆放，
+    （柄尾到顶点沿轴 20.5 px；内描边后逐帧 bbox 15–20 px）逐角度光栅化，`out/weapon/gen_weapon.py` 用「逐帧握点/角度表」摆放，
     8× 超采样 → `Image.BOX` 降采样 → 最近标签归类（alpha<110）→ **剪影边界像素刷 1 px `#181425`（内描边）**，只用 5 色。
-    内描边会把 1 px 宽的剑尖整段刷黑（读作平头砍刀）——这是最初版 v1 的固有行为，回退后重新存在，已在记录 §3 第 7、12 条记明。
+    刀身末端 3.5 px 为**锥形收尖**（顶点外移 1.5 px，即 `TIP_LEN=3.5` / `TIP_OVER=1.5`），因此 32 px 下是尖头而非平口；
+    收尖只改刀身末端，握点/角度/层级与最初版 v1 相同（记录 §3 第 13 条，选型见 `out/weapon/tip_zoom_v9.png`）。
     与身体帧对齐靠**画布居中**：身体帧贴在 48 宽武器画布的 x8–39，两精灵都用 `centered=true` + `offset=(0,-16)`，
     中心边界都是 24.0，**不需要任何运行时偏移**（与 `fx_slash_*` 刀光同一套约定，先例见 attack_1 记录 :68）。
     这 28 帧**不计入 GDD:662 的 122 帧总账**（武器是身体帧的附属图层，不在 GDD 动画表内）；
     `death` 4 帧按 D3 不出剑，`hurt` 保留剑。
     **绘制层级只有一层：短剑画在身体之下**（场景里武器精灵先 `add_child`，或 `z_index` 更低），身体剪影永远完整；
-    单层下每帧可见剑像素 20%–82%（`out/weapon/stats_v1.py` 实测），最低的是 attack_3 f1（20%）与 attack_2 f1（31%）
+    单层下每帧可见剑像素 31%–87%（`out/weapon/stats_tip.py` 实测），最低的是 attack_3 f1（31%）与 attack_2 f1（34%）
     ——这两帧「过肩背剑」被头盔吞掉大半，是 v1 原样。`idle` 4 帧、`run` 6 帧用**同一张剑图**（剑不随呼吸/手臂动），
-    也是 v1 原样。
+    也是 v1 原样，尚未处理。
     **2026-11-12 回退（当前有效）**：用户先要求「改回第一版」，随后「改回最初的版本，刚才修了两次，现在撤回到没修的版本」
     → v2–v5 的修正全部撤销（外描边环 + 尖端收尖、idle/run 逐帧握点、v3 逐帧双层、v5 握点外移到 x=20..23 与蓄力改举剑）。
     执行方式：从历史复原 v1 的 `sword.py`（L=14.0 / HALF_W=2.2 / 内描边 / alpha 阈值 110）与 v1 握点表，重放生成，
@@ -116,4 +117,5 @@
 | 2026-11-12 | RK-015b 武器层 **v3（逐帧双层）** | 用户反馈「run 的 5、6 帧手摆出来时层级在剑之上，剑被手盖住」。单层武器无法同时满足「过肩蓄力被头盔遮住」与「持剑压住手」，改为同贴图挂 `weapon_back`/`weapon_front` 两精灵、逐帧只显其一（back 仅 attack_1 f1 / attack_2 f1 / attack_3 f1）；验收场景 `accept_weapon.gd` 加 `ORDERS` 表 + `_sync_weapon_order()`，帧下标签标 `[back]`/`[front]`、状态栏 `sword=on/back|front`；截图 `out/verify/accept_weapon_run_f5_layer.png`、`run_f6_layer.png`、`attack1_f1_back.png`、`attack3_f1_back.png` |
 | 2026-11-12 | RK-015b 武器层 **v2（修剑锋 + idle/run 加动作）** | 用户反馈「attack_1 f1、attack_3 f1/f5、block f1、jump_fall、hurt、idle、run 的剑没有剑锋，像砍刀」「idle/run 剑不动」。改内描边→**外描边环** + 刀身收尖（3.6 px 渐收，阈值 110→60），全角度读作尖头；idle 逐帧 1 px 呼吸、run 逐帧 1 px 纵/横移 + 32°–38° 摆动；色数仍 5、`bad=0`/`gaps=0`/`semi=0`；条带 md5 已换新（见记录 §6），引擎截图 `out/verify/accept_weapon_run_v2_f2.png` 等 4 张 |
 | 2026-11-12 | RK-015b 武器层 **v5（整层回到身体之下 + 握点外移 + 蓄力改举剑）** | 用户原话「现在改的所有的动作全部都是剑在上面，覆盖了身体」→ 撤回 v3 的双层/全 front，恢复**单层、剑永远在身体之下**（场景里武器精灵先 `add_child`）。剑的可读性改由几何解决：握点整体外移到身体前缘 x=20..23，单层下每帧可见剑像素 52%–79%（`out/weapon/vis_all.py`）；run f5/f6 改 (21,20,28)/(20,20,28) 修好手盖剑；蓄力帧 attack_1 f1 / attack_2 f1 / attack_3 f1–f2 由「过肩背剑」改「举剑」（21,18,300 / 21,18,300 / 21,17,310 / 22,16,315），可见 60%/59%/63%/63%。10 条条带 md5 全部换新（idle `3801b1c6dc92fbeecb3ee1132aa5d22b`、run `7edb3cedf7ab727855d1ce69ae56c5fe`、attack_1 `3ec9fbacd2a9cffc051eead4964a38c2`、attack_2 `fcd83d61ee0fbad67aa1d8c5f8785ae0`、attack_3 `9db169e4c32ee549b1236630ce348220`、block `b3e44d16bbef645d7612f7294f807d6e`、parry `aa49b10b647e1da3be5c6bd311c3d945`、jump_rise `f37fb1f96be85e1250efcdfe484baca9`、jump_fall `347f5eee8c5fb0e8b22646ce3e72a1f3`、hurt `98855d59ba5d02de9edbd6051c64e34b`）；引擎截图 `out/verify/accept_weapon_*_v5.png` 8 张 |
-| 2026-11-12 | RK-015b 武器层 **v6 = 回退到最初版 v1（当前有效）** | 用户先「改回第一版」，随后「改回最初的版本，刚才修了两次，现在撤回到没修的版本」→ v2–v5 修正全部撤销：恢复 `out/weapon/sword.py` 的 v1 版本（L=14.0、HALF_W=2.2、**内描边**、alpha 阈值 110）与 v1 握点表（idle/run 同图复制 18,19,35；jump_rise 18,18,25；jump_fall 18,19,40；hurt 17,19,45；attack_1 14,19,225 / 21,20,0 / 20,19,40；attack_2 15,19,250 / 21,16,340 / 21,20,20；attack_3 18,18,225 / 18,16,268 / 21,17,310 / 21,19,20 / 18,19,35；block 21,19,270 / 22,19,275；parry 21,16,300 / 21,18,330），重放生成并逐条比对首次交付 md5 **10/10 一致**后覆盖入库（idle `ddc88425…`、run `cdd6d73e…`、attack_1 `ecda2ae9…`、attack_2 `efc59679…`、attack_3 `6aac608a…`、block `a6f59228…`、parry `b434287c…`、jump_rise `2f28adb0…`、jump_fall `1ce54a6f…`、hurt `06994821…`）。代价（已知、待用户决定是否再修）：剑尖重回平头、idle/run 剑完全静止、run f5/f6 与蓄力帧被手/头盔压住（可见 20%–82%，`out/weapon/stats_v1.py`）；记录已同步改写 |
+| 2026-11-12 | RK-015b 武器层 **v6 = 回退到最初版 v1** | 用户先「改回第一版」，随后「改回最初的版本，刚才修了两次，现在撤回到没修的版本」→ v2–v5 修正全部撤销：恢复 `out/weapon/sword.py` 的 v1 版本（L=14.0、HALF_W=2.2、**内描边**、alpha 阈值 110）与 v1 握点表（idle/run 同图复制 18,19,35；jump_rise 18,18,25；jump_fall 18,19,40；hurt 17,19,45；attack_1 14,19,225 / 21,20,0 / 20,19,40；attack_2 15,19,250 / 21,16,340 / 21,20,20；attack_3 18,18,225 / 18,16,268 / 21,17,310 / 21,19,20 / 18,19,35；block 21,19,270 / 22,19,275；parry 21,16,300 / 21,18,330），重放生成并逐条比对首次交付 md5 **10/10 一致**后覆盖入库（idle `ddc88425…`、run `cdd6d73e…`、attack_1 `ecda2ae9…`、attack_2 `efc59679…`、attack_3 `6aac608a…`、block `a6f59228…`、parry `b434287c…`、jump_rise `2f28adb0…`、jump_fall `1ce54a6f…`、hurt `06994821…`）。代价（已知、待用户决定是否再修）：剑尖重回平头、idle/run 剑完全静止、run f5/f6 与蓄力帧被手/头盔压住（可见 20%–82%，`out/weapon/stats_v1.py`）；记录已同步改写 |
+| 2026-11-12 | RK-015b 武器层 **剑尖收尖（当前有效，只改刀身末端）** | 用户「先完成剑尖收尖」→ 保持 v1 的握点/角度/层级/idle-run 动作不变，只把矩形刀身末端改为锥形：`TIP_LEN=3.5`、顶点外移 `TIP_OVER=1.5`，刀身拆成 `quad u=1.0..10.5` + 两个三角形 `(10.5,±2.2)->(15.5,0)`，光栅化与内描边流程不变。选型实测（`out/weapon/tip_variants_v6.png`、`tip_zoom_v7..v9.png` 28× 近看）：外描边环虽尖但整剑加粗 1 px（弃）；纯收尖 `over=0` 会缩短 bbox 1–2 px；最终 8 个代表角度 bbox 与 v1 相差 ≤1 px（`out/weapon/cmp_over.py`）。逐帧 bbox 15–20 px、5 色、无越界/裁切（`out/weapon/finalize_tip.py` 逐像素白名单扫描 `PROBLEMS: []`），可见剑像素 31%–87%。10 条条带 md5 换新（idle `0da26113…`、run `43638980…`、attack_1 `e6ee3340…`、attack_2 `5631b7e2…`、attack_3 `bc30a1c6…`、block `69b0145e…`、parry `a9728878…`、jump_rise `b0887970…`、jump_fall `d846727b…`、hurt `1d7b00e9…`），`gen_weapon.py` 的 `EXP` 已同步、重放 `all_match True`；引擎截图 `out/verify/accept_tip_*.png` 6 张 |

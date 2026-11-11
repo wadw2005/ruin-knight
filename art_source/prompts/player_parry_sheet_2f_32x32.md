@@ -109,7 +109,7 @@ action: guard stance, fist raised in front of the face, braced legs
 | 帧间关系 | parry f1 − block f1 剪影差 47、− block f2 剪影差 49（**状态切换、非像素复制**，仅作参考）；parry f2 − f1 剪影差 61（动画内部连续帧） |
 | md5 | 身体 `290451592262b3dd853f0059bec1733e`；火花 `9def64a6cdb509579a5de48a6ca6f19e`；原图 `366e9b4ed48e11d760fc7020e485e8bf` |
 | 引擎内实播 | `out/verify/preview_guard.tscn`（2026-11-11）：2f@12 fps **非循环**（播完停在 f2）、block→parry 硬切、火花随帧同步；截图 `out/verify/preview_guard_parry_f1.png`（f1 峰值）、`preview_guard_parry_f2.png`（余辉） |
-| 用户验收 | 待验收 |
+| 用户验收 | 2026-11-11 通过（原话「人工验收通过」）；镜像对称 <0.80 按下方豁免依据逐帧放行；引擎内实播中列曾出现空框，已确认是预览脚本复用右列精灵所致、已修（`out/verify/preview_guard_machine_parry.png`） |
 
 ### 镜像对称 ≥0.80 的豁免依据
 

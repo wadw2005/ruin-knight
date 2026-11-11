@@ -92,7 +92,7 @@ action: guard stance, fist raised in front of the face, braced legs
 | 帧间关系 | f2 相对 f1 最大关节位移 0.9 px（§6.6 呼吸 ≤1 px），剪影差 10 px |
 | md5 | 条带 `c9ed8387ea8b337eb99ff0f8038f28d8`；原图 `728121b367398f0f8f0c950c8b403c49` |
 | 引擎内实播 | `out/verify/preview_guard.tscn`（2026-11-11）：2f@8 fps 循环、脚底 y31 与地面线重合、身体落在 16×24 绿框内；截图 `out/verify/preview_guard_live.png` |
-| 用户验收 | 待验收 |
+| 用户验收 | 2026-11-11 通过（原话「人工验收通过」）；镜像对称 <0.80 按下方豁免依据逐帧放行 |
 
 ### 镜像对称 ≥0.80 的豁免依据
 

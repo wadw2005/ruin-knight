@@ -12,8 +12,8 @@
 | --- | --- | --- | --- |
 | `attack_1_windup` / `_active` / `_recover` | 0.08 / 0.06 / 0.16 | s | 轻击 1 |
 | `attack_2_windup` / `_active` / `_recover` | 0.08 / 0.06 / 0.16 | s | 轻击 2 |
-| `attack_3_windup` / `_active` / `_recover` | 0.12 / 0.08 / 0.22 | s | 轻击 3 |
-| `attack_damage` | 10 / 10 / 15 | HP | 三段伤害，合计 35 |
+| `attack_3_windup` / `_active` / `_recover` | 0.12 / 0.08 / 0.22 | s | 重击 |
+| `attack_damage` | 8 / 9 / 18 | HP | 三段伤害，合计 35；第三段为重击（第一段的 2.25 倍） |
 | `combo_window` | 0.20 | s | 判定结束后仍可接下一段的时间 |
 | `attack_buffer` | 0.08 | s | 硬直结束前的预输入保留 |
 | `hitbox` | 18×14 / 18×14 / 22×18 | px | 前向偏移 9 px |
@@ -63,7 +63,7 @@
 
 #### C01 三段连击合计 35
 GIVEN 玩家贴脸面对苔甲卫（HP 40），连按 `attack` 三次
-THEN 40 → 30 → 20 → 5；日志三行 `[player] combat event=hit damage=10/10/15`
+THEN 40 → 32 → 23 → 5；日志三行 `[player] combat event=hit damage=8/9/18`
 
 #### C02 连段窗口 0.20 s
 GIVEN 第一段判定结束（0.14 s 时点）

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dy45gyvegsl1u"
-path="res://.godot/imported/player_walk_sheet_7f_32x32.png-76402931fa36dc9fcbfa4d7362d7c1fc.ctex"
+uid="uid://cgffutspqbuq2"
+path="res://.godot/imported/player_attack_1_sheet_3f_32x32.png-2a9b4a085bdc66387937a646a6a77c8b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/player/player_walk_sheet_7f_32x32.png"
-dest_files=["res://.godot/imported/player_walk_sheet_7f_32x32.png-76402931fa36dc9fcbfa4d7362d7c1fc.ctex"]
+source_file="res://assets/sprites/player/player_attack_1_sheet_3f_32x32.png"
+dest_files=["res://.godot/imported/player_attack_1_sheet_3f_32x32.png-2a9b4a085bdc66387937a646a6a77c8b.ctex"]
 
 [params]
 

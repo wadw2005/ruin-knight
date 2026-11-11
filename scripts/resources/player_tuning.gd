@@ -31,6 +31,8 @@ extends Resource
 @export_range(0.0, 0.5, 0.005, "suffix:s") var jump_buffer_time: float = 0.10
 ## 顶头时允许的横向自动推出距离（px）
 @export_range(0.0, 8.0, 0.5, "suffix:px") var corner_correction: float = 3.0
+## 判定跳跃被拒原因（土狼过期 / 缓冲过期）的宽限时间（s），只影响日志分类
+@export_range(0.0, 0.5, 0.005, "suffix:s") var denial_reason_grace: float = 0.08
 
 
 ## 起跳初速度（px/s）：v0 = 2 × jump_height / time_to_apex

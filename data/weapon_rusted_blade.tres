@@ -1,0 +1,68 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_28nh6"]
+[ext_resource type="Script" path="res://scripts/resources/attack_step.gd" id="2_1w8sb"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_1_sheet_3f_32x32.png" id="3_17lhb"]
+[ext_resource type="Texture2D" path="res://assets/sprites/fx/fx_slash_1_sheet_3f_48x32.png" id="4_cw4wo"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_2_sheet_3f_32x32.png" id="5_vxow1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/fx/fx_slash_2_sheet_3f_48x32.png" id="6_x13qv"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_3_sheet_5f_32x32.png" id="7_ao0pk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/fx/fx_slash_3_sheet_5f_48x32.png" id="8_ewtex"]
+
+[sub_resource type="Resource" id="Resource_6m1qp"]
+script = ExtResource("2_1w8sb")
+state_name = "attack_1"
+damage = 8
+hitbox_size = Vector2i(18, 14)
+hitbox_offset = Vector2i(9, -14)
+knockback = 40.0
+windup_s = 0.08
+active_s = 0.06
+recover_s = 0.16
+body_strip = ExtResource("3_17lhb")
+body_frames = 3
+body_fps = 12.0
+frame_size = Vector2i(32, 32)
+fx_strip = ExtResource("4_cw4wo")
+fx_frames = 3
+
+[sub_resource type="Resource" id="Resource_wm6a0"]
+script = ExtResource("2_1w8sb")
+state_name = "attack_2"
+damage = 9
+hitbox_size = Vector2i(18, 14)
+hitbox_offset = Vector2i(9, -14)
+knockback = 40.0
+windup_s = 0.08
+active_s = 0.06
+recover_s = 0.16
+body_strip = ExtResource("5_vxow1")
+body_frames = 3
+body_fps = 12.0
+frame_size = Vector2i(32, 32)
+fx_strip = ExtResource("6_x13qv")
+fx_frames = 3
+
+[sub_resource type="Resource" id="Resource_dm20d"]
+script = ExtResource("2_1w8sb")
+state_name = "attack_3"
+damage = 18
+hitbox_size = Vector2i(22, 18)
+hitbox_offset = Vector2i(9, -14)
+knockback = 120.0
+windup_s = 0.12
+active_s = 0.08
+recover_s = 0.22
+body_strip = ExtResource("7_ao0pk")
+body_frames = 5
+body_fps = 12.0
+frame_size = Vector2i(32, 32)
+fx_strip = ExtResource("8_ewtex")
+fx_frames = 5
+
+[resource]
+script = ExtResource("1_28nh6")
+display_name = "rusted_blade"
+combo_window = 0.2
+attack_buffer = 0.08
+steps = Array[ExtResource("2_1w8sb")]([SubResource("Resource_6m1qp"), SubResource("Resource_wm6a0"), SubResource("Resource_dm20d")])

@@ -17,7 +17,7 @@
 | §2 | 你的角色 | Godot 4.5+ 程序员，解释简短 |
 | §3 | 项目概况 | 320×180 · 瓦片 16×16 · 6 输入动作 · 7 碰撞层 |
 | §4 | 目录约定 | scenes / scripts / assets / data / tests / docs，snake_case |
-| §5 | GDScript 规范 | 全类型标注 · @export 注释单位 · 日志 [模块] 事件 key=value |
+| §5 | GDScript 规范 | 全类型标注 · @export 注释单位 · 日志 [模块] 事件 key=value · **gameplay 数值只来自 data/*.tres** |
 | §6 | Godot 3→4 禁用写法 | 17 条对照表，不确定查 Context7，禁止编造 |
 | §7 | 工作流程 | 先计划 · 小步 · 不改无关文件 · 自检 · 汇报 · 不自行提交 |
 | §8 | 禁止事项 | 不过度设计 · 不动 .godot/ · 改 project.godot 前提醒关编辑器 |

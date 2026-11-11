@@ -20,6 +20,9 @@
 ## 5. GDScript 规范
 
 - 全部类型标注 · @export 注释单位 · 日志 [模块] 事件 key=value
+- **数值外置**：一切 gameplay 数值（伤害、血量、判定盒、击退、时长、帧率、速度、冷却）必须来自 `data/` 下的 `.tres` 资源；脚本只读，不得写死字面量
+- 新增一类实体 → 先建其 `.tres` 与 `@export` 字段，再写逻辑；命名 `data/<类别>_<名称>.tres`（如 `player_tuning.tres`、`weapon_rusted_blade.tres`、`enemy_mossguard.tres`）
+- 资源字段的默认值留空（0 / 空），让每个数值都出现在 `.tres` 里；数值冲突时以 `.tres` 为权威，规格文档只作设计口径
 
 ## 6. Godot 3 → 4 禁用写法
 

@@ -15,3 +15,4 @@ fall_gravity_multiplier = 1.6
 coyote_time = 0.1
 jump_buffer_time = 0.1
 corner_correction = 3.0
+denial_reason_grace = 0.08

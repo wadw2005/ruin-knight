@@ -8,6 +8,13 @@ const PlayerTuningRes = preload("res://scripts/resources/player_tuning.gd")
 ## 资源默认值即 M1 验收值，见 data/player_tuning.tres。
 @export var tuning: PlayerTuningRes
 
+## 武器资源（scripts/resources/weapon_data.gd）：三段攻击的伤害、判定、击退、时长、帧率、
+## 条带引用全部来自该资源，本脚本不保存任何攻击数值。默认指向唯一武器。
+const WeaponDataRes = preload("res://scripts/resources/weapon_data.gd")
+
+## 玩家唯一武器：data/weapon_rusted_blade.tres
+@export var weapon: WeaponDataRes = preload("res://data/weapon_rusted_blade.tres")
+
 ## 供自动化验收读取的最近一次观测值。
 var last_jump_kind: String = ""
 var last_apex_frames: int = 0
@@ -38,6 +45,56 @@ var _accel_logged: bool = false
 
 func _ready() -> void:
 	add_to_group("player")
+	_validate_weapon()
+
+
+## 武器资源自检：条带宽度/高度、帧数、帧率表、刀光同帧序、判定盒合法性。
+## 资源写错时立刻 push_error，不让错值静默进入战斗。
+func _validate_weapon() -> void:
+	if weapon == null:
+		push_error("[weapon] missing")
+		return
+	var count: int = weapon.steps.size()
+	if count != 3:
+		push_error("[weapon] step_count expect=3 got=%d" % count)
+	for i in count:
+		var step: Resource = weapon.steps[i]
+		var step_name: String = step.state_name
+		print("[weapon] step i=%d state=%s damage=%d hitbox=%s knockback=%.0f total_s=%.2f" % [
+			i, step_name, step.damage, step.hitbox_size,
+			step.knockback, step.windup_s + step.active_s + step.recover_s,
+		])
+		if step.hitbox_size.x <= 0 or step.hitbox_size.y <= 0:
+			push_error("[weapon] hitbox_invalid step=%s size=%s" % [step_name, step.hitbox_size])
+		if step.body_strip == null:
+			push_error("[weapon] body_missing step=%s" % step_name)
+			continue
+		if step.frame_size.x <= 0 or step.frame_size.y <= 0:
+			push_error("[weapon] frame_size_invalid step=%s size=%s" % [step_name, step.frame_size])
+			continue
+		var strip_frames: int = step.body_strip.get_width() / step.frame_size.x
+		if strip_frames != step.body_frames:
+			push_error("[weapon] body_frames_mismatch step=%s strip=%d field=%d" % [
+				step_name, strip_frames, step.body_frames,
+			])
+		if step.body_strip.get_height() != step.frame_size.y:
+			push_error("[weapon] body_height_mismatch step=%s strip=%d field=%d" % [
+				step_name, step.body_strip.get_height(), step.frame_size.y,
+			])
+		if not _is_fps_allowed(step.body_fps):
+			push_error("[weapon] fps_not_allowed step=%s fps=%s" % [step_name, step.body_fps])
+		if step.fx_strip != null and step.fx_frames != step.body_frames:
+			push_error("[weapon] fx_frames_mismatch step=%s fx=%d body=%d" % [
+				step_name, step.fx_frames, step.body_frames,
+			])
+	print("[weapon] loaded name=%s steps=%d combo_window=%.2f attack_buffer=%.2f" % [
+		weapon.display_name, count, weapon.combo_window, weapon.attack_buffer,
+	])
+
+
+## 帧率表（style-bible §6.1）：只允许 4 / 6 / 8 / 10 / 12 fps。
+func _is_fps_allowed(fps: float) -> bool:
+	return [4.0, 6.0, 8.0, 10.0, 12.0].has(snappedf(fps, 0.001))
 
 
 func _physics_process(delta: float) -> void:
@@ -115,7 +172,7 @@ func _handle_jump_input(grounded: bool) -> void:
 		else:
 			_buffer_timer = tuning.jump_buffer_time
 			_buffer_denial_logged = false
-			if _air_elapsed < tuning.coyote_time + 0.08:
+			if _air_elapsed < tuning.coyote_time + tuning.denial_reason_grace:
 				_buffer_reason = "coyote_expired"
 			else:
 				_buffer_reason = "buffer_expired"

@@ -132,4 +132,7 @@ f5 直接落回 idle f1。
   f5 333–417 ms + hold 3 ms → 420 ms。规格前摇 0–120 / 判定 120–200 / 后摇 200–420 ms，
   因此判定窗横跨 f2 后段与 f3 前段，打击帧 f3 落在判定窗内。
 - 引擎侧（留待 RK-022）：`AnimatedSprite2D` 32×32、12 fps；刀光独立 `Sprite2D` 48×32、同帧序；朝左整体 `flip_h`。
-- 未做：新 PNG 的 `.import` 本次未生成（未启动 Godot 编辑器），下次打开项目时自动生成，入库时与 PNG 成对提交。
+- `.import` 已与 PNG 成对生成并入库（2026-11-11 补记 · 本行原写"未生成"，已过时）：
+  身体 `uid://w8175gf0gefb`、刀光 `fx_slash_3` `uid://c3sce2dbjim8r`；同批 `attack_1` `uid://cgffutspqbuq2`、
+  `attack_2` `uid://cg03t1nwwtruf`、`fx_slash_1` `uid://tupkppirwe60`、`fx_slash_2` `uid://b4skrc6nmo455`。
+  `.godot/imported/` 下的 `.ctex` 是本地缓存、不入库。

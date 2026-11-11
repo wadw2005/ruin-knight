@@ -98,6 +98,9 @@ class Config:
     name: str | None
     recursive: bool
     palette_path: Path
+    snap_feet: bool = False
+    require_body: tuple[int, int] | None = None
+    sheet: Path | None = None
 
 
 @dataclass
@@ -151,6 +154,8 @@ class Report:
     outline_px: int = 0
     outline_gaps: int = 0
     trimmed: tuple[int, int] = (0, 0)
+    feet_row: int = -1
+    body: tuple[int, int] | None = None
     warnings: list[str] = field(default_factory=list)
     elapsed_ms: int = 0
 
@@ -777,6 +782,86 @@ def trim_transparent_edges(small: np.ndarray) -> tuple[np.ndarray, tuple[int, in
     return small[y0:y1, x0:x1].copy(), (x0, y0)
 
 
+def feet_row(img: np.ndarray) -> int:
+    """最下面一行有不透明像素的行号；全透明返回 -1。"""
+    solid = img[:, :, 3] > 0
+    if not solid.any():
+        return -1
+    return int(np.where(solid.any(axis=1))[0][-1])
+
+
+def body_size(img: np.ndarray) -> tuple[int, int]:
+    """身体可见框（不透明像素的包围盒）宽高；全透明返回 (0, 0)。"""
+    solid = img[:, :, 3] > 0
+    if not solid.any():
+        return (0, 0)
+    ys = np.where(solid.any(axis=1))[0]
+    xs = np.where(solid.any(axis=0))[0]
+    return (int(xs[-1] - xs[0] + 1), int(ys[-1] - ys[0] + 1))
+
+
+def snap_feet(img: np.ndarray) -> tuple[np.ndarray, int]:
+    """把最低不透明行平移到画布最后一行（style-bible §1.20 / §1.21）。
+
+    只做整像素平移，不缩放；精灵高于画布时无法对齐，抛 PixelizeError。
+    返回 (新图, 对齐后的脚底行号)。
+    """
+    row = feet_row(img)
+    if row < 0:
+        raise PixelizeError("图里没有不透明像素，无法对齐脚底")
+    ch = img.shape[0]
+    dy = (ch - 1) - row
+    if dy == 0:
+        return img, row
+    solid = img[:, :, 3] > 0
+    ys = np.where(solid.any(axis=1))[0]
+    if (int(ys[-1] - ys[0] + 1)) > ch:
+        raise PixelizeError(f"身体高 {int(ys[-1] - ys[0] + 1)} 超过画布 {ch}，不能对齐脚底")
+    out = np.zeros_like(img)
+    out[dy:, :] = img[: ch - dy, :]
+    return out, ch - 1
+
+
+def build_sheet(frames: list[np.ndarray]) -> np.ndarray:
+    """按顺序横向拼接，帧距 0、帧宽等宽（style-bible §1.10 / §6.5）。"""
+    if not frames:
+        raise PixelizeError("--sheet 没有可拼接的帧")
+    h0, w0 = frames[0].shape[:2]
+    for i, f in enumerate(frames):
+        if f.shape[:2] != (h0, w0):
+            raise PixelizeError(
+                f"帧尺寸不一致：第 1 帧 {w0}x{h0}，第 {i + 1} 帧 {f.shape[1]}x{f.shape[0]}"
+            )
+    strip = np.zeros((h0, w0 * len(frames), 4), dtype=np.uint8)
+    for i, f in enumerate(frames):
+        strip[:, i * w0 : (i + 1) * w0] = f
+    return strip
+
+
+def write_sheet(frames: list[np.ndarray], path: Path) -> dict:
+    """拼条带并落盘（原尺寸 + _x8 + _report.json），脚底行必须一致。"""
+    strip = build_sheet(frames)
+    h0, w0 = frames[0].shape[:2]
+    rows = [feet_row(f) for f in frames]
+    if len(set(rows)) != 1:
+        raise PixelizeError(f"各帧脚底行不一致 {rows}（style-bible §1.21）")
+    save_png(strip, path, 1)
+    save_png(strip, path.with_name(path.stem + "_x8.png"), PREVIEW_SCALE)
+    rep = {
+        "n": len(frames),
+        "frame_w": w0,
+        "frame_h": h0,
+        "strip_w": int(strip.shape[1]),
+        "strip_h": int(strip.shape[0]),
+        "feet_rows": rows,
+        "output": str(path),
+    }
+    path.with_name(path.stem + "_report.json").write_text(
+        json.dumps(rep, ensure_ascii=False, indent=2) + NL, encoding="utf-8"
+    )
+    return rep
+
+
 # ---------------------------------------------------------------------------
 # 8. 输出与自检
 # ---------------------------------------------------------------------------
@@ -857,7 +942,9 @@ def output_base(path: Path, name: str | None, size: tuple[int, int]) -> str:
 # ---------------------------------------------------------------------------
 
 
-def process_one(path: Path, cfg: Config, palette: np.ndarray) -> Report:
+def process_one(
+    path: Path, cfg: Config, palette: np.ndarray, collect: list | None = None
+) -> Report:
     t0 = time.perf_counter()
     rep = Report(source=str(path))
 
@@ -906,6 +993,23 @@ def process_one(path: Path, cfg: Config, palette: np.ndarray) -> Report:
     rep.offset = offset
     rep.target = cfg.target
 
+    if cfg.snap_feet:
+        row_before = feet_row(placed)
+        placed, rep.feet_row = snap_feet(placed)
+        if row_before != rep.feet_row:
+            rep.warnings.append(f"脚底对齐 row {row_before} -> {rep.feet_row}")
+    else:
+        rep.feet_row = feet_row(placed)
+
+    if cfg.require_body is not None:
+        rep.body = body_size(placed)
+        need_w, need_h = cfg.require_body
+        if rep.body[0] > need_w or rep.body[1] > need_h:
+            raise PixelizeError(
+                f"身体可见框 {rep.body[0]}x{rep.body[1]} 超出 --require-body "
+                f"{need_w}x{need_h}（style-bible §1.16，不缩放）"
+            )
+
     stats = verify(placed, palette, cfg.outline)
     rep.palette_bad = int(stats["palette_bad"])
     rep.semi_alpha = int(stats["semi_alpha"])
@@ -936,6 +1040,8 @@ def process_one(path: Path, cfg: Config, palette: np.ndarray) -> Report:
 
     rep.elapsed_ms = int((time.perf_counter() - t0) * 1000)
     write_report(rep, out_json)
+    if collect is not None:
+        collect.append(placed)
     return rep
 
 
@@ -1026,6 +1132,21 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["center_bottom", "center", "topleft"],
         help="画布内对位（默认 center_bottom：脚底贴帧底）",
     )
+    p.add_argument(
+        "--snap-feet",
+        action="store_true",
+        help="把每帧最低不透明行平移到画布最后一行（style-bible §1.20 / §1.21）",
+    )
+    p.add_argument(
+        "--require-body",
+        default="auto",
+        help="身体可见框上限，例 16x24；超出即失败（style-bible §1.16）",
+    )
+    p.add_argument(
+        "--sheet",
+        default=None,
+        help="把本次处理的所有帧横向拼成条带，例 out/player_idle_sheet_4f_32x32.png",
+    )
     p.add_argument("--preview", action="store_true", help="额外输出 _compare.png")
     p.add_argument(
         "-o",
@@ -1055,6 +1176,12 @@ def build_config(args: argparse.Namespace) -> Config:
 
     target = None if str(args.target).lower() == "auto" else parse_size(args.target)
     canvas = None if str(args.canvas).lower() == "auto" else parse_size(args.canvas)
+    require_body = (
+        None
+        if str(args.require_body).lower() == "auto"
+        else parse_size(args.require_body)
+    )
+    sheet = None if not args.sheet else Path(args.sheet)
 
     outline: tuple[int, int, int] | None
     if str(args.outline).lower() in ("none", "off", ""):
@@ -1082,6 +1209,9 @@ def build_config(args: argparse.Namespace) -> Config:
         name=args.name,
         recursive=bool(args.recursive),
         palette_path=Path(args.palette),
+        snap_feet=bool(args.snap_feet),
+        require_body=require_body,
+        sheet=sheet,
     )
 
 
@@ -1128,9 +1258,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     ok = 0
     failed = 0
+    frames: list = []
     for path in inputs:
         try:
-            rep = process_one(path, cfg, palette)
+            rep = process_one(path, cfg, palette, collect=frames)
         except PixelizeError as exc:
             failed += 1
             print(f"[pixelize] fail file={path.name} reason={exc}", file=sys.stderr)
@@ -1151,6 +1282,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         for w in rep.warnings:
             print(f"[pixelize] warn file={path.name} {w}")
+
+    if cfg.sheet is not None and frames:
+        try:
+            sheet_rep = write_sheet(frames, cfg.sheet)
+        except PixelizeError as exc:
+            failed += 1
+            print(f"[pixelize] fail sheet={cfg.sheet.name} reason={exc}", file=sys.stderr)
+        else:
+            print(
+                f"[pixelize] sheet out={sheet_rep['strip_w']}x{sheet_rep['strip_h']} "
+                f"n={sheet_rep['n']} frame={sheet_rep['frame_w']}x{sheet_rep['frame_h']} "
+                f"feet_rows={sheet_rep['feet_rows']} path={cfg.sheet}"
+            )
 
     print(f"[pixelize] done ok={ok} fail={failed}")
     return EXIT_OK if failed == 0 else EXIT_IMAGE_FAIL

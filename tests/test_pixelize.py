@@ -237,6 +237,97 @@ class PixelizeTest(unittest.TestCase):
         self.assertEqual(int((out[:, :, 3] == 255).sum()),
                          int((self.src[:, :, 3] == 255).sum()))
 
+    def test_10_snap_feet(self) -> None:
+        """带透明底的帧：--snap-feet 把最低不透明行推到画布最后一行。"""
+        floating = self.src.copy()
+        floating[30:32, :] = 0  # 底部留 2 px 透明，模拟浮空的 AI 帧
+        path = save(floating, self.tmp / "float.png")
+        out_dir = self.tmp / "out"
+        code, stdout, stderr = run_cli(
+            [
+                str(path),
+                "--pixel-size",
+                "1",
+                "--canvas",
+                "32x32",
+                "--snap-feet",
+                "-o",
+                str(out_dir),
+            ]
+        )
+        self.assertEqual(code, P.EXIT_OK, stderr + stdout)
+        out = load_png(out_dir / "float_32x32.png")
+        self.assertEqual(int(out[:, :, 3][31].max()), 255, "脚底应贴帧底")
+        rep = json.loads((out_dir / "float_32x32_report.json").read_text("utf-8"))
+        self.assertEqual(rep["feet_row"], 31)
+
+    def test_11_sheet(self) -> None:
+        """多帧横向拼条带：帧距 0、每帧等宽、脚底行一致。"""
+        paths = []
+        for i in (1, 2, 3):
+            p = self.tmp / f"f{i}.png"
+            save(self.src, p)
+            paths.append(p)
+        out_dir = self.tmp / "out"
+        sheet = out_dir / "knight_idle_sheet_3f_32x32.png"
+        code, stdout, stderr = run_cli(
+            [str(p) for p in paths]
+            + [
+                "--pixel-size",
+                "1",
+                "--canvas",
+                "32x32",
+                "--snap-feet",
+                "--sheet",
+                str(sheet),
+                "-o",
+                str(out_dir),
+            ]
+        )
+        self.assertEqual(code, P.EXIT_OK, stderr + stdout)
+        self.assertEqual(png_size(sheet), (32 * 3, 32))
+        rep = json.loads(
+            (out_dir / "knight_idle_sheet_3f_32x32_report.json").read_text("utf-8")
+        )
+        self.assertEqual(rep["n"], 3)
+        self.assertEqual(rep["frame_w"], 32)
+        self.assertEqual(rep["strip_w"], 96)
+        self.assertEqual(rep["feet_rows"], [31, 31, 31])
+
+    def test_12_require_body(self) -> None:
+        """--require-body 超过上限即失败，且不写产物。"""
+        path = save(self.src, self.tmp / "tall.png")
+        out_dir = self.tmp / "out"
+        code, stdout, stderr = run_cli(
+            [
+                str(path),
+                "--pixel-size",
+                "1",
+                "--canvas",
+                "32x32",
+                "--require-body",
+                "16x16",
+                "-o",
+                str(out_dir),
+            ]
+        )
+        self.assertEqual(code, P.EXIT_IMAGE_FAIL)
+        self.assertIn("require-body", stderr)
+        self.assertFalse(out_dir.exists() and any(out_dir.iterdir()))
+
+    def test_13_sheet_mismatch(self) -> None:
+        """帧尺寸不一致时拼条带失败。"""
+        a = save(self.src, self.tmp / "a.png")
+        small = self.src[8:24, 8:24].copy()
+        b = save(small, self.tmp / "b.png")
+        out_dir = self.tmp / "out"
+        code, stdout, stderr = run_cli(
+            [str(a), str(b), "--pixel-size", "1", "--sheet",
+             str(out_dir / "s.png"), "-o", str(out_dir)]
+        )
+        self.assertEqual(code, P.EXIT_IMAGE_FAIL)
+        self.assertIn("帧尺寸不一致", stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

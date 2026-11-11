@@ -13,6 +13,10 @@
   记录见 `art_source/prompts/player_jump_rise_sheet_1f_32x32.md` 与 `..._jump_fall_...md`；
   **2026-11-12 用户人工验收通过**（原话「人工验收通过」），两份记录的附录 A 十二问逐条全「是」，
   引擎内实播 `out/verify/preview_jump.tscn` PASS（`apex t=0.367 feet_y=64.0 -> fall`、`land t=0.700 back to idle`）。
+- **`.ctex` 已齐**：27 帧条带的 `.godot/imported/*.ctex` 全部存在（jump 两帧为 `...11d385468358bd43963fb53985bfd2a7.ctex` / `...49e2e696af8bf50be56e729bf1bc05dc.ctex`），`load()` 正常；
+  新做的 hurt/death 仍要「写好 `.import` → 开一次编辑器（或让引擎跑一次）→ `.ctex` 生成」。
+- **引擎侧接入尚未开始（RK-022）**：`scripts/` 里 0 处引用任何 `player_*_sheet`，`scenes/player.tscn` 还没建 SpriteFrames。
+  换句话说这 27 帧目前是"资产已入库、引擎里还没接线"，hurt/death 做完后统一在 RK-022 接。
   **v5 教训（做 hurt/death 直接受益）**：
   ① **在 128×128 上生成再 4× BOX 降采样**——32×32 直出时横向手臂只有 2 px，描边后成"镂空环/被砍一块"（v1–v4 全报废）；
      放大作画让手臂 8–12 px 厚，降采样后 2–3 px 实体。**费用只按帧数（3 帧 = 2 generations），与画布无关。**
@@ -21,7 +25,7 @@
   ④ 降采样后**必须** `fill_holes`（填不与画布边界连通的透明洞）+ 重描 1 px 外轮廓，缺口才会是 0。
 - 玩家帧表 32 帧现状：已入库 27 帧（idle 4 / run 6 / jump_rise 1 / jump_fall 1 / attack_1 3 / attack_2 3 / attack_3 5 / block 2 / parry 2），
   **本包要做的 hurt 1 + death 4 = 剩余 5 帧**，做完即满 32 帧。
-- PixelLab 余额：**1839.40 generations**（Tier 1，2026-12-10 重置）。单次 `animate_with_skeleton_v3` 走 3 帧档 = **2 gen/次**；
+- PixelLab 余额：**1831.40 generations**（Tier 1，2026-12-10 重置；2026-11-12 实测）。单次 `animate_with_skeleton_v3` 走 3 帧档 = **2 gen/次**；
   jump 批共用了 6 次（v1–v5 逐版重做，其中 v5 采用）。hurt/death 若要 4 帧，按 4–14 帧档 = 3 gen/次。
 
 ## 1. 任务范围
@@ -81,7 +85,7 @@
 | `out/rk015/mkimport.py` | 生成 PNG 的 `.import`（含正确 `dest_files` 哈希与 uid）——**必须用**，见 §6 |
 | `out/rk015/accept.py` / `sym_baseline.py` | 量 PNG（bbox/脚底/色数/缺口/对称度）；全仓对称度基线 |
 | `out/verify/preview_guard.tscn` + `preview_guard.gd` | 引擎内实播模板：改 `const *_SHEET`、帧数、fps 即可预览 hurt/death（含"状态机模拟"列与 16×24 绿框） |
-| `out/verify/preview_jump.tscn` + `preview_jump.gd` | 跳跃验收模板：左三列静帧对照 + 右列按 GDD 物理参数跑的抛物线循环；内含 `_tex()`（`load()` 失败时直接从 PNG 解图，绕过缺失的 `.ctex`），做 hurt/death 预览可照抄 |
+| `out/verify/preview_jump.tscn` + `preview_jump.gd` | 跳跃验收模板：左三列静帧对照 + 右列按 GDD 物理参数跑的抛物线循环；内含 `_tex()`（`load()` 失败时直接从 PNG 解图，绕过缺失的 `.ctex`；jump 的 `.ctex` 现已生成，但新资产首跑仍用得上） |
 
 ## 5. 色板（8 色，单角色 ≤8 色，style-bible §2.9）
 
@@ -92,7 +96,7 @@
 ## 6. 生成与工艺的坑（RK-014/015 踩过，别重复）
 
 **PixelLab**
-- 余额 **1841.40 generations**（Tier 1，2026-12-10 重置）；`animate_with_skeleton_v3` 按帧数档计费（3 帧=2 gen、4–14=3），`estimate_skeleton` 0.1 gen。
+- 余额 **1831.40 generations**（Tier 1，2026-12-10 重置）；`animate_with_skeleton_v3` 按帧数档计费（3 帧=2 gen、4–14=3），`estimate_skeleton` 0.1 gen。
 - 必填：`first_frame_base64` + `first_frame_keypoints` + `direction="east"` + `view="side"` + `no_background=true`；`action` **100 字符硬上限**。
 - 提示词禁令要**具体名词**：`no sword, empty hands` 有效；`flat 5-colour sprite` 这类抽象词无效。写 `torso twists` 会让角色转向镜头，剪影对称度掉到 0.71 即报废。
 - 下载用 Python `urllib.request` 带 User-Agent（`Invoke-WebRequest` 会报"基础连接已关闭"）；临时目录被沙箱拒绝，一律写 `out/`。
@@ -154,9 +158,9 @@ python tools/check_constitution.py
 | player_block_sheet_2f_32x32.png | 64×32 | `c9ed8387ea8b337eb99ff0f8038f28d8` | `uid://dn05o1f0gff3s` |
 | player_parry_sheet_2f_32x32.png | 64×32 | `290451592262b3dd853f0059bec1733e` | `uid://c224vutt6p3nn` |
 | fx_guard_parry_sheet_2f_48x32.png | 96×32 | `9def64a6cdb509579a5de48a6ca6f19e` | `uid://bbktu76e2tjn2` |
-
-- 已提交：`aad0d95`（RK-015 block/parry 批次）、`22846a7`（pixelize 工具增强）。
 | player_jump_rise_sheet_1f_32x32.png | 32×32 | `6a90158fa45deaf13ea7d4e22c55c185` | `uid://choeyanwrei2u` |
 | player_jump_fall_sheet_1f_32x32.png | 32×32 | `6426a289552ddfbaa446d03aef88723e` | `uid://6kayc3bd5gp8` |
+
+- 已提交：`aad0d95`（RK-015 block/parry 批次）、`22846a7`（pixelize 工具增强）、`4d6818d`（RK-014 jump 两帧 + 验收记录）。
 
 - 玩家帧进度：idle 4 / run 6 / jump 2 / attack 11 / block 2 / parry 2 = **27 帧已入库**；**缺 hurt 1 / death 4 = 5 帧**（对应 GDD 玩家 32 帧，本包做完即满）。

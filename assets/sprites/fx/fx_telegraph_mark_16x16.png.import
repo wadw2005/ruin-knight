@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqvu5goofba5f"
-path="res://.godot/imported/weeping_idol_shatter_sheet_4f_128x32.png-6fa6bd3b9cc61497732bf9a8ee7e6c28.ctex"
+uid="uid://crw3nf71dcmt4"
+path="res://.godot/imported/fx_telegraph_mark_16x16.png-46efde24c456acd77cf7270e46a1dc9f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemies/weeping_idol/weeping_idol_shatter_sheet_4f_128x32.png"
-dest_files=["res://.godot/imported/weeping_idol_shatter_sheet_4f_128x32.png-6fa6bd3b9cc61497732bf9a8ee7e6c28.ctex"]
+source_file="res://assets/sprites/fx/fx_telegraph_mark_16x16.png"
+dest_files=["res://.godot/imported/fx_telegraph_mark_16x16.png-46efde24c456acd77cf7270e46a1dc9f.ctex"]
 
 [params]
 

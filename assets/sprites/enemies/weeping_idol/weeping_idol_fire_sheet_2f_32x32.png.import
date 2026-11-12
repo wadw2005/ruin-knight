@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crw3nf71dcmt4"
-path="res://.godot/imported/weeping_idol_telegraph_mark_16x16.png-46efde24c456acd77cf7270e46a1dc9f.ctex"
+uid="uid://cgtbgy4elekea"
+path="res://.godot/imported/weeping_idol_fire_sheet_2f_32x32.png-990df9e47f64e07d6dd8c14e8a91d67e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/fx/weeping_idol_telegraph_mark_16x16.png"
-dest_files=["res://.godot/imported/weeping_idol_telegraph_mark_16x16.png-46efde24c456acd77cf7270e46a1dc9f.ctex"]
+source_file="res://assets/sprites/enemies/weeping_idol/weeping_idol_fire_sheet_2f_32x32.png"
+dest_files=["res://.godot/imported/weeping_idol_fire_sheet_2f_32x32.png-990df9e47f64e07d6dd8c14e8a91d67e.ctex"]
 
 [params]
 

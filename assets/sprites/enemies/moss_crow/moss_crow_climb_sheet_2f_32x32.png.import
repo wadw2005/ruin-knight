@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cgtbgy4elekea"
-path="res://.godot/imported/weeping_idol_fire_sheet_2f_64x32.png-990df9e47f64e07d6dd8c14e8a91d67e.ctex"
+uid="uid://cj0w3pkyja34q"
+path="res://.godot/imported/moss_crow_climb_sheet_2f_32x32.png-8adeecd15d6f548e053b26c89a22df9f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemies/weeping_idol/weeping_idol_fire_sheet_2f_64x32.png"
-dest_files=["res://.godot/imported/weeping_idol_fire_sheet_2f_64x32.png-990df9e47f64e07d6dd8c14e8a91d67e.ctex"]
+source_file="res://assets/sprites/enemies/moss_crow/moss_crow_climb_sheet_2f_32x32.png"
+dest_files=["res://.godot/imported/moss_crow_climb_sheet_2f_32x32.png-8adeecd15d6f548e053b26c89a22df9f.ctex"]
 
 [params]
 

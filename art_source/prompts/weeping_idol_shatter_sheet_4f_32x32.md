@@ -1,6 +1,6 @@
 # 泣石像 shatter 4 帧条带
 
-- 入库文件名：weeping_idol_shatter_sheet_4f_128x32.png
+- 入库文件名：weeping_idol_shatter_sheet_4f_32x32.png
 - 生成日期：2026-11-13
 - 工具 / 模型 / 版本：本地 Python/Pillow 程序化（前 3 帧）+ PixelLab create_image_pro（末帧废墟）；模型 PixelLab 内置像素模型（create_image_pro，32x32 档，用于末帧碎石堆）；v1（废墟原图 20261113_pixellab_weeping_idol_rubble_v1.png，基准帧 20261112_pixellab_weeping_idol_base_v2.png）
 - 种子：1731（废墟作业 7a125619-3be6-4da1-8aa7-7328fa42e625）；基准帧种子 1712

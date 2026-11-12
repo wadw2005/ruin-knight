@@ -1,6 +1,6 @@
 # 苔鸦 dive 2 帧条带
 
-- 入库文件名：moss_crow_dive_sheet_2f_64x32.png
+- 入库文件名：moss_crow_dive_sheet_2f_32x32.png
 - 生成日期：2026-11-13
 - 工具 / 模型 / 版本：PixelLab animate_image（动画）+ 本地 Python/Pillow 原地位量化与选帧；模型 PixelLab 内置像素动画模型（animate_image）；v1（首帧来自 20261113_pixellab_moss_crow_base_v1.png（G0 用户已验收的手改基准帧，见 out/rk017/base_crow.png））
 - 种子：1903（作业 e6a2c1d9-366d-4b0a-934c-d6e88fd88f98）

@@ -1,6 +1,6 @@
 # 泣石像弹道 FX：石弹 6x6 + 落点虚影 16x16
 
-- 入库文件名：weeping_idol_stone_bullet_6x6.png、weeping_idol_telegraph_mark_16x16.png
+- 入库文件名：fx_stone_bullet_6x6.png、fx_telegraph_mark_16x16.png
 - 生成日期：2026-11-13
 - 工具 / 模型 / 版本：本地 Python/Pillow 程序化（0 gen，无 AI 参与）；模型 不适用；v1
 - 种子：不适用

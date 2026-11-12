@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bt2vflkmlmect"
-path="res://.godot/imported/moss_crow_hover_sheet_4f_128x32.png-54c78a9151cdecb07e86cd0019265601.ctex"
+uid="uid://bxtgbky4ukykm"
+path="res://.godot/imported/weeping_idol_charge_sheet_4f_32x32.png-a2f58204361cbebc5bfc07ac69e93765.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemies/moss_crow/moss_crow_hover_sheet_4f_128x32.png"
-dest_files=["res://.godot/imported/moss_crow_hover_sheet_4f_128x32.png-54c78a9151cdecb07e86cd0019265601.ctex"]
+source_file="res://assets/sprites/enemies/weeping_idol/weeping_idol_charge_sheet_4f_32x32.png"
+dest_files=["res://.godot/imported/weeping_idol_charge_sheet_4f_32x32.png-a2f58204361cbebc5bfc07ac69e93765.ctex"]
 
 [params]
 

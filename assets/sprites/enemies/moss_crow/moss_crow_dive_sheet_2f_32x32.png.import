@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dk7c3xjm5tbk3"
-path="res://.godot/imported/moss_crow_telegraph_sheet_3f_96x32.png-043029647548a6748cb30f1858533632.ctex"
+uid="uid://dqhx7axr5ufpa"
+path="res://.godot/imported/moss_crow_dive_sheet_2f_32x32.png-e85a6ad710196b1202d0c36b40d4417c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemies/moss_crow/moss_crow_telegraph_sheet_3f_96x32.png"
-dest_files=["res://.godot/imported/moss_crow_telegraph_sheet_3f_96x32.png-043029647548a6748cb30f1858533632.ctex"]
+source_file="res://assets/sprites/enemies/moss_crow/moss_crow_dive_sheet_2f_32x32.png"
+dest_files=["res://.godot/imported/moss_crow_dive_sheet_2f_32x32.png-e85a6ad710196b1202d0c36b40d4417c.ctex"]
 
 [params]
 

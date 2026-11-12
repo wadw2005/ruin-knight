@@ -34,16 +34,16 @@
 | `assets/sprites/enemies/mossguard/mossguard_death_sheet_5f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/mossguard_death_sheet_5f_32x32.md` |
 | `assets/sprites/weapon/weapon_enemy_mossguard_*_sheet_*f_96x32.png`（5 条：idle 4 / walk 6 / windup 3 / sweep 2 / stagger 1） | 敌人武器图层条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk016/hammer2.py` + `out/rk016/hammer_build.py`（工作区临时目录），记录见 `art_source/prompts/weapon_enemy_mossguard_maul_sheets_96x32.md` |
 
-| `assets/sprites/enemies/weeping_idol/weeping_idol_idle_sheet_2f_64x32.png` | 像素动画条带（AI 生成基准帧 + 程序化换色） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/weeping_idol_idle_sheet_2f_64x32.md` |
-| `assets/sprites/enemies/weeping_idol/weeping_idol_charge_sheet_4f_128x32.png` | 像素动画条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 见 §2 与 `art_source/prompts/weeping_idol_charge_sheet_4f_128x32.md` |
-| `assets/sprites/enemies/weeping_idol/weeping_idol_fire_sheet_2f_64x32.png` | 像素动画条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 见 §2 与 `art_source/prompts/weeping_idol_fire_sheet_2f_64x32.md` |
-| `assets/sprites/enemies/weeping_idol/weeping_idol_shatter_sheet_4f_128x32.png` | 像素动画条带（前 3 帧程序化 + 末帧 AI 生成碎石堆） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/weeping_idol_shatter_sheet_4f_128x32.md` |
-| `assets/sprites/enemies/moss_crow/moss_crow_hover_sheet_4f_128x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_hover_sheet_4f_128x32.md` |
-| `assets/sprites/enemies/moss_crow/moss_crow_telegraph_sheet_3f_96x32.png` | 像素动画条带（AI 生成 + 程序化红眼） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_telegraph_sheet_3f_96x32.md` |
-| `assets/sprites/enemies/moss_crow/moss_crow_dive_sheet_2f_64x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_dive_sheet_2f_64x32.md` |
-| `assets/sprites/enemies/moss_crow/moss_crow_climb_sheet_2f_64x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_climb_sheet_2f_64x32.md` |
-| `assets/sprites/enemies/moss_crow/moss_crow_death_sheet_3f_96x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_death_sheet_3f_96x32.md` |
-| `assets/sprites/fx/weeping_idol_stone_bullet_6x6.png` / `weeping_idol_telegraph_mark_16x16.png` | 弹道与落点提示特效（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk017/build_fx.py`（工作区临时目录），记录见 `art_source/prompts/fx_weeping_idol_projectiles.md` |
+| `assets/sprites/enemies/weeping_idol/weeping_idol_idle_sheet_2f_32x32.png` | 像素动画条带（AI 生成基准帧 + 程序化换色） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/weeping_idol_idle_sheet_2f_32x32.md` |
+| `assets/sprites/enemies/weeping_idol/weeping_idol_charge_sheet_4f_32x32.png` | 像素动画条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 见 §2 与 `art_source/prompts/weeping_idol_charge_sheet_4f_32x32.md` |
+| `assets/sprites/enemies/weeping_idol/weeping_idol_fire_sheet_2f_32x32.png` | 像素动画条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 见 §2 与 `art_source/prompts/weeping_idol_fire_sheet_2f_32x32.md` |
+| `assets/sprites/enemies/weeping_idol/weeping_idol_shatter_sheet_4f_32x32.png` | 像素动画条带（前 3 帧程序化 + 末帧 AI 生成碎石堆） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/weeping_idol_shatter_sheet_4f_32x32.md` |
+| `assets/sprites/enemies/moss_crow/moss_crow_hover_sheet_4f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_hover_sheet_4f_32x32.md` |
+| `assets/sprites/enemies/moss_crow/moss_crow_telegraph_sheet_3f_32x32.png` | 像素动画条带（AI 生成 + 程序化红眼） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_telegraph_sheet_3f_32x32.md` |
+| `assets/sprites/enemies/moss_crow/moss_crow_dive_sheet_2f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_dive_sheet_2f_32x32.md` |
+| `assets/sprites/enemies/moss_crow/moss_crow_climb_sheet_2f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_climb_sheet_2f_32x32.md` |
+| `assets/sprites/enemies/moss_crow/moss_crow_death_sheet_3f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_death_sheet_3f_32x32.md` |
+| `assets/sprites/fx/fx_stone_bullet_6x6.png` / `fx_telegraph_mark_16x16.png` | 弹道与落点提示特效（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk017/build_fx.py`（工作区临时目录），记录见 `art_source/prompts/fx_weeping_idol_projectiles.md` |
 
 **待登记项（尚未入库，将来用到时补进上表）**：像素字体（§10.5，须 OFL/CC0 或自绘）、音效/BGM（GDD §9.3/§9.4）、任何第三方瓦片或参考图。
 
@@ -75,8 +75,8 @@
 | `mossguard_stagger_sheet_1f_32x32.png` | AI 生成（**逐帧静态姿势，32×32 × 64 候选**）+ 人工修正 | PixelLab `create_image_pro` | `art_source/prompts/mossguard_stagger_sheet_1f_32x32.md` | 64 选 1（c41：头后仰、护目镜上翻）；量化 8 色、脚底压 y31、填洞；握点由 `estimate_skeleton` 反投影（(25.5,20.6)） | 同上 |
 | `mossguard_death_sheet_5f_32x32.png` | AI 生成（**逐帧静态姿势，64×64 × 16 候选 × 5 作业**）+ 人工修正 | PixelLab `create_image_pro` | `art_source/prompts/mossguard_death_sheet_5f_32x32.md` | 每帧 16 选 1；**按目标身高众数重采样**（64 → 23/20/17/14/11 px）、量化 8 色、alpha 二值、居中压底、填洞；v1 的 32×32 原生批次（5 作业 × 64 候选）因无身高阶梯 + 倒地帧越 24 px 框全部报废 | 同上 |
 | `weapon_enemy_mossguard_*_sheet_*f_96x32.png`（5 条） | **非 AI**：脚本程序化绘制（确定性几何光栅化） | 无（自写 Python 3 + Pillow） | `art_source/prompts/weapon_enemy_mossguard_maul_sheets_96x32.md` | 不适用（100% 人工：28.6 px 石锤 + 逐帧握点/角度由表驱动，8× 超采样 + 众数降采样 + 强制 1 px 闭口描边；热色 `#f77622` 仅扫掠帧） | — |
-| `weeping_idol_idle_sheet_2f_64x32.png` / `charge` / `fire` / `shatter` | 基准帧 = AI 静态生成（`create_image_pro` 32×32 64 候选）；**charge / fire 整条、idle 第 2 帧、shatter 前 3 帧全部为本地程序化**；shatter 末帧 = AI 生成碎石堆 | PixelLab `create_image_pro`（仅基准帧与废墟） | `art_source/prompts/weeping_idol_idle_sheet_2f_64x32.md` 等 4 份 | 量化到 Endesga 32 的 8 色、alpha 二值、底对齐 y31、重描 1 px 外轮廓；青色按坐标逐像素改写（亮青↔暗青），帧内 1 px 后坐/颤抖 | <https://pixellab.ai/termsofservice> |
-| `moss_crow_hover` / `telegraph` / `dive` / `climb` / `death`（5 条） | AI 生成（`animate_image` 每动作 1 作业 5 帧，按 handoff 帧数截取） | PixelLab `animate_image` | `art_source/prompts/moss_crow_hover_sheet_4f_128x32.md` 等 5 份 | **原地**量化（不裁不移动，避免逐帧重定位抖动）、alpha≥110 二值、重描 1 px 外轮廓；telegraph 额外程序化补 2 px 红眼 #a22633 | 同上 |
+| `weeping_idol_idle_sheet_2f_32x32.png` / `charge` / `fire` / `shatter` | 基准帧 = AI 静态生成（`create_image_pro` 32×32 64 候选）；**charge / fire 整条、idle 第 2 帧、shatter 前 3 帧全部为本地程序化**；shatter 末帧 = AI 生成碎石堆 | PixelLab `create_image_pro`（仅基准帧与废墟） | `art_source/prompts/weeping_idol_idle_sheet_2f_32x32.md` 等 4 份 | 量化到 Endesga 32 的 8 色、alpha 二值、底对齐 y31、重描 1 px 外轮廓；青色按坐标逐像素改写（亮青↔暗青），帧内 1 px 后坐/颤抖 | <https://pixellab.ai/termsofservice> |
+| `moss_crow_hover` / `telegraph` / `dive` / `climb` / `death`（5 条） | AI 生成（`animate_image` 每动作 1 作业 5 帧，按 handoff 帧数截取） | PixelLab `animate_image` | `art_source/prompts/moss_crow_hover_sheet_4f_32x32.md` 等 5 份 | **原地**量化（不裁不移动，避免逐帧重定位抖动）、alpha≥110 二值、重描 1 px 外轮廓；telegraph 额外程序化补 2 px 红眼 #a22633 | 同上 |
 
 
 ### 2.1 披露要点（对外说明时照抄）

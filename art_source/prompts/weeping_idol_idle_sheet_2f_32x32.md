@@ -1,6 +1,6 @@
 # 泣石像 idle 2 帧条带
 
-- 入库文件名：weeping_idol_idle_sheet_2f_64x32.png
+- 入库文件名：weeping_idol_idle_sheet_2f_32x32.png
 - 生成日期：2026-11-13
 - 工具 / 模型 / 版本：PixelLab create_image_pro（基准帧）+ 本地 Python/Pillow 程序化换色（条带）；模型 PixelLab 内置像素模型（create_image_pro，32x32 档）；v1（基准帧来源 20261112_pixellab_weeping_idol_base_v2.png）
 - 种子：1712（基准帧作业 b57abd29-7fb3-4cee-81a2-42e7c74d820a）

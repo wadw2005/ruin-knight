@@ -54,7 +54,7 @@ assets/sprites/player/player_run_sheet_6f_32x32.png                ← 成品，
 
 ## AI 生成记录（style-bible §10.1）
 
-每张生成图在 `prompts/` 留一份记录，字段照 [`prompts/_template.md`](prompts/_template.md)：模型名、版本、日期、完整提示词、种子、后处理步骤、最终入库文件名。
+每张生成图在 `prompts/` 留一份记录，字段照 [`prompts/_template.md`](prompts/_template.md)：模型名、版本、日期、完整提示词、种子、后处理步骤、最终入库文件名。2026-11-12 起还须填「开工六问」并写「报废版本与原因」小节（`tools/check_art_source.py --strict` 逐项校验，旧记录不追溯）。
 
 ## 硬规则
 

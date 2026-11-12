@@ -44,6 +44,41 @@ REQUIRED_FIELDS = [
 ]
 # 模板里尚未填写的痕迹
 PLACEHOLDER_MARKS = ("（例", "（YYYY", "（完整提示词", "（改了什么", "（填")
+# docs/art_gen_pitfalls.md §0「开工六问」：新记录的必答项（见 AGENTS.md 开工卡）。
+SIX_QUESTIONS = [
+    "画布与可见框",
+    "基准帧或成组",
+    "武器/独立层",
+    "帧数帧率循环",
+    "色板上限与描边",
+    "预算与报废余量",
+]
+# 六问上线（2026-11-12）之前的记录豁免，不追溯；新增记录请照 _template.md 填。
+LEGACY_RECORDS = frozenset({
+    "mossguard_base_32x32.md",
+    "mossguard_death_sheet_5f_32x32.md",
+    "mossguard_idle_sheet_4f_32x32.md",
+    "mossguard_stagger_sheet_1f_32x32.md",
+    "mossguard_walk_sheet_6f_32x32.md",
+    "mossguard_windup_sweep_sheets_3f_2f_32x32.md",
+    "player_attack_1_sheet_3f_32x32.md",
+    "player_attack_2_sheet_3f_32x32.md",
+    "player_attack_3_sheet_5f_32x32.md",
+    "player_baked_run_attack_3_sheets_48x32.md",
+    "player_block_sheet_2f_32x32.md",
+    "player_death_sheet_4f_32x32.md",
+    "player_hurt_sheet_1f_32x32.md",
+    "player_idle_sheet_4f_32x32.md",
+    "player_idle_smoke.md",
+    "player_jump_fall_sheet_1f_32x32.md",
+    "player_jump_rise_sheet_1f_32x32.md",
+    "player_parry_sheet_2f_32x32.md",
+    "player_run_sheet_6f_32x32.md",
+    "weapon_enemy_mossguard_maul_sheets_96x32.md",
+    "weapon_player_rusted_blade_sheets_48x32.md",
+})
+# 新记录必须带「报废版本与原因」小节
+SCRAP_HEADING_RE = re.compile(r"^#{1,6}[ \t]*[^\n]*报废", re.M)
 
 
 class Report:
@@ -51,6 +86,7 @@ class Report:
         self.problems: list[str] = []
         self.warnings: list[str] = []
         self.checks: list[tuple[str, bool, str]] = []
+        self.notes: list[str] = []
 
     def check(self, name: str, ok: bool, detail: str = "") -> None:
         self.checks.append((name, ok, detail))
@@ -129,6 +165,9 @@ def check_records(rep: Report, root: Path) -> list[str]:
 
     bodies: list[str] = []
     hits: list[str] = []
+    quiz_hits: list[str] = []
+    new_count = 0
+    legacy_count = 0
     for p in sorted(base.glob("*.md")):
         if p.name in {"_template.md", "README.md"}:
             continue
@@ -137,6 +176,11 @@ def check_records(rep: Report, root: Path) -> list[str]:
         bodies.append(text)
         rel = p.relative_to(root).as_posix()
         values = parse_record(text)
+        is_legacy = p.name in LEGACY_RECORDS
+        if is_legacy:
+            legacy_count += 1
+        else:
+            new_count += 1
 
         missing = [f for f in REQUIRED_FIELDS if f not in text]
         if missing:
@@ -154,7 +198,24 @@ def check_records(rep: Report, root: Path) -> list[str]:
             if not value or any(mark in value for mark in PLACEHOLDER_MARKS):
                 hits.append(f"{rel}: 字段「{field}」为空或仍是模板占位")
 
+        if is_legacy:
+            continue
+        if not SCRAP_HEADING_RE.search(text):
+            quiz_hits.append(f"{rel}: 缺「报废版本与原因」小节（标题含“报废”即可）")
+        for q in SIX_QUESTIONS:
+            m = re.search(rf"^[ \t]*[-*][ \t]*{re.escape(q)}[ \t]*[：:](.*)$", text, re.M)
+            if not m:
+                quiz_hits.append(f"{rel}: 缺开工六问「{q}」")
+                continue
+            val = m.group(1).strip()
+            if not val or any(mark in val for mark in PLACEHOLDER_MARKS):
+                quiz_hits.append(f"{rel}: 开工六问「{q}」为空或仍是占位")
+
     rep.check("AI 生成记录字段", not hits, "; ".join(hits[:10]))
+    rep.check("美术开工六问 + 报废记录（新记录）", not quiz_hits, "; ".join(quiz_hits[:10]))
+    rep.notes.append(
+        f"开工六问: 新记录 {new_count} 份需填、旧记录 {legacy_count} 份豁免（不追溯）"
+    )
     return bodies
 
 
@@ -200,6 +261,8 @@ def main() -> int:
             print(f"[{'PASS' if ok else 'FAIL'}] {name}")
             if not ok and detail:
                 print(f"       {detail}")
+        for n in rep.notes:
+            print(f"[INFO] {n}")
         for w in rep.warnings:
             print(f"[WARN] {w}")
         print("-" * 60)

@@ -259,4 +259,4 @@ godot --headless --path . --quit-after 600 scenes/tests/scene_contract_test.tscn
 python tools/check_constitution.py
 ```
 
-**已知遗留（不阻断 M1 完成）**：`docs/audit-2026-11-08.md` 的 AUD-01（动画时长与判定时长口径）与 AUD-09（`dead`/`death` 命名）将在 M2 接入 `SpriteFrames`（RK-022）时一并生效，需在该项验收前先按审计文档拍板修法。
+**已知遗留（不阻断 M1 完成）**：AUD-01（动画时长与判定时长口径）与 AUD-09（`dead`/`death` 命名）已在 M2 的 `SpriteFrames`（RK-022）阶段拍板，修法与检查见 **`docs/audit-2026-11-12.md`**（重建稿；原件 `docs/audit-2026-11-08.md` 已丢失且从未进入 git 历史，编号沿用）。

@@ -1,0 +1,417 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/anim_entry.gd" id="1_tohgk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_idle_sheet_4f_32x32.png" id="2_npdl8"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_run_sheet_6f_32x32.png" id="3_n0tva"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_jump_rise_sheet_1f_32x32.png" id="4_lx3sk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_jump_fall_sheet_1f_32x32.png" id="5_eelgc"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_1_sheet_3f_32x32.png" id="6_cn4t7"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_2_sheet_3f_32x32.png" id="7_mlqie"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_3_sheet_5f_32x32.png" id="8_kiqgj"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_block_sheet_2f_32x32.png" id="9_jxgbt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_parry_sheet_2f_32x32.png" id="10_aox07"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_hurt_sheet_1f_32x32.png" id="11_54beq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/player_death_sheet_4f_32x32.png" id="12_ce2jh"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_idle_sheet_4f_48x32.png" id="13_xs02e"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_run_sheet_6f_48x32.png" id="14_jqk4x"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_jump_rise_sheet_1f_48x32.png" id="15_1jclr"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_jump_fall_sheet_1f_48x32.png" id="16_hq860"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_attack_1_sheet_3f_48x32.png" id="17_4ufm1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_attack_2_sheet_3f_48x32.png" id="18_sktwl"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_attack_3_sheet_5f_48x32.png" id="19_u7duh"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_block_sheet_2f_48x32.png" id="20_rnqa6"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_parry_sheet_2f_48x32.png" id="21_kl888"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_player_hurt_sheet_1f_48x32.png" id="22_dnt5t"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/mossguard/mossguard_idle_sheet_4f_32x32.png" id="23_ujcvj"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/mossguard/mossguard_walk_sheet_6f_32x32.png" id="24_21ikr"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/mossguard/mossguard_windup_sheet_3f_32x32.png" id="25_m7sof"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/mossguard/mossguard_sweep_sheet_2f_32x32.png" id="26_4u0de"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/mossguard/mossguard_stagger_sheet_1f_32x32.png" id="27_s8s6w"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/mossguard/mossguard_death_sheet_5f_32x32.png" id="28_4rh5h"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_idle_sheet_4f_96x32.png" id="29_l155m"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_walk_sheet_6f_96x32.png" id="30_nbrjb"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_windup_sheet_3f_96x32.png" id="31_3vvfp"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_sweep_sheet_2f_96x32.png" id="32_qt7r1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_stagger_sheet_1f_96x32.png" id="33_3qi7x"]
+[ext_resource type="Script" path="res://scripts/resources/anim_table.gd" id="34_4fego"]
+
+[sub_resource type="Resource" id="Resource_ue385"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "idle"
+strip = ExtResource("2_npdl8")
+frames = 4
+fps = 8.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:627 8fps 循环"
+
+[sub_resource type="Resource" id="Resource_qp4w7"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "run"
+strip = ExtResource("3_n0tva")
+frames = 6
+fps = 12.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:628 12fps 循环"
+
+[sub_resource type="Resource" id="Resource_tfovc"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "jump_rise"
+strip = ExtResource("4_lx3sk")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "单帧；GDD 帧率为 —，fps=10 仅占位，时长由状态机决定"
+
+[sub_resource type="Resource" id="Resource_0f37d"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "jump_fall"
+strip = ExtResource("5_eelgc")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "单帧；GDD 帧率为 —，fps=10 仅占位"
+
+[sub_resource type="Resource" id="Resource_ggc4r"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "attack_1"
+strip = ExtResource("6_cn4t7")
+frames = 3
+fps = 12.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "fps 与 weapon_rusted_blade.tres step.body_fps 一致（AUD-01）"
+
+[sub_resource type="Resource" id="Resource_uta4t"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "attack_2"
+strip = ExtResource("7_mlqie")
+frames = 3
+fps = 12.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "fps 与 weapon_rusted_blade.tres step.body_fps 一致（AUD-01）"
+
+[sub_resource type="Resource" id="Resource_7xy8s"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "attack_3"
+strip = ExtResource("8_kiqgj")
+frames = 5
+fps = 12.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "fps 与 weapon_rusted_blade.tres step.body_fps 一致（AUD-01）"
+
+[sub_resource type="Resource" id="Resource_wbxst"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "block"
+strip = ExtResource("9_jxgbt")
+frames = 2
+fps = 8.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:634 8fps 循环"
+
+[sub_resource type="Resource" id="Resource_ovxsu"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "parry"
+strip = ExtResource("10_aox07")
+frames = 2
+fps = 12.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:635 12fps 不循环"
+
+[sub_resource type="Resource" id="Resource_iamla"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "hurt"
+strip = ExtResource("11_54beq")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "单帧；硬直 0.22s 由状态机决定"
+
+[sub_resource type="Resource" id="Resource_40ct0"]
+script = ExtResource("1_tohgk")
+subject = "player"
+state = "death"
+strip = ExtResource("12_ce2jh")
+frames = 4
+fps = 8.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "AUD-09：动画名 death ↔ 状态机 state=dead"
+
+[sub_resource type="Resource" id="Resource_f2yac"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "idle"
+strip = ExtResource("13_xs02e")
+frames = 4
+fps = 8.0
+loop = true
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "帧宽 48，身体贴 x=8..39，中心 24 = 条带中心"
+
+[sub_resource type="Resource" id="Resource_m6fdq"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "run"
+strip = ExtResource("14_jqk4x")
+frames = 6
+fps = 12.0
+loop = true
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "与身体同帧序"
+
+[sub_resource type="Resource" id="Resource_hxrlf"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "jump_rise"
+strip = ExtResource("15_1jclr")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "单帧占位"
+
+[sub_resource type="Resource" id="Resource_awit8"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "jump_fall"
+strip = ExtResource("16_hq860")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "单帧占位"
+
+[sub_resource type="Resource" id="Resource_ualbp"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "attack_1"
+strip = ExtResource("17_4ufm1")
+frames = 3
+fps = 12.0
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "与身体同帧序（§6.7）"
+
+[sub_resource type="Resource" id="Resource_bl54y"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "attack_2"
+strip = ExtResource("18_sktwl")
+frames = 3
+fps = 12.0
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "与身体同帧序（§6.7）"
+
+[sub_resource type="Resource" id="Resource_b6bp1"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "attack_3"
+strip = ExtResource("19_u7duh")
+frames = 5
+fps = 12.0
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "与身体同帧序（§6.7）"
+
+[sub_resource type="Resource" id="Resource_iumy7"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "block"
+strip = ExtResource("20_rnqa6")
+frames = 2
+fps = 8.0
+loop = true
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "格挡保持剑"
+
+[sub_resource type="Resource" id="Resource_uqtxt"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "parry"
+strip = ExtResource("21_kl888")
+frames = 2
+fps = 12.0
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "弹反保持剑"
+
+[sub_resource type="Resource" id="Resource_g8y3l"]
+script = ExtResource("1_tohgk")
+subject = "player"
+layer = "weapon"
+state = "hurt"
+strip = ExtResource("22_dnt5t")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(48, 32)
+offset = Vector2(0, -16)
+note = "hurt 保留剑；death 无武器条带（D3）"
+
+[sub_resource type="Resource" id="Resource_m71qd"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+state = "idle"
+strip = ExtResource("23_ujcvj")
+frames = 4
+fps = 6.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:638 6fps 循环"
+
+[sub_resource type="Resource" id="Resource_uk7ms"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+state = "walk"
+strip = ExtResource("24_21ikr")
+frames = 6
+fps = 10.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:639 10fps 循环"
+
+[sub_resource type="Resource" id="Resource_ieicf"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+state = "windup"
+strip = ExtResource("25_m7sof")
+frames = 3
+fps = 6.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:640 6fps；0.55s 前摇由末帧 hold 补齐（§6.3）"
+
+[sub_resource type="Resource" id="Resource_mkdki"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+state = "sweep"
+strip = ExtResource("26_4u0de")
+frames = 2
+fps = 12.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "GDD §9.2:641 12fps；0.12s 判定窗 ≈ 1.4 帧"
+
+[sub_resource type="Resource" id="Resource_4tjka"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+state = "stagger"
+strip = ExtResource("27_s8s6w")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "单帧；硬直 0.40s 由状态机决定"
+
+[sub_resource type="Resource" id="Resource_aekdf"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+state = "death"
+strip = ExtResource("28_4rh5h")
+frames = 5
+fps = 10.0
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+note = "AUD-09：动画名 death ↔ 状态机 state=dead"
+
+[sub_resource type="Resource" id="Resource_ne3nh"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+layer = "weapon"
+state = "idle"
+strip = ExtResource("29_l155m")
+frames = 4
+fps = 6.0
+loop = true
+frame_size = Vector2i(96, 32)
+offset = Vector2(0, -16)
+note = "帧宽 96，身体贴 x=32..63，中心 48 = 条带中心"
+
+[sub_resource type="Resource" id="Resource_dtxri"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+layer = "weapon"
+state = "walk"
+strip = ExtResource("30_nbrjb")
+frames = 6
+fps = 10.0
+loop = true
+frame_size = Vector2i(96, 32)
+offset = Vector2(0, -16)
+note = "与身体同帧序"
+
+[sub_resource type="Resource" id="Resource_gmsbu"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+layer = "weapon"
+state = "windup"
+strip = ExtResource("31_3vvfp")
+frames = 3
+fps = 6.0
+frame_size = Vector2i(96, 32)
+offset = Vector2(0, -16)
+note = "锤头由灰转橙"
+
+[sub_resource type="Resource" id="Resource_rdwtj"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+layer = "weapon"
+state = "sweep"
+strip = ExtResource("32_qt7r1")
+frames = 2
+fps = 12.0
+frame_size = Vector2i(96, 32)
+offset = Vector2(0, -16)
+note = "落点距身体中心 31px（§4.8 要求 ≥28）"
+
+[sub_resource type="Resource" id="Resource_3fd3b"]
+script = ExtResource("1_tohgk")
+subject = "mossguard"
+layer = "weapon"
+state = "stagger"
+strip = ExtResource("33_3qi7x")
+frames = 1
+fps = 10.0
+frame_size = Vector2i(96, 32)
+offset = Vector2(0, -16)
+note = "单帧占位"
+
+[resource]
+script = ExtResource("34_4fego")
+entries = Array[ExtResource("1_tohgk")]([SubResource("Resource_ue385"), SubResource("Resource_qp4w7"), SubResource("Resource_tfovc"), SubResource("Resource_0f37d"), SubResource("Resource_ggc4r"), SubResource("Resource_uta4t"), SubResource("Resource_7xy8s"), SubResource("Resource_wbxst"), SubResource("Resource_ovxsu"), SubResource("Resource_iamla"), SubResource("Resource_40ct0"), SubResource("Resource_f2yac"), SubResource("Resource_m6fdq"), SubResource("Resource_hxrlf"), SubResource("Resource_awit8"), SubResource("Resource_ualbp"), SubResource("Resource_bl54y"), SubResource("Resource_b6bp1"), SubResource("Resource_iumy7"), SubResource("Resource_uqtxt"), SubResource("Resource_g8y3l"), SubResource("Resource_m71qd"), SubResource("Resource_uk7ms"), SubResource("Resource_ieicf"), SubResource("Resource_mkdki"), SubResource("Resource_4tjka"), SubResource("Resource_aekdf"), SubResource("Resource_ne3nh"), SubResource("Resource_dtxri"), SubResource("Resource_gmsbu"), SubResource("Resource_rdwtj"), SubResource("Resource_3fd3b")])

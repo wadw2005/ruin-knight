@@ -15,6 +15,14 @@ const WeaponDataRes = preload("res://scripts/resources/weapon_data.gd")
 ## 玩家唯一武器：data/weapon_rusted_blade.tres
 @export var weapon: WeaponDataRes = preload("res://data/weapon_rusted_blade.tres")
 
+## 灰盒开关（RK-022）：两个 Polygon2D 只作调试对照，默认隐藏、改用 AnimatedSprite2D。
+@export var show_graybox: bool = false
+
+## 动画层（RK-022）：帧数与帧率来自 data/anim_table.tres 生成的 SpriteFrames，
+## 本脚本只决定"播哪个动画"，不保存任何帧数/帧率数值。
+@onready var _body_sprite: AnimatedSprite2D = $Sprite
+@onready var _weapon_sprite: AnimatedSprite2D = $WeaponSprite
+
 ## 供自动化验收读取的最近一次观测值。
 var last_jump_kind: String = ""
 var last_apex_frames: int = 0
@@ -46,6 +54,18 @@ var _accel_logged: bool = false
 func _ready() -> void:
 	add_to_group("player")
 	_validate_weapon()
+	_apply_graybox_visibility()
+	_play_state("idle")
+
+
+## 灰盒可见性：默认关（看精灵），调试时把 show_graybox 打开做位置对照。
+func _apply_graybox_visibility() -> void:
+	var body: Polygon2D = get_node_or_null("Body") as Polygon2D
+	var head: Polygon2D = get_node_or_null("Head") as Polygon2D
+	if body != null:
+		body.visible = show_graybox
+	if head != null:
+		head.visible = show_graybox
 
 
 ## 武器资源自检：条带宽度/高度、帧数、帧率表、刀光同帧序、判定盒合法性。
@@ -119,6 +139,35 @@ func _physics_process(delta: float) -> void:
 	_correct_ceiling()
 	_apply_gravity(delta * 0.5, is_on_floor())
 	_post_move(pre_move_vy)
+	_sync_animation()
+
+
+## 动画选择（RK-022 最小接线）：空中按升降分两帧，地面按速度分 idle/run。
+## 攻击/受击/死亡等状态动画由 M3 状态机（RK-024/025）接管，本脚本不越界。
+func _sync_animation() -> void:
+	if _body_sprite == null:
+		return
+	if not is_on_floor():
+		_play_state("jump_rise" if velocity.y < 0.0 else "jump_fall")
+	elif absf(velocity.x) > 5.0:
+		_play_state("run")
+	else:
+		_play_state("idle")
+
+
+## 播放指定状态；身体与武器层同帧序（style-bible §6.7），朝向用 flip_h（§1.22）。
+func _play_state(state: String) -> void:
+	if _body_sprite == null or _body_sprite.sprite_frames == null:
+		return
+	if _body_sprite.sprite_frames.has_animation(state) and _body_sprite.animation != StringName(state):
+		_body_sprite.play(state)
+	if _weapon_sprite != null and _weapon_sprite.sprite_frames != null:
+		if _weapon_sprite.sprite_frames.has_animation(state):
+			if _weapon_sprite.animation != StringName(state):
+				_weapon_sprite.play(state)
+		var facing_left: bool = absf(velocity.x) > 1.0 and velocity.x < 0.0
+		_body_sprite.flip_h = facing_left
+		_weapon_sprite.flip_h = facing_left
 
 
 func _update_buffer(delta: float) -> void:

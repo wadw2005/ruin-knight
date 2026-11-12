@@ -1,7 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Resource" path="res://data/player_tuning.tres" id="2_tuning"]
+[ext_resource type="SpriteFrames" path="res://data/sprite_frames/player_body_frames.tres" id="3_body"]
+[ext_resource type="SpriteFrames" path="res://data/sprite_frames/player_weapon_frames.tres" id="4_weapon"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
 size = Vector2(8, 14)
@@ -17,10 +19,26 @@ tuning = ExtResource("2_tuning")
 position = Vector2(0, -7)
 shape = SubResource("RectangleShape2D_player")
 
+[node name="WeaponSprite" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+sprite_frames = ExtResource("4_weapon")
+animation = &"idle"
+autoplay = "idle"
+offset = Vector2(0, -16)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+sprite_frames = ExtResource("3_body")
+animation = &"idle"
+autoplay = "idle"
+offset = Vector2(0, -16)
+
 [node name="Body" type="Polygon2D" parent="."]
+visible = false
 color = Color(0.545, 0.607, 0.706, 1)
 polygon = PackedVector2Array(-8, -24, 8, -24, 8, 0, -8, 0)
 
 [node name="Head" type="Polygon2D" parent="."]
+visible = false
 color = Color(0.941, 0.804, 0.459, 1)
 polygon = PackedVector2Array(-8, -24, 8, -24, 8, -18, -8, -18)

@@ -88,7 +88,7 @@
 | 1.17 | 帧画布外必须完全透明，无杂点/签名/水印 | 画布外 alpha 全 0 |
 | 1.18 | **身体帧只画身体**；剑、锤、刀光、剑刃、弹道、落点虚影一律独立精灵（weapon/FX），不占身体帧 | 身体帧内没有超出身体的武器；FX 单独命名 |
 | 1.19 | 独立 FX 可以超出身体帧；GDD 判定盒不变（玩家 18/20 px、苔甲卫 26 px、Boss 56 px、阶段二 72 px） | FX 宽度覆盖 GDD 最远边；判定数据不动 |
-| 1.20 | Godot `Sprite2D` 默认 `centered=true`，`get_rect().position = offset − 帧尺寸/2`；脚底锚点必须满足 **`offset.y = 帧高/2 − 脚底行号`**（脚底贴帧底即 `offset.y = −帧高/2`；`centered=false` 时 `offset = (−帧宽/2, −帧高)`），否则 GDD §2.6 碰撞盒与画面整体错位 | 玩家/苔甲卫/泣石像 `-16`，Boss `-32`，苔鸦 `0`；场景里自检 `get_rect().end.y == 0` |
+| 1.20 | Godot `Sprite2D` 默认 `centered=true`，`get_rect().position = offset − 帧尺寸/2`；脚底锚点必须满足 **`offset.y = 帧高/2 − 脚底行号`**（脚底贴帧底即 `offset.y = −帧高/2`；`centered=false` 时 `offset = (−帧宽/2, −帧高)`），否则 GDD §2.6 碰撞盒与画面整体错位 | 玩家/苔甲卫/泣石像 `-16`，Boss `-32`，苔鸦 `0`；场景里自检 `get_rect().end.y == 0`。**2026-11-12 复核**：headless 探针（`out/verify/probe_offset.gd`）实测 `-16` → `end.y=0.0`、`-15` → `1.0`、`-15.5` → `0.5`，`AtlasTexture` 切帧同样成立 |
 | 1.21 | 同一套动画的所有帧，脚底（或最低点）落在同一行 | 叠帧看脚底行号不变 |
 | 1.22 | 反向（朝左）不另画，运行时 `flip_h` | `assets/` 无 `*_left*` |
 

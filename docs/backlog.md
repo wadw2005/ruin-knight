@@ -1,6 +1,6 @@
 # Ruin Knight 开发 Backlog
 
-> 版本 **v1.3** · 2026-11-11 · 依据 `docs/GDD.md` v1.4、`docs/style-bible.md` v0.5（v1.1 对齐阶段命名、阶段映射、帧数、坐标、UI 与红线；v1.2 追加第 12 节完成记录，M1 标记已完成；v1.3 同步 attack_3 改 5 帧 / 总 122 帧 / 伤害 8-9-18 与「重击」命名）
+> 版本 **v1.4** · 2026-11-13 · 依据 `docs/GDD.md` v1.4、`docs/style-bible.md` v0.5（v1.1 对齐阶段命名、阶段映射、帧数、坐标、UI 与红线；v1.2 追加第 12 节完成记录，M1 标记已完成；v1.3 同步 attack_3 改 5 帧 / 总 122 帧 / 伤害 8-9-18 与「重击」命名；**v1.4 登记 RK-017 完成、帧总账 53→79 / 122，待做仅剩 RK-019 Boss 43 帧**）
 > **前置（第 01–04 课已完成）**：环境搭建、GDD、项目宪法、风格圣经——本仓库四者均已存在，故本清单从**第 05 课**起编号，不虚构前四课的任务。
 > 全部 57 项 + 1 项可选泳道。改动优先级只需改「优先级」列，编号不复用。
 
@@ -229,8 +229,9 @@
 | RK-014 玩家身体帧 idle 4 / run 6 / jump 2 | ✅ **已完成** | 条带 `player_idle_sheet_4f_32x32.png`(128×32)、`player_run_sheet_6f_32x32.png`(192×32)、`player_jump_rise_sheet_1f_32x32.png`+`player_jump_fall_sheet_1f_32x32.png`(各 32×32)；脚底全部 y31；jump 两帧 8 色、14×24 框、对称度 0.805/0.816；用户人工验收通过（2026-11-12） |
 | RK-015 玩家攻击与防御帧 attack 11 / block 2 / parry 2（+FX） | ✅ **已完成（身体帧）** | `attack_1/2/3`(96/96/160×32)、`block`/`parry`(64×32)、`fx_slash_1/2/3`+`fx_guard_parry`；帧率 12/12/12/8/12 与 GDD §6.2 一致；记录在 `art_source/prompts/`；hurt/death（P1）留待下批 |
 | 玩家帧总账 | 32 / 32 帧 | ✅ 全套入库（RK-014/015/015b），27 帧另加 hurt/death 5 帧 |
-| 帧总账（全角色） | **53 / 122 帧** | ✅ 已入库 = 玩家 32 + 苔甲卫 21；**待做 69 帧** = RK-017 泣石像 12 + 苔鸦 14、RK-019 Boss 43 |
+| 帧总账（全角色） | **79 / 122 帧** | ✅ 已入库 = 玩家 32 + 苔甲卫 21 + 泣石像 12 + 苔鸦 14；**待做 43 帧** = RK-019 Boss |
 | RK-016 苔甲卫 **21 帧** + 锤层 16 帧 | ✅ **已完成** | 身体 6 条条带 `assets/sprites/enemies/mossguard/mossguard_{idle 4f/walk 6f/windup 3f/sweep 2f/stagger 1f/death 5f}_32x32.png`（128/192/96/64/32/160×32，全部脚底 y31、可见框 ≤24×24、7 色、描边环 gaps=0）；锤子层 5 条 `assets/sprites/weapon/weapon_enemy_mossguard_*_96x32.png`（16 帧，身体恒在 x32..63，`centered` + `offset.y=-16` 零运行时偏移）；11 个 `.import` 哈希/uid 校验通过；7 张原图 + 7 份 prompts 记录；credits §1/§2/§3 已登记；`out/verify/accept_mossguard.tscn` 实跑 `ok=6/6 frames_total=21`，第 3 页 CHAIN 串联 idle 1f → windup 3f@6fps → sweep 2f@12fps → hold 333ms = 1250ms；三条自检 exit 0（`check_palette --strict` 38 张 PASS，含 FX 免描边修订）。**攻击 v2 与 CHAIN 已由用户验收通过（2026-11-12）** |
+| RK-017 泣石像 **12 帧** + 苔鸦 **14 帧**（+2 件 FX） | ✅ **已完成** | 9 条条带 `assets/sprites/enemies/{weeping_idol,moss_crow}/`（32×32/帧，W=64/96/128）+ 11 个 `.import`；泣石像 idle 2f@4 / charge 4f@8 / fire 2f@12 / shatter 4f@10，苔鸦 hover 4f@10 / telegraph 3f@8 / dive 2f@12 / climb 2f@10 / death 3f@10；FX 2 件 `assets/sprites/fx/weeping_idol_{stone_bullet_6x6,telegraph_mark_16x16}.png`（程序化，0 gen）。8 张原图 + 10 份 prompts 记录 + `_submit_log.jsonl`；credits §1/§2/§3 已登记。偏离原稿三处已披露（泣石像 idle/charge/fire 走程序化 0 gen、苔鸦可见框 16×12→18×15、telegraph 红眼用亮红 `#e43b44`），详见 `docs/handoff_rk017.md` §12。AI 计费合计 25 gen。`out/verify/accept_rk017.tscn` 实跑 `states=9 ok=9 missing=0 frames_total=26 out_of_box=0`；三条自检 exit 0（`check_palette --strict` 49 张、`check_art_source --strict` 36 张）。**用户验收通过（2026-11-13）**，提交 `412e6e6` |
 
 复跑（2026-11-12）：
 ```bash
@@ -245,6 +246,12 @@ godot --headless --path . scenes/tests/anim_contract_test.tscn
 
 > `--script tools/build_sprite_frames.gd`（extends SceneTree）在 4.7 下会卡住不退出，所以入口做成场景 `scenes/tests/sprite_frames_build.tscn`。生成器**失败即不落盘**（exit 1、0 文件变更）。
 三条均 exit 0（2026-11-12）。
+
+RK-017 美术验收（2026-11-13，`out/` 不入库，本机跑）：
+```bash
+godot --headless --path . out/verify/accept_rk017.tscn --quit-after 6
+# 期望：summary states=9 ok=9 missing=0 frames_total=26  out_of_box=0
+```
 
 ### M1 验收明细（2026-11-09 复跑）
 

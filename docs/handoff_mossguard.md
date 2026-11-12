@@ -112,3 +112,5 @@ python tools/check_constitution.py
 - 记录（多帧 + 手工编辑 + 八步后处理）：`art_source/prompts/player_baked_run_attack_3_sheets_48x32.md`
 - 武器记录：`art_source/prompts/weapon_player_rusted_blade_sheets_48x32.md`
 - credits 行格式：`docs/credits.md` §1/§2/§3（玩家那 10 余行即范本）
+
+> 本任务已实际完成（21 帧 + 战锤层入库），本文保留作流程与规格参照。开工前请连同 `docs/art_gen_pitfalls.md`（通用：像素动画资产生成的坑与效率）与 `docs/verify_scene.md`（验收场景）一起读。

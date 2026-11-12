@@ -214,7 +214,7 @@
 | 里程碑 | 状态 | 完成日期 | 验收证据 |
 |---|---|---|---|
 | M1 灰盒 | ✅ **已完成** | 2026-11-09 | 见下 |
-| M2 美术 | 🚧 **进行中**（玩家身体帧已全，敌人/Boss/UI/背景未开始） | — | 见下「M2 进度」 |
+| M2 美术 | 🚧 **进行中**（玩家全套 + 苔甲卫已全，Boss/UI/背景/SpriteFrames 接入未开始） | — | 见下「M2 进度」 |
 | M3 战斗 | ⬜ 未开始 | — | — |
 | M4 关卡 | ⬜ 未开始 | — | — |
 | M5 完整流程 | ⬜ 未开始 | — | — |
@@ -222,17 +222,18 @@
 
 ### M2 进度（2026-11-12）
 
-> M2 未完成（RK-016 敌人 33 帧、RK-019 Boss 43 帧、RK-020 背景、RK-021 UI、RK-022 SpriteFrames 接入、RK-023 初值校准都未开始），此处只登记已完成项，便于复跑与交接。
+> M2 未完成（RK-019 Boss 43 帧、RK-020 背景、RK-021 UI、RK-022 SpriteFrames 接入、RK-023 初值校准都未开始），此处只登记已完成项，便于复跑与交接。
 
 | 项 | 状态 | 证据 |
 |---|---|---|
 | RK-014 玩家身体帧 idle 4 / run 6 / jump 2 | ✅ **已完成** | 条带 `player_idle_sheet_4f_32x32.png`(128×32)、`player_run_sheet_6f_32x32.png`(192×32)、`player_jump_rise_sheet_1f_32x32.png`+`player_jump_fall_sheet_1f_32x32.png`(各 32×32)；脚底全部 y31；jump 两帧 8 色、14×24 框、对称度 0.805/0.816；用户人工验收通过（2026-11-12） |
 | RK-015 玩家攻击与防御帧 attack 11 / block 2 / parry 2（+FX） | ✅ **已完成（身体帧）** | `attack_1/2/3`(96/96/160×32)、`block`/`parry`(64×32)、`fx_slash_1/2/3`+`fx_guard_parry`；帧率 12/12/12/8/12 与 GDD §6.2 一致；记录在 `art_source/prompts/`；hurt/death（P1）留待下批 |
-| 玩家帧总账 | 27 / 32 帧 | 缺 hurt 1 + death 4（交接包 `docs/handoff_hurt_death.md`） |
+| 玩家帧总账 | 32 / 32 帧 | ✅ 全套入库（RK-014/015/015b），27 帧另加 hurt/death 5 帧 |
+| RK-016 苔甲卫 **21 帧** + 锤层 16 帧 | ✅ **已完成** | 身体 6 条条带 `assets/sprites/enemies/mossguard/mossguard_{idle 4f/walk 6f/windup 3f/sweep 2f/stagger 1f/death 5f}_32x32.png`（128/192/96/64/32/160×32，全部脚底 y31、可见框 ≤24×24、7 色、描边环 gaps=0）；锤子层 5 条 `assets/sprites/weapon/weapon_enemy_mossguard_*_96x32.png`（16 帧，身体恒在 x32..63，`centered` + `offset.y=-16` 零运行时偏移）；11 个 `.import` 哈希/uid 校验通过；7 张原图 + 7 份 prompts 记录；credits §1/§2/§3 已登记；`out/verify/accept_mossguard.tscn` 实跑 `ok=6/6 frames_total=21`，第 3 页 CHAIN 串联 idle 1f → windup 3f@6fps → sweep 2f@12fps → hold 333ms = 1250ms；三条自检 exit 0（`check_palette --strict` 38 张 PASS，含 FX 免描边修订）。**攻击 v2 与 CHAIN 已由用户验收通过（2026-11-12）** |
 
 复跑（2026-11-12）：
 ```bash
-python tools/check_palette.py --strict assets/sprites/player/player_block_sheet_2f_32x32.png assets/sprites/player/player_parry_sheet_2f_32x32.png assets/sprites/player/player_jump_rise_sheet_1f_32x32.png assets/sprites/player/player_jump_fall_sheet_1f_32x32.png
+python tools/check_palette.py --strict   # 全量 38 张（FX 按 style-bible §4.5 免描边）
 python tools/check_art_source.py --strict
 python tools/check_constitution.py
 ```

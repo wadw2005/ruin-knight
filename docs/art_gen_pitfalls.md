@@ -129,7 +129,7 @@
 ## 11 附录：本项目落地（跨项目可跳过）
 
 - 规格来源：`docs/style-bible.md`（画布/描边/色板/帧表）、`docs/GDD.md` §2.6（尺寸表）与帧表。
-- 机械检查：`tools/check_palette.py --strict`（色板/alpha/描边缺口，需带 numpy 的 python）、`tools/check_art_source.py --strict`（原图命名 + 记录字段 + 引用）、`tools/check_constitution.py`。
+- 机械检查：`tools/check_palette.py --strict`（色板/alpha/描边缺口，需带 numpy 的 python；`assets/sprites/fx/` 按 style-bible §4.5 免描边）、`tools/check_art_source.py --strict`（原图命名 + 记录字段 + 引用）、`tools/check_constitution.py`。
 - 引擎内取证：一律 `godot_*` 工具（禁止用 shell 起 Godot）；验收场景做法见 `docs/verify_scene.md`。
 - 记录范本：`art_source/prompts/player_hurt_sheet_1f_32x32.md`（单帧）、`player_baked_run_attack_3_sheets_48x32.md`（多帧+手工编辑）、`weapon_player_rusted_blade_sheets_48x32.md`（程序化武器层）。
 - 历史批次的报废明细：`art_source/prompts/` 下各记录的"迭代记录"表。

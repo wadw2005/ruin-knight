@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """素材合规检查：Endesga 32 色板 / alpha 二值 / 1 px 外轮廓 / 非空。
 
 对应 docs/backlog.md RK-013 的验收口径「bad=0」，以及 docs/style-bible.md
@@ -9,6 +9,10 @@
     python tools/check_palette.py assets/sprites/player
     python tools/check_palette.py a.png b.png --json
     python tools/check_palette.py --strict            # 轮廓缺口也算失败
+
+描边豁免：style-bible §4.5「特效：无描边」，因此 assets/sprites/fx/ 下的 FX
+不检查 #181425 轮廓环（色板与 alpha 仍照常检查，--strict 也不把缺口算失败）。
+实体（角色 / 怪物 / Boss / 武器）没有豁免。
 
 退出码：0 全部通过；1 有失败项；2 参数或环境错误。
 """
@@ -35,6 +39,8 @@ from pixelize import (  # noqa: E402  （同目录脚本，先加 sys.path 再�
 
 OUTLINE_HEX = "#181425"
 IMAGE_SUFFIXES = {".png"}
+# style-bible §4.5：特效无描边，这些目录下的 PNG 免 1 px 轮廓环检查。
+OUTLINE_EXEMPT_DIRS = ("assets/sprites/fx",)
 EXIT_OK, EXIT_FAIL, EXIT_ARGS = 0, 1, 2
 
 
@@ -50,7 +56,21 @@ def collect(paths: Sequence[Path], recursive: bool = True) -> list[Path]:
     return found
 
 
-def check_one(path: Path, palette: np.ndarray, outline: tuple[int, int, int]) -> dict:
+def is_outline_exempt(path: Path) -> bool:
+    """FX 目录（style-bible §4.5）不要求 #181425 外轮廓，返回是否豁免。"""
+    try:
+        rel = path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:  # 不在项目内（例如外部临时文件）→ 不豁免
+        rel = path.as_posix()
+    return any(rel == d or rel.startswith(d + "/") for d in OUTLINE_EXEMPT_DIRS)
+
+
+def check_one(
+    path: Path,
+    palette: np.ndarray,
+    outline: tuple[int, int, int],
+    require_outline: bool = True,
+) -> dict:
     """检查单张图，返回统计与失败项列表。"""
     img = load_rgba(path)
     alpha = img[:, :, 3]
@@ -74,7 +94,7 @@ def check_one(path: Path, palette: np.ndarray, outline: tuple[int, int, int]) ->
         failures.append(f"色板外颜色 {bad_count} px")
     if semi:
         failures.append(f"半透明像素 {semi} px")
-    if gaps:
+    if gaps and require_outline:
         warnings.append(f"外轮廓缺口 {gaps} px")
 
     unique = len(np.unique(rgba[:, :3], axis=0)) if rgba.size else 0
@@ -85,6 +105,7 @@ def check_one(path: Path, palette: np.ndarray, outline: tuple[int, int, int]) ->
         "palette_bad": bad_count,
         "semi_alpha": semi,
         "outline_gaps": gaps,
+        "outline_exempt": not require_outline,
         "failures": failures,
         "warnings": warnings,
     }
@@ -127,7 +148,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"[check_palette] 没有找到 PNG：{', '.join(str(r) for r in roots)}")
         return EXIT_OK
 
-    results = [check_one(f, palette, outline) for f in files]
+    results = [
+        check_one(f, palette, outline, require_outline=not is_outline_exempt(f))
+        for f in files
+    ]
+    exempt = [r for r in results if r["outline_exempt"]]
     failed = [
         r
         for r in results
@@ -150,6 +175,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if not args.quiet:
         print(f"检查素材: {len(results)} 张（描边色 {OUTLINE_HEX}）")
+        if exempt:
+            print(
+                f"描边豁免: {len(exempt)} 张 FX（style-bible §4.5 特效无描边，"
+                f"目录 {', '.join(OUTLINE_EXEMPT_DIRS)}）"
+            )
         print("-" * 60)
         for r in results:
             if r["failures"] or r["warnings"]:
@@ -158,9 +188,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for b in bits:
                     print(f"       {b}")
             elif not (args.strict and r["warnings"]):
+                note = "（FX 免描边）" if r["outline_exempt"] else ""
                 print(
                     f"[PASS] {r['file']}  {r['size'][0]}x{r['size'][1]} "
-                    f"{r['colors']} 色"
+                    f"{r['colors']} 色{note}"
                 )
         print("-" * 60)
 
@@ -170,7 +201,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"FAIL: {len(failed)}/{len(results)} 张不合规")
         return EXIT_FAIL
 
-    print(f"PASS: {len(results)} 张全部合规（bad=0，alpha 只有 0/255）")
+    tail = f"，其中 {len(exempt)} 张 FX 免描边" if exempt else ""
+    print(f"PASS: {len(results)} 张全部合规（bad=0，alpha 只有 0/255{tail}）")
     return EXIT_OK
 
 

@@ -25,6 +25,8 @@
 | `assets/sprites/player/player_hurt_sheet_1f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/player_hurt_sheet_1f_32x32.md` |
 | `assets/sprites/player/player_death_sheet_4f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/player_death_sheet_4f_32x32.md` |
 | `assets/sprites/weapon/weapon_player_*_sheet_*f_48x32.png`（10 条：idle 4 / run 6 / attack_1 3 / attack_2 3 / attack_3 5 / block 2 / parry 2 / jump_rise 1 / jump_fall 1 / hurt 1） | 武器图层条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/weapon/sword.py` + `out/weapon/gen_weapon.py`（工作区临时目录），记录见 `art_source/prompts/weapon_player_rusted_blade_sheets_48x32.md` |
+| `assets/sprites/player/player_run_baked_sheet_6f_48x32.png` | 烘焙动画条带（身体+短剑单层；AI 生成 + **用户手工调剑位**） | 项目作者（AI 辅助：PixelLab；手工编辑：Pixelorama） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/player_baked_run_attack_3_sheets_48x32.md` |
+| `assets/sprites/player/player_attack_3_baked_sheet_5f_48x32.png` | 同上 | 同上 | 同上 | 同上 |
 
 **待登记项（尚未入库，将来用到时补进上表）**：像素字体（§10.5，须 OFL/CC0 或自绘）、音效/BGM（GDD §9.3/§9.4）、任何第三方瓦片或参考图。
 
@@ -47,6 +49,8 @@
 | `player_jump_fall_sheet_1f_32x32.png` | AI 生成（骨架驱动，**128×128 画布**）+ 人工修正 | PixelLab `animate_with_skeleton_v3` | `art_source/prompts/player_jump_fall_sheet_1f_32x32.md` | 同上（**4× BOX 降采样 + 填洞 + 重描**，无裁列） | 同上 |
 | `player_hurt_sheet_1f_32x32.png` | AI 生成（骨架驱动，**128×128 画布**）+ 人工修正 | PixelLab `animate_with_skeleton_v3` | `art_source/prompts/player_hurt_sheet_1f_32x32.md` | **4× BOX 降采样 128→32**、量化到 8 色、填洞、重描 1 px 外轮廓（0 缺口）、脚底对齐；v1 因披风糊腿报废后重生成（去掉 `ragged dark cape`） | 同上 |
 | `player_death_sheet_4f_32x32.png` | AI 生成（**逐帧静态姿势，128×128 画布 × 4 帧，4 个独立作业**）+ 人工修正 | PixelLab `create_image_pro`（带 `style_image` + 8 色调色板锁定） | `art_source/prompts/player_death_sheet_4f_32x32.md` | 每作业 4 张候选中挑选 1 张；**按目标身高 BOX 重采样**（128 → 23/20/17/14 px，逐帧非整数倍）、量化到 8 色、填洞、重描 1 px 外轮廓、居中压底；v1–v8（骨架动画路线）全部报废，见记录「迭代记录」 | 同上 |
+| `player_run_baked_sheet_6f_48x32.png` | AI 生成身体与短剑 → **用户在 Pixelorama 手工调整剑位后整帧烘焙**（方案 A） | PixelLab（生成）+ Pixelorama（手工编辑） | `art_source/prompts/player_baked_run_attack_3_sheets_48x32.md` | 剑的位置/朝向按美术意图重摆，run 改动 2/0/8/2/5/9 px；烘焙为 48 宽单层，放弃两个状态的层分离（style-bible §1.18 豁免） | 同上 |
+| `player_attack_3_baked_sheet_5f_48x32.png` | 同上 | 同上 | 同上 | attack_3 改动 2/14/99/127/0 px（f3/f4 剑下压穿过身体轮廓）；另补 2 px 描边以满足色板检查 | 同上 |
 | `weapon_player_*_sheet_*f_48x32.png`（10 条） | **非 AI**：脚本程序化绘制（确定性几何光栅化） | 无（自写 Python 3 + Pillow 12.3.0） | `art_source/prompts/weapon_player_rusted_blade_sheets_48x32.md` | 不适用（100% 人工：18 px 剑长 + 逐帧握点/角度由表驱动，8× 超采样 + BOX 降采样 + 强制 1 px 闭口描边） | — |
 
 ### 2.1 披露要点（对外说明时照抄）
@@ -89,17 +93,27 @@
     这 28 帧**不计入 GDD:662 的 122 帧总账**（武器是身体帧的附属图层，不在 GDD 动画表内）；
     `death` 4 帧按 D3 不出剑，`hurt` 保留剑。
     **绘制层级只有一层：短剑画在身体之下**（场景里武器精灵先 `add_child`，或 `z_index` 更低），身体剪影永远完整；
-    单层下每帧可见剑像素 31%–87%（`out/weapon/stats_tip.py` 实测），最低的是 attack_3 f1（31%）与 attack_2 f1（34%）
-    ——这两帧「过肩背剑」被头盔吞掉大半，是 v1 原样。
-    `idle` 4 帧与 `run` 6 帧**逐帧握点/角度不同**（记录 §3 第 14 条）：idle 跟随身体呼吸（身体顶端行 f1 比其余帧高 1 px，
-    故 f1 握点 y=18、其余 y=19，位移 1 px 即 style-bible §6.6 的 idle 上限）；run 跟随手臂摆动（握点 y 18→20、x 17→19、
-    腕角 25°→44°，剑尖沿弧线走约 5 px，逐帧位移 1.0–3.6 px）。逐帧表与实测值见记录 §2、`out/weapon/verify_motion.py`。
+    单层下每帧可见剑像素 16%–77%（`out/weapon/verify_motion.py`，判据 = 剑像素在身体层对应位置是否透明），
+    最低的是 attack_3 f1（16%）与 f2（31%）——「背剑过肩」两帧被头盔吞掉大半，是 v1 原样、用户未点名，留待单独确认。
+    `idle` 4 帧与 `run` 6 帧**逐帧握点/角度不同**（记录 §3 第 14、15 条）：握点**锁定在手**（逐帧扫身体帧里的
+    「肤色—奶油色—肤色」三连像素：idle 18,19/18,19/18,20/18,19、run 18,19/18,18/18,19/18,20/18,19/18,19），
+    护手永远压在手心、不在手里滑动。idle 跟随呼吸（手随身体下沉 1 px，即 style-bible §6.6 的 idle 上限，角度不变）；
+    run 的手纵向只走 1 px，动作用腕角换出来（35°/25°/35°/45°/35°/25°，±10°），剑尖行程 2.2–3.2 px。
+    逐帧表与实测值见记录 §2、`out/weapon/verify_motion.py`。
     **2026-11-12 回退（当前有效）**：用户先要求「改回第一版」，随后「改回最初的版本，刚才修了两次，现在撤回到没修的版本」
     → v2–v5 的修正全部撤销（外描边环 + 尖端收尖、idle/run 逐帧握点、v3 逐帧双层、v5 握点外移到 x=20..23 与蓄力改举剑）。
     执行方式：从历史复原 v1 的 `sword.py`（L=14.0 / HALF_W=2.2 / 内描边 / alpha 阈值 110）与 v1 握点表，重放生成，
     与首次交付的 md5 **逐条一致（10/10）** 后覆盖入库；由此恢复的三个已知观感问题（剑尖平头、idle/run 剑静止、
     run f5/f6 与蓄力帧被手/头盔压住）已如实标明，随后按用户要求**逐项**修：第 13 条剑尖收尖、第 14 条 idle/run 跟随动作；
     剩下 run f5/f6 与蓄力帧的可读性仍未处理。
+    **2026-11-12 手臂对位（当前有效）**：用户「run动作手臂摆动和剑摆动不匹配，attack_2的f1剑应该是在下面，
+    从下往上挑的动作，attack_3的f3手臂位置和剑位置不匹配」→ 三处只改握点/角度：run 把握点锁死到手、只用腕角出动作
+    （v7 的握点漂移才是"不匹配"的真因）；attack_2 f1 由过肩背剑 (15,19,250) 改髋前低垂 (17,20,30)，f2 顺势上挑；
+    attack_3 f3 握点由 (21,17) 降到前伸的手 (20,22)、角度 355°，f4 同步下移到 (21,21)，砍落弧线连续。
+    重放后 7 条条带 md5 不变，仅 idle/run/attack_2/attack_3 变化；5 色、无越界/裁切、剑尖 body x ≤ 35.4。
+    **2026-11-12 同姿势合并（v9，当前有效）**：attack_2 f3 与 attack_3 f1 的**身体**本来就逐像素相同，剑却不同参数，
+    用户要求统一 → 把 attack_2 f3 的握点/角度取成 attack_3 f1 的 (18,18,225)，两帧连剑也逐像素一致（记录 §3 第 16 条）。
+    代价是该帧剑可见度 64% → 16%、f2→f3 剑尖位移 11 → 27.3 px，已如实记录并给出角度候选（300°→42%、315°/330°→49%）。
 
 ## 3. 复核记录
 
@@ -123,3 +137,10 @@
 | 2026-11-12 | RK-015b 武器层 **v6 = 回退到最初版 v1** | 用户先「改回第一版」，随后「改回最初的版本，刚才修了两次，现在撤回到没修的版本」→ v2–v5 修正全部撤销：恢复 `out/weapon/sword.py` 的 v1 版本（L=14.0、HALF_W=2.2、**内描边**、alpha 阈值 110）与 v1 握点表（idle/run 同图复制 18,19,35；jump_rise 18,18,25；jump_fall 18,19,40；hurt 17,19,45；attack_1 14,19,225 / 21,20,0 / 20,19,40；attack_2 15,19,250 / 21,16,340 / 21,20,20；attack_3 18,18,225 / 18,16,268 / 21,17,310 / 21,19,20 / 18,19,35；block 21,19,270 / 22,19,275；parry 21,16,300 / 21,18,330），重放生成并逐条比对首次交付 md5 **10/10 一致**后覆盖入库（idle `ddc88425…`、run `cdd6d73e…`、attack_1 `ecda2ae9…`、attack_2 `efc59679…`、attack_3 `6aac608a…`、block `a6f59228…`、parry `b434287c…`、jump_rise `2f28adb0…`、jump_fall `1ce54a6f…`、hurt `06994821…`）。代价（已知、待用户决定是否再修）：剑尖重回平头、idle/run 剑完全静止、run f5/f6 与蓄力帧被手/头盔压住（可见 20%–82%，`out/weapon/stats_v1.py`）；记录已同步改写 |
 | 2026-11-12 | RK-015b 武器层 **剑尖收尖（当前有效，只改刀身末端）** | 用户「先完成剑尖收尖」→ 保持 v1 的握点/角度/层级/idle-run 动作不变，只把矩形刀身末端改为锥形：`TIP_LEN=3.5`、顶点外移 `TIP_OVER=1.5`，刀身拆成 `quad u=1.0..10.5` + 两个三角形 `(10.5,±2.2)->(15.5,0)`，光栅化与内描边流程不变。选型实测（`out/weapon/tip_variants_v6.png`、`tip_zoom_v7..v9.png` 28× 近看）：外描边环虽尖但整剑加粗 1 px（弃）；纯收尖 `over=0` 会缩短 bbox 1–2 px；最终 8 个代表角度 bbox 与 v1 相差 ≤1 px（`out/weapon/cmp_over.py`）。逐帧 bbox 15–20 px、5 色、无越界/裁切（`out/weapon/finalize_tip.py` 逐像素白名单扫描 `PROBLEMS: []`），可见剑像素 31%–87%。10 条条带 md5 换新（idle `0da26113…`、run `43638980…`、attack_1 `e6ee3340…`、attack_2 `5631b7e2…`、attack_3 `bc30a1c6…`、block `69b0145e…`、parry `a9728878…`、jump_rise `b0887970…`、jump_fall `d846727b…`、hurt `1d7b00e9…`），`gen_weapon.py` 的 `EXP` 已同步、重放 `all_match True`；引擎截图 `out/verify/accept_tip_*.png` 6 张 |
 | 2026-11-12 | RK-015b 武器层 **idle/run 跟随动作（当前有效，只改这两状态）** | 用户「idle的剑没有跟着身体呼吸起伏而上下起伏，run的剑没有跟随手而晃动，这两个状态剑没有任何动作」→ 只改 `out/weapon/gen_weapon.py` 的 `TABLE` 里 idle 4 帧与 run 6 帧，其它 8 条状态、单层层级、收尖全部不动（重放后 8 条 md5 逐条一致）。先用 `out/weapon/hand_probe.py` 实测身体顶端行与手部质心：idle 顶端 8/9/9/9、hand_cy 18.8/19.7/19.8/19.7；run 顶端 8/7/8/9/8/8、hand_cy 18.8/18.8/18.8/19.8/18.8/20.1。据此 idle 逐帧握点 (18,18)(18,19)(18,19)(18,19)（呼吸 1 px，style-bible §6.6 上限）；run 握点 (18,19)(19,18)(19,18)(18,19)(17,20)(18,19)、角度 35/29/25/30/39/44，剑尖轨迹 (30.7,27.9)→(32.6,25.5)→(33.1,24.6)→(31.4,26.8)→(29.0,29.8)→(29.2,29.8)，逐帧位移 1.0–3.6 px。断言 5 色、bad=0、semi=0、无裁切、剑尖 body x ≤ 33.1（`out/weapon/verify_motion.py`）；条带 md5 仅 idle `0323cda0f2e5a90edcf7a2d2efc49613`、run `2898d8cf6c04ca0ce74d0be40a4e0db9` 变化，`EXP` 已同步、重放 `all_match True`；对照图 `out/weapon/final_idle_run_22x.png`、`run_motion_v8.png` |
+| 2026-11-12 | RK-015b 武器层 **v8 手臂对位（当前有效）** | 用户「run动作手臂摆动和剑摆动不匹配，attack_2的f1剑应该是在下面，从下往上挑的动作，attack_3的f3手臂位置和剑位置不匹配」→ ① run：v7 把握点在 x17→19/y18→20 之间挪而手只走 1 px，剑在手里滑动才是"不匹配"的真因；改把握点锁死到手（逐帧扫肤色—奶油—肤色三连：手 y 19/18/19/20/19/19、x 恒 18），只用腕角出动作（35/25/35/45/35/25），剑尖行程 2.2–3.2 px；② attack_2 f1 由过肩背剑 (15,19,250) 改髋前低垂 (17,20,30)（低垂但不能指向正下方：18 px 剑从 y=20 向下必穿出画布/压地线，30° 是最大下压角），f2 (21,16,340) 顺势上挑；③ attack_3 f3 握点由 (21,17) 降到该帧前伸的手 (20,22)、角度 355°，f4 由 (21,19) 同步下移 (21,21)，砍落弧线连续。握点/角度表已抽到 `out/weapon/table.py`，md5 比对改用 `out/weapon/exp.json`。10 条全 5 色、bad=0、semi=0、无裁切；条带 md5 仅 idle `f4e5a53f927716f2cbca4081ae620088`、run `9832f16818e7df9a415796af0eedcc70`、attack_2 `e0a1a8427389aad23a779c7b5c7a84e3`、attack_3 `fce4258af7923dcfba433f3cef3a51cb` 变化，其余 6 条与上一版一致；引擎截图 `out/verify/accept_arm_{run_f2,run_f4,a2_f1,a2_f2,a3_f3,a3_f4}.png`；同时用正确口径重算可见性后发现 attack_3 f1 仅 16% 可见（v1 原样，未处理） |
+| 2026-11-12 | RK-015b 武器层 **v9 同姿势合并（当前有效）** | 用户「attack_2的f3和attack_3的f1的剑位置不一样，能否用attack_3的f1替代attack_2的f3?」→ 两帧身体本就逐像素相同（attack_3 f1 = attack_2 f3 的复制），把 attack_2 f3 的握点/角度改成 attack_3 f1 的 (18,18,225)，两帧的剑也逐像素一致（diff bbox = None）。只改 `out/weapon/table.py` 一行；attack_2 条带 md5 `e0a1a842…` → `2e63b8c92f8ececc9b71203286fd69c3`，其余 9 条不变。代价：该帧剑可见度 64% → 16%，f2→f3 剑尖位移 11 → 27.3 px；已在记录 §3 第 16 条附角度候选（(18,18) 处 300°→42%、315°/330°→49%）供后续定夺 |
+| 2026-11-12 | RK-015b **剑位手改素材已进 PixelLab Creator gallery** | 用户要自己在 PixelLab 的 Creator 里改剑位置 → 用 `get_upload_url` + 本地 multipart 上传（curl 在本机 schannel 下报 SEC_E_NO_CREDENTIALS，改用 Python urllib）把 14 帧「剑在身体上」的 48×32 合成帧送进 gallery（`save_to_asset target="gallery:new"`，免费、不消耗 generation）：run f1–f6 = `gallery:1b99dd4a…`/`91a14f29…`/`1caf6add…`/`40dec662…`/`5247f0e8…`/`821c8bc4…`，attack_2 f1–f3 = `34aa8957…`/`fe3419b9…`/`d5fdd5ab…`，attack_3 f1–f5 = `79b39edb…`/`c14cc733…`/`354a054f…`/`5c942808…`/`58aba146…`；本地同一批在 `out/export/<state>/`（含分层、meta、README）。回写方式：用户改完保存后给 gallery id，我用 diff 反推新剑层再矢量重画 |
+| 2026-11-12 | RK-015b **按 accept_weapon.tscn 实际用图补传 gallery** | 用户澄清「我需要导入的是现在放进accept_weapon.tscn的动作图」→ 上传**场景真正加载的两套条带**：11 张 scene 合成图（剑在身体下 = 场景观感，48×32×n，idle/run/attack_1/attack_2/attack_3/block/parry/jump_rise/jump_fall/hurt/death）与 10 张 weapon 条带（`weapon_player_*_sheet_*f_48x32.png` 原文件，改剑位置用）：scene idle `0096f531…`、run `e9a665b1…`、attack_2 `af78f350…`、attack_3 `b7e0d17e…`；weapon idle `cecda954…`、run `495e0c04…`、attack_2 `678ed236…`、attack_3 `884a98cc…`（其余同表）。`get_upload_url` 有效期 15 min，过期返回 401 需重新申请 |
+| 2026-11-12 | RK-015b 方案 A：run/attack_3 改为 48 宽单层烘焙条带（当前有效） | 用户交来 Pixelorama 工程并在其中手工挪剑，裁定「用A」→ 烘焙单层入库：`player_run_baked_sheet_6f_48x32.png`（288×32，md5 24d259f6…）、`player_attack_3_baked_sheet_5f_48x32.png`（240×32，md5 14c33d58…）。改动像素 run 2/0/8/2/5/9、attack_3 2/14/99/127/0；attack_3 f3 补 2 px 描边以满足色板检查。用户原稿存 art_source（未改像素）。层分离豁免见记录；check_palette / check_art_source / check_constitution 三项 exit 0 |
+| 2026-11-12 | RK-015 收尾：**玩家美术资产盘点 + 三项裁定（供以后查阅）** | 盘点结论：帧表 11 个玩家状态全部入库（idle4/run6/jump_rise1/jump_fall1/attack_1 3/attack_2 3/attack_3 5/block2/parry2/hurt1/death4 = 32 帧），13 个玩家 PNG `check_palette.py --strict` 全 PASS（各 8 色、alpha 仅 0/255），27 个精灵 `.ctex` 全部已生成。用户裁定的三条：**① fx_slash_3 不重画**（接受 attack_3 f3/f4 剑下压后与新剑向的差异）；**② 本条盘点与待办清单存档备查**；**③ 当前阶段只做美术资产，场景/SpriteFrames 等代码工作尚未开始**（RK-022 仍未启动）。此前遗留的 run/attack_3 单层烘焙（方案 A）与 stale 武器层文件状况一并记录在此。 |
+| 2026-11-12 | RK-016 开工前**交接文档建立** | 用户选择「先写交接文档再开新对话」→ 新建 `docs/handoff_mossguard.md`（114 行，自包含）：范围 21 帧（P0 15 + P1 6）+ 条带宽度/帧率表、画布 32×32 身体 24×24 居中 x4–27 脚底 y31 offset -16、锤子独立层与视觉≥判定+2、剪影测试；列出 D1–D4 四项**未裁定**决策（锤子程序化 vs 烘焙 / P1 是否同批 / 8 色子集 / 骨架 vs 逐帧 pro）；收入 RK-014/015 踩坑（32px 骨架整块下沉、description 禁提披风、pro 卡 5% 要 cancel、eval 多行脚本 error 43、Godot 必走 godot_* 工具等）、复用脚本清单、交付五项与三条自检命令。PixelLab 余额 1733.40 已记入。 |

@@ -12,6 +12,8 @@ const FPS_ALLOWED: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0]
 
 
 ## 生成全部 SpriteFrames。返回 { ok, files: {key: path}, counts: {key: anim数}, errors: [] }
+## **失败即不落盘**：先全量校验、再统一保存，任一条目非法时一个文件都不写，
+## 避免「表里有 11 个动画、产物只剩 10 个」这种静默残缺（2026-11-12 负向测试发现）。
 func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR) -> Dictionary:
 	var errors: Array[String] = []
 	var files: Dictionary = {}
@@ -49,6 +51,19 @@ func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR) -> Dictio
 			errors.append("fps_not_allowed state=%s fps=%s" % [entry.state, entry.fps])
 			continue
 
+		# 锚点与偏移必须自洽（style-bible §1.20）：feet 的 end.y 落在原点，center 居中
+		var want_y: float = 0.0
+		if entry.anchor == "feet":
+			want_y = -float(entry.frame_size.y) * 0.5
+		elif entry.anchor != "center":
+			errors.append("anchor_unknown state=%s anchor=%s" % [entry.state, entry.anchor])
+			continue
+		if not is_equal_approx(entry.offset.y, want_y) or (entry.anchor == "center" and not is_zero_approx(entry.offset.x)):
+			errors.append("anchor_offset_mismatch state=%s anchor=%s got=%s want_y=%.1f" % [
+				entry.state, entry.anchor, entry.offset, want_y,
+			])
+			continue
+
 		var key: String = "%s/%s" % [entry.subject, entry.layer]
 		if not frames_by_key.has(key):
 			var fresh: SpriteFrames = SpriteFrames.new()
@@ -72,6 +87,9 @@ func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR) -> Dictio
 			)
 			frames.add_frame(entry.state, atlas)
 		counts[key] = int(counts.get(key, 0)) + 1
+
+	if not errors.is_empty():
+		return {"ok": false, "files": {}, "counts": counts, "errors": errors}
 
 	for key: String in order:
 		var path: String = out_dir + key.replace("/", "_") + "_frames.tres"

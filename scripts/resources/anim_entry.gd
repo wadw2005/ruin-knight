@@ -21,7 +21,11 @@ extends Resource
 @export var loop: bool = false
 ## 单帧尺寸（px），用于切 AtlasTexture 并与条带互校
 @export var frame_size: Vector2i = Vector2i.ZERO
+## 锚点类型：feet = 脚底贴帧底（落地角色），center = 帧中心（飞行单位，如苔鸦）
+## 由它决定 offset 的合法取值，tools/sprite_frames_builder.gd 会校验两者一致
+@export_enum("feet", "center") var anchor: String = "feet"
 ## 锚点偏移（AnimatedSprite2D centered=true；style-bible §1.20 通式）
+## feet → (0, -帧高/2)；center → (0, 0)。必须与上方 anchor 自洽
 @export var offset: Vector2 = Vector2.ZERO
 ## 口径与来源备注（帧率依据、单帧占位说明、AUD 映射等）
 @export_multiline var note: String = ""

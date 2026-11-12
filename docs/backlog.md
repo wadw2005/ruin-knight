@@ -222,13 +222,14 @@
 
 ### M2 进度（2026-11-12）
 
-> M2 未完成（RK-019 Boss 43 帧、RK-020 背景、RK-021 UI、RK-022 SpriteFrames 接入、RK-023 初值校准都未开始），此处只登记已完成项，便于复跑与交接。
+> M2 未完成（RK-017 泣石像 12 帧 + 苔鸦 14 帧、RK-019 Boss 43 帧、RK-020 背景、RK-021 UI、RK-023 初值校准都未开始；RK-022 SpriteFrames 接入已于 2026-11-12 完成），此处只登记已完成项，便于复跑与交接。
 
 | 项 | 状态 | 证据 |
 |---|---|---|
 | RK-014 玩家身体帧 idle 4 / run 6 / jump 2 | ✅ **已完成** | 条带 `player_idle_sheet_4f_32x32.png`(128×32)、`player_run_sheet_6f_32x32.png`(192×32)、`player_jump_rise_sheet_1f_32x32.png`+`player_jump_fall_sheet_1f_32x32.png`(各 32×32)；脚底全部 y31；jump 两帧 8 色、14×24 框、对称度 0.805/0.816；用户人工验收通过（2026-11-12） |
 | RK-015 玩家攻击与防御帧 attack 11 / block 2 / parry 2（+FX） | ✅ **已完成（身体帧）** | `attack_1/2/3`(96/96/160×32)、`block`/`parry`(64×32)、`fx_slash_1/2/3`+`fx_guard_parry`；帧率 12/12/12/8/12 与 GDD §6.2 一致；记录在 `art_source/prompts/`；hurt/death（P1）留待下批 |
 | 玩家帧总账 | 32 / 32 帧 | ✅ 全套入库（RK-014/015/015b），27 帧另加 hurt/death 5 帧 |
+| 帧总账（全角色） | **53 / 122 帧** | ✅ 已入库 = 玩家 32 + 苔甲卫 21；**待做 69 帧** = RK-017 泣石像 12 + 苔鸦 14、RK-019 Boss 43 |
 | RK-016 苔甲卫 **21 帧** + 锤层 16 帧 | ✅ **已完成** | 身体 6 条条带 `assets/sprites/enemies/mossguard/mossguard_{idle 4f/walk 6f/windup 3f/sweep 2f/stagger 1f/death 5f}_32x32.png`（128/192/96/64/32/160×32，全部脚底 y31、可见框 ≤24×24、7 色、描边环 gaps=0）；锤子层 5 条 `assets/sprites/weapon/weapon_enemy_mossguard_*_96x32.png`（16 帧，身体恒在 x32..63，`centered` + `offset.y=-16` 零运行时偏移）；11 个 `.import` 哈希/uid 校验通过；7 张原图 + 7 份 prompts 记录；credits §1/§2/§3 已登记；`out/verify/accept_mossguard.tscn` 实跑 `ok=6/6 frames_total=21`，第 3 页 CHAIN 串联 idle 1f → windup 3f@6fps → sweep 2f@12fps → hold 333ms = 1250ms；三条自检 exit 0（`check_palette --strict` 38 张 PASS，含 FX 免描边修订）。**攻击 v2 与 CHAIN 已由用户验收通过（2026-11-12）** |
 
 复跑（2026-11-12）：
@@ -236,7 +237,13 @@
 python tools/check_palette.py --strict   # 全量 38 张（FX 按 style-bible §4.5 免描边）
 python tools/check_art_source.py --strict
 python tools/check_constitution.py
+
+# 动画资源：改了 data/anim_table.tres 必须先重生成，再跑契约测试
+godot --headless --path . scenes/tests/sprite_frames_build.tscn
+godot --headless --path . scenes/tests/anim_contract_test.tscn
 ```
+
+> `--script tools/build_sprite_frames.gd`（extends SceneTree）在 4.7 下会卡住不退出，所以入口做成场景 `scenes/tests/sprite_frames_build.tscn`。生成器**失败即不落盘**（exit 1、0 文件变更）。
 三条均 exit 0（2026-11-12）。
 
 ### M1 验收明细（2026-11-09 复跑）

@@ -1,22 +1,25 @@
 extends Node
-## RK-022 契约测试：anim_table ↔ SpriteFrames ↔ 攻击步资源 三方一致，外加帧锚点与命名审计。
+## RK-022 契约测试：anim_table ↔ SpriteFrames ↔ 攻击步资源 ↔ 场景偏移，四方一致。
 ## 断言（任一失败即 exit 1）：
-##   1. 4 层 SpriteFrames 存在，动画集合与 anim_table 完全一致（无多、无少、无重名）
+##   1. 表里每个 (subject/layer) 都有对应 SpriteFrames；动画集合与表完全一致（无多、无少、无重名）
 ##   2. 每动画帧数 / fps / loop 与表一致；fps ∈ {4,6,8,10,12}（style-bible §6.1）
-##   3. 每帧 AtlasTexture 区域宽度 = 该层帧宽；所有帧 get_rect().end.y == 0（§1.20）
+##   3. 每帧 AtlasTexture 宽度 = 该层帧宽；锚点按 entry.anchor 分派（§1.20）：
+##        feet   → offset.y = -帧高/2，get_rect().end.y == 0
+##        center → offset = 0，get_rect().get_center() == 0
 ##   4. 攻击三段：表里的 fps/帧数 = weapon_rusted_blade.tres 对应步（AUD-01）
 ##   5. 不存在名为 dead 的动画；player/body 与 mossguard/body 必须有 death（AUD-09）
+##   6. 场景里的 AnimatedSprite2D offset 与表一致（手改场景偏移会导致脚底错位，必须红）
 
 const TABLE_PATH := "res://data/anim_table.tres"
 const OUT_DIR := "res://data/sprite_frames/"
 const WEAPON_PATH := "res://data/weapon_rusted_blade.tres"
 const FPS_ALLOWED: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0]
-## 层 → 帧宽（帧高恒 32）
-const LAYER_WIDTHS: Dictionary = {
-	"player/body": 32,
-	"player/weapon": 48,
-	"mossguard/body": 32,
-	"mossguard/weapon": 96,
+## 必须存在的层：防止表被清空 / 层被误删后测试假绿
+const KNOWN_LAYERS: Array[String] = ["player/body", "player/weapon", "mossguard/body", "mossguard/weapon"]
+## 场景偏移守卫：场景路径 → { 节点名: 层 key }。缺失的场景跳过（out/ 下的临时场景不入守卫）
+const SCENE_GUARDS: Dictionary = {
+	"res://scenes/player.tscn": {"Sprite": "player/body", "WeaponSprite": "player/weapon"},
+	"res://scenes/enemies/mossguard.tscn": {"Body": "mossguard/body", "Weapon": "mossguard/weapon"},
 }
 
 var _fails: int = 0
@@ -36,17 +39,31 @@ func _ready() -> void:
 			by_key[key] = []
 		by_key[key].append(entry)
 
-	for key: String in LAYER_WIDTHS:
-		_check(by_key.has(key), "table_has_layer", key)
-		if by_key.has(key):
-			_check_layer(key, int(LAYER_WIDTHS[key]), by_key[key])
+	for key: String in KNOWN_LAYERS:
+		_check(by_key.has(key), "known_layer_present", key)
+	for key: String in by_key:
+		_check_layer(key, by_key[key])
 
 	_cross_check_weapon(table)
-	_audit_naming(table)
+	_audit_naming(by_key)
+	_check_scene_offsets(by_key)
 	_finish()
 
 
-func _check_layer(key: String, frame_w: int, entries: Array) -> void:
+func _check_layer(key: String, entries: Array) -> void:
+	var first: Resource = entries[0]
+	var frame_size: Vector2i = first.frame_size
+	for entry: Resource in entries:
+		_check(entry.frame_size == frame_size, "layer_frame_size_uniform", "%s/%s got=%s want=%s" % [
+			key, entry.state, entry.frame_size, frame_size,
+		])
+		_check(entry.anchor == first.anchor, "layer_anchor_uniform", "%s/%s got=%s want=%s" % [
+			key, entry.state, entry.anchor, first.anchor,
+		])
+		_check(entry.offset == first.offset, "layer_offset_uniform", "%s/%s got=%s want=%s" % [
+			key, entry.state, entry.offset, first.offset,
+		])
+
 	var path: String = OUT_DIR + key.replace("/", "_") + "_frames.tres"
 	var frames: SpriteFrames = load(path) as SpriteFrames
 	_check(frames != null, "sprite_frames_loads", path)
@@ -72,18 +89,27 @@ func _check_layer(key: String, frame_w: int, entries: Array) -> void:
 			_check(tex != null, "frame_texture", "%s/%s f%d" % [key, state, i])
 			if tex == null:
 				continue
-			_check(tex.get_width() == frame_w, "frame_width", "%s/%s f%d got=%d want=%d" % [
-				key, state, i, tex.get_width(), frame_w,
+			_check(tex.get_width() == frame_size.x, "frame_width", "%s/%s f%d got=%d want=%d" % [
+				key, state, i, tex.get_width(), frame_size.x,
 			])
 			var probe: Sprite2D = Sprite2D.new()
 			probe.texture = tex
 			probe.centered = true
-			probe.offset = Vector2(0.0, -16.0)
+			probe.offset = entry.offset
 			add_child(probe)
-			var feet: float = probe.get_rect().end.y
-			_check(is_zero_approx(feet), "feet_at_origin", "%s/%s f%d end_y=%.2f" % [key, state, i, feet])
+			var rect: Rect2 = probe.get_rect()
+			if entry.anchor == "feet":
+				_check(is_zero_approx(rect.end.y), "anchor_feet_at_origin", "%s/%s f%d end_y=%.2f" % [
+					key, state, i, rect.end.y,
+				])
+			else:
+				_check(rect.get_center().is_zero_approx(), "anchor_center_at_origin", "%s/%s f%d center=%s" % [
+					key, state, i, rect.get_center(),
+				])
 			probe.queue_free()
-	print("[anim] layer=%s anims=%d ok" % [key, entries.size()])
+	print("[anim] layer=%s anims=%d frame=%dx%d anchor=%s ok" % [
+		key, entries.size(), frame_size.x, frame_size.y, first.anchor,
+	])
 
 
 func _cross_check_weapon(table: Resource) -> void:
@@ -105,22 +131,48 @@ func _cross_check_weapon(table: Resource) -> void:
 		_check(found, "aud01_entry_present", str(step.state_name))
 
 
-func _audit_naming(table: Resource) -> void:
-	var keys: Array[String] = ["player/body", "player/weapon", "mossguard/body", "mossguard/weapon"]
-	for key: String in keys:
-		var frames: SpriteFrames = load(OUT_DIR + key.replace("/", "_") + "_frames.tres") as SpriteFrames
-		if frames == null:
+func _audit_naming(by_key: Dictionary) -> void:
+	for key: String in by_key:
+		_check(not _has_anim(key, "dead"), "aud09_no_dead_anim", key)
+	_check(_has_anim("player/body", "death"), "aud09_player_death_present", "player/body")
+	_check(_has_anim("mossguard/body", "death"), "aud09_mossguard_death_present", "mossguard/body")
+
+
+func _has_anim(key: String, state: String) -> bool:
+	var frames: SpriteFrames = load(OUT_DIR + key.replace("/", "_") + "_frames.tres") as SpriteFrames
+	if frames == null:
+		return false
+	return frames.has_animation(state)
+
+
+## 场景偏移守卫：instantiate 但不 add_child（不跑 _ready），只读节点属性
+func _check_scene_offsets(by_key: Dictionary) -> void:
+	for scene_path: String in SCENE_GUARDS:
+		if not ResourceLoader.exists(scene_path):
+			print("[anim] skip scene=%s reason=missing" % scene_path)
 			continue
-		_check(not frames.has_animation("dead"), "aud09_no_dead_anim", key)
-	_check(_has_entry(table, "player", "body", "death"), "aud09_player_death_present", "player/body")
-	_check(_has_entry(table, "mossguard", "body", "death"), "aud09_mossguard_death_present", "mossguard/body")
-
-
-func _has_entry(table: Resource, subject: String, layer: String, state: String) -> bool:
-	for entry: Resource in table.entries:
-		if entry.subject == subject and entry.layer == layer and entry.state == state:
-			return true
-	return false
+		var packed: PackedScene = load(scene_path) as PackedScene
+		_check(packed != null, "scene_loads", scene_path)
+		if packed == null:
+			continue
+		var root: Node = packed.instantiate()
+		var guards: Dictionary = SCENE_GUARDS[scene_path]
+		for node_name: String in guards:
+			var key: String = guards[node_name]
+			var node: Node = root.find_child(node_name, false, false)
+			_check(node is AnimatedSprite2D, "scene_sprite", "%s/%s" % [scene_path, node_name])
+			if not (node is AnimatedSprite2D):
+				continue
+			if not by_key.has(key):
+				_check(false, "scene_layer_in_table", "%s/%s" % [scene_path, key])
+				continue
+			var want: Vector2 = (by_key[key][0] as Resource).offset
+			var got: Vector2 = (node as AnimatedSprite2D).offset
+			_check(got.is_equal_approx(want), "scene_offset", "%s/%s got=%s want=%s" % [
+				scene_path, node_name, got, want,
+			])
+		root.free()
+	print("[anim] scene_guards=%d ok" % SCENE_GUARDS.size())
 
 
 func _check(condition: bool, label: String, detail: String) -> void:

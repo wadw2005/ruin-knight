@@ -45,6 +45,7 @@ fps = 8.0
 loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:627 8fps 循环"
 
 [sub_resource type="Resource" id="Resource_qp4w7"]
@@ -57,6 +58,7 @@ fps = 12.0
 loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:628 12fps 循环"
 
 [sub_resource type="Resource" id="Resource_tfovc"]
@@ -68,6 +70,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "单帧；GDD 帧率为 —，fps=10 仅占位，时长由状态机决定"
 
 [sub_resource type="Resource" id="Resource_0f37d"]
@@ -79,6 +82,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "单帧；GDD 帧率为 —，fps=10 仅占位"
 
 [sub_resource type="Resource" id="Resource_ggc4r"]
@@ -90,6 +94,7 @@ frames = 3
 fps = 12.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "fps 与 weapon_rusted_blade.tres step.body_fps 一致（AUD-01）"
 
 [sub_resource type="Resource" id="Resource_uta4t"]
@@ -101,6 +106,7 @@ frames = 3
 fps = 12.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "fps 与 weapon_rusted_blade.tres step.body_fps 一致（AUD-01）"
 
 [sub_resource type="Resource" id="Resource_7xy8s"]
@@ -112,6 +118,7 @@ frames = 5
 fps = 12.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "fps 与 weapon_rusted_blade.tres step.body_fps 一致（AUD-01）"
 
 [sub_resource type="Resource" id="Resource_wbxst"]
@@ -124,6 +131,7 @@ fps = 8.0
 loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:634 8fps 循环"
 
 [sub_resource type="Resource" id="Resource_ovxsu"]
@@ -135,6 +143,7 @@ frames = 2
 fps = 12.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:635 12fps 不循环"
 
 [sub_resource type="Resource" id="Resource_iamla"]
@@ -146,6 +155,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "单帧；硬直 0.22s 由状态机决定"
 
 [sub_resource type="Resource" id="Resource_40ct0"]
@@ -157,6 +167,7 @@ frames = 4
 fps = 8.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "AUD-09：动画名 death ↔ 状态机 state=dead"
 
 [sub_resource type="Resource" id="Resource_f2yac"]
@@ -170,6 +181,7 @@ fps = 8.0
 loop = true
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "帧宽 48，身体贴 x=8..39，中心 24 = 条带中心"
 
 [sub_resource type="Resource" id="Resource_m6fdq"]
@@ -183,6 +195,7 @@ fps = 12.0
 loop = true
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "与身体同帧序"
 
 [sub_resource type="Resource" id="Resource_hxrlf"]
@@ -195,6 +208,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "单帧占位"
 
 [sub_resource type="Resource" id="Resource_awit8"]
@@ -207,6 +221,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "单帧占位"
 
 [sub_resource type="Resource" id="Resource_ualbp"]
@@ -219,6 +234,7 @@ frames = 3
 fps = 12.0
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "与身体同帧序（§6.7）"
 
 [sub_resource type="Resource" id="Resource_bl54y"]
@@ -231,6 +247,7 @@ frames = 3
 fps = 12.0
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "与身体同帧序（§6.7）"
 
 [sub_resource type="Resource" id="Resource_b6bp1"]
@@ -243,6 +260,7 @@ frames = 5
 fps = 12.0
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "与身体同帧序（§6.7）"
 
 [sub_resource type="Resource" id="Resource_iumy7"]
@@ -256,6 +274,7 @@ fps = 8.0
 loop = true
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "格挡保持剑"
 
 [sub_resource type="Resource" id="Resource_uqtxt"]
@@ -268,6 +287,7 @@ frames = 2
 fps = 12.0
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "弹反保持剑"
 
 [sub_resource type="Resource" id="Resource_g8y3l"]
@@ -280,6 +300,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(48, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "hurt 保留剑；death 无武器条带（D3）"
 
 [sub_resource type="Resource" id="Resource_m71qd"]
@@ -292,6 +313,7 @@ fps = 6.0
 loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:638 6fps 循环"
 
 [sub_resource type="Resource" id="Resource_uk7ms"]
@@ -304,6 +326,7 @@ fps = 10.0
 loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:639 10fps 循环"
 
 [sub_resource type="Resource" id="Resource_ieicf"]
@@ -315,6 +338,7 @@ frames = 3
 fps = 6.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:640 6fps；0.55s 前摇由末帧 hold 补齐（§6.3）"
 
 [sub_resource type="Resource" id="Resource_mkdki"]
@@ -326,6 +350,7 @@ frames = 2
 fps = 12.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "GDD §9.2:641 12fps；0.12s 判定窗 ≈ 1.4 帧"
 
 [sub_resource type="Resource" id="Resource_4tjka"]
@@ -337,6 +362,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "单帧；硬直 0.40s 由状态机决定"
 
 [sub_resource type="Resource" id="Resource_aekdf"]
@@ -348,6 +374,7 @@ frames = 5
 fps = 10.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "AUD-09：动画名 death ↔ 状态机 state=dead"
 
 [sub_resource type="Resource" id="Resource_ne3nh"]
@@ -361,6 +388,7 @@ fps = 6.0
 loop = true
 frame_size = Vector2i(96, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "帧宽 96，身体贴 x=32..63，中心 48 = 条带中心"
 
 [sub_resource type="Resource" id="Resource_dtxri"]
@@ -374,6 +402,7 @@ fps = 10.0
 loop = true
 frame_size = Vector2i(96, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "与身体同帧序"
 
 [sub_resource type="Resource" id="Resource_gmsbu"]
@@ -386,6 +415,7 @@ frames = 3
 fps = 6.0
 frame_size = Vector2i(96, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "锤头由灰转橙"
 
 [sub_resource type="Resource" id="Resource_rdwtj"]
@@ -398,6 +428,7 @@ frames = 2
 fps = 12.0
 frame_size = Vector2i(96, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "落点距身体中心 31px（§4.8 要求 ≥28）"
 
 [sub_resource type="Resource" id="Resource_3fd3b"]
@@ -410,6 +441,7 @@ frames = 1
 fps = 10.0
 frame_size = Vector2i(96, 32)
 offset = Vector2(0, -16)
+anchor = "feet"
 note = "单帧占位"
 
 [resource]

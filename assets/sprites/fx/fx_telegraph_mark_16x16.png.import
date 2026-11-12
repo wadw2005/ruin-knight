@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crw3nf71dcmt4"
-path="res://.godot/imported/fx_telegraph_mark_16x16.png-46efde24c456acd77cf7270e46a1dc9f.ctex"
+path="res://.godot/imported/fx_telegraph_mark_16x16.png-0aeac80313446bffda36a4fed11e868c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/sprites/fx/fx_telegraph_mark_16x16.png"
-dest_files=["res://.godot/imported/fx_telegraph_mark_16x16.png-46efde24c456acd77cf7270e46a1dc9f.ctex"]
+dest_files=["res://.godot/imported/fx_telegraph_mark_16x16.png-0aeac80313446bffda36a4fed11e868c.ctex"]
 
 [params]
 

@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgtbgy4elekea"
-path="res://.godot/imported/weeping_idol_fire_sheet_2f_32x32.png-990df9e47f64e07d6dd8c14e8a91d67e.ctex"
+path="res://.godot/imported/weeping_idol_fire_sheet_2f_32x32.png-35cd49ecba9aa67ee81a4dc131b3c0f3.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/sprites/enemies/weeping_idol/weeping_idol_fire_sheet_2f_32x32.png"
-dest_files=["res://.godot/imported/weeping_idol_fire_sheet_2f_32x32.png-990df9e47f64e07d6dd8c14e8a91d67e.ctex"]
+dest_files=["res://.godot/imported/weeping_idol_fire_sheet_2f_32x32.png-35cd49ecba9aa67ee81a4dc131b3c0f3.ctex"]
 
 [params]
 

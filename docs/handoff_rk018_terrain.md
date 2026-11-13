@@ -1,4 +1,4 @@
-# RK-019 交接文档：temple 瓦片接入 Godot「Terrain 自动拼贴」（16 块 Match Sides）
+# RK-018 交接文档：temple 瓦片接入 Godot「Terrain 自动拼贴」（16 块 Match Sides）
 
 > 自包含交接。新对话只需读本文件 + `.github/copilot-instructions.md` 即可开工，不必回溯 RK-018 的对话。
 > 目标不是再做一轮美术，而是把已有的 8 张 v7 瓦片**转成 Godot 4 的 Terrain 图集**，让关卡里用笔刷一涂就自动成型。
@@ -101,12 +101,12 @@
 
 ### 4.3 演示场景
 
-新建 `out/verify/accept_rk019.gd` + `.tscn`（`Node2D`，`texture_filter = TEXTURE_FILTER_NEAREST`，视口 320×180）：
+新建 `out/verify/accept_rk018_terrain.gd` + `.tscn`（`Node2D`，`texture_filter = TEXTURE_FILTER_NEAREST`，视口 320×180）：
 
 - 页 [1]：16 块各 4×4 平铺 + 16 px 网格线（复用 `out/verify/accept_rk018.gd` 的 `_tiled()`）；
 - 页 [2]：**自动拼贴演示** —— 用 `TileMapLayer` 代码刷「3×5 小岛 + 一根竖柱 + 一条横条」，与参考图同构；
 - 可选页 [3]：同一形状但用当前 8 张分层法拼一遍，做「分层 vs Terrain」对照；
-- 键位沿用 RK-018：`1/2/3` 切页、`TAB`、`G` 参考线、`P` 存图（存到 `out/verify/accept_rk019_*.png`）、`ESC`；
+- 键位沿用 RK-018：`1/2/3` 切页、`TAB`、`G` 参考线、`P` 存图（存到 `out/verify/accept_rk018_terrain_*.png`）、`ESC`；
 - **踩过的坑必须避免**：`out/verify/accept_rk018.gd` 的 `_draw_montage()` 曾因 label 名对不上而 `return -1` **静默跳过**，导致整页从 v4 起没画过地表块。新脚本任何「找不到资源/图块」的分支都要 `push_warning`，不许静默。
 
 ## 5. 分步计划（默认 A，照此执行，不要自行扩大范围）
@@ -117,24 +117,25 @@
 | D2 | 目检（1× 与 8×）+ 修形（最多 2 轮，见 §9 停损） | 定稿 16 张 |
 | D3 | 生成 16 个 `.import`（`out/rk018/mkimport.py`）并校验 | `.import` ×16、`check_imports.py` 0 mismatch |
 | D4 | 建 `temple_tileset.tres`（Terrain / Match Sides） | `.tres` |
-| D5 | 建演示场景 + headless 与截图验收 | `accept_rk019.tscn/.gd`、3 张截图 |
+| D5 | 建演示场景 + headless 与截图验收 | `accept_rk018_terrain.tscn/.gd`、3 张截图 |
 | D6 | 写 `art_source/prompts/temple_terrain_16x16.md`（六问 + 报废小节 + 必填字段） | prompts 记录 |
-| D7 | `docs/credits.md` §1/§2/§3 + `docs/handoff_rk019.md`（若需要）+ 五条自检 | 全 exit 0 |
+| D7 | `docs/credits.md` §1/§2/§3 + `docs/handoff_rk018_terrain.md`（若需要）+ 五条自检 | 全 exit 0 |
 
 ## 6. 关键路径与工具约定
 
 - Python：`C:\Users\zhangxian\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`（带 numpy / Pillow 12）；
 - PowerShell **不展开 glob**；控制台是 GBK，脚本打印中文会乱码但**不影响判断**；调用脚本用 `$py='...'; & $py 'script'`；
 - Godot：4.7.2 mono，**必须**通过 `godot_*` 工具启动（`godot_run_project` / `godot_run_headless` / `godot_command` / `godot_screenshot` / `godot_stop_project` / `godot_validate_script` / `godot_headless_op`），**严禁**用 `pwsh` 直接跑 Godot（沙箱会拦 `user://` 写入并 signal 11）；
-- headless 验收：`godot_run_headless({scene:"out/verify/accept_rk019.tscn", quit_after:6})`；
+- headless 验收：`godot_run_headless({scene:"out/verify/accept_rk018_terrain.tscn", quit_after:6})`；
 - 有窗截图：`godot_run_project` → `godot_command key_press` → `godot_screenshot` → 解码 base64 写盘 → `godot_stop_project`；
 - 验收场景读纹理用 `Image.load(ProjectSettings.globalize_path(path))` + `ImageTexture.create_from_image`，**绕开 `.godot/imported/*.ctex`**。
+- **前置（新环境必做）**：跑 headless 前先用编辑器打开一次项目，让 `temple_ground_atlas_4x4_64x64.png`、`temple_named_atlas_4x2_64x32.png` 与 8 张命名瓦片生成 `.godot/imported/*.ctex`；否则 `load("res://assets/tiles/temple/temple_tileset.tres")` 返回 null（`[ext_resource] referenced non-existent resource`），`out/rk018/probe_l2_final.gd` 会 exit 1。**不得手写 `.godot/`（宪法 §8）**。
 
 ## 7. 交付清单
 
 - 16 张瓦片 PNG + 16 个 `.import`（若决定放进子目录，路径要一致）；
 - `assets/tiles/temple/temple_tileset.tres`；
-- `out/verify/accept_rk019.gd` / `.tscn` / 3 张截图；
+- `out/verify/accept_rk018_terrain.gd` / `.tscn` / 3 张截图；
 - `art_source/prompts/temple_terrain_16x16.md`；
 - `docs/credits.md`：§1 登记 16 张 + `.tres`、§2 披露（**非 AI**：自写 Python + Pillow）、§3 复核行；
 - **不做**：`project.godot` 改动、`data/*.tres` 改动、`data/anim_table.tres`（瓦片不计入 122 帧总账）、灰盒关卡改造。
@@ -164,7 +165,7 @@ $py='C:\Users\zhangxian\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\pytho
 
 - `M`：11 个既有素材的 `.import`（Godot 把 `dest` 哈希规范化为 `md5("res://"+路径)`）—— 用户已裁定**保留**，建议单独一条 `chore:` 提交；
 - `M`：`docs/credits.md`、`tools/check_palette.py`（D1 扩 `OUTLINE_EXEMPT_DIRS`）；
-- `??`：`assets/tiles/temple/` 下 8 张 PNG + 8 个 `.import`、`assets/sprites/fx/` 下 3 件新 FX + 3 个 `.import`、`art_source/prompts/` 下 2 份记录、`docs/handoff_rk018.md`、`docs/handoff_rk019.md`（本文件）。
+- `??`：`assets/tiles/temple/` 下 8 张 PNG + 8 个 `.import`、`assets/sprites/fx/` 下 3 件新 FX + 3 个 `.import`、`art_source/prompts/` 下 2 份记录、`docs/handoff_rk018.md`、`docs/handoff_rk018_terrain.md`（本文件）。
 
 RK-018 的五条自检当前全绿：`check_palette.py --strict` PASS 60 张（17 张免描边）、`check_art_source.py --strict` PASS（36 原图）、`check_constitution.py` 八项 PASS、`audit_names.py` 60/0、`check_imports.py` 11 imports / 0 mismatch；headless 验收 `tiles=8 fx=3 ok=11 bad=0`。
 
@@ -176,7 +177,7 @@ RK-018 的五条自检当前全绿：`check_palette.py --strict` PASS 60 张（1
 ## 12. 新对话开场白（直接粘贴）
 
 ```text
-读 AGENTS.md 与 .github/copilot-instructions.md，再读 docs/handoff_rk019.md。
+读 AGENTS.md 与 .github/copilot-instructions.md，再读 docs/handoff_rk018_terrain.md。
 按 §5 的 D1 开工：先写 out/rk018/build_terrain_set.py 烘焙 temple_ground 的 16 块 16×16
 （Match Sides，bit 顺序 上右下左，命名 temple_ground_{mask}_16x16.png），出预览图并自检；
 之后按 D2–D7 走完，全部程序化（0 gen）。每步小步自检，不自行 commit。

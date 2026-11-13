@@ -79,7 +79,7 @@
 
 | 编号 | 任务 | 优先级 | 里程碑 | 课次 | 验收标准 |
 |---|---|---|---|---|---|
-| RK-024 | 玩家 13 状态骨架 + 迁移表 | P0 | M3 | 09 | 13 状态齐全；`[player] state event=enter state=block_recover` 可见 |
+| RK-024 | 玩家 13 状态骨架 + 迁移表 | P0 | M3 | 09 | 13 状态齐全；`[player] state event=enter state=block_recover` 可见；单向平台四态（上方落下站住 / 下方上跳穿过 / 下+跳穿下 / 穿下后恢复碰撞）各 1 条用例 |
 | RK-025 | 三段攻击：8/9/18、0.30/0.30/0.42、窗口 0.20、后摇锁定、缓冲 0.08 | P0 | M3 | 09 | C01 40→32→23→5；C02、C03 通过 |
 | RK-026 | 受击链路：`take_hit()` 单一入口、无敌 0.90、硬直 0.22、闪烁 | P0 | M3 | 09 | C04；0.50 s 内不重复扣血；敌人不判断玩家状态 |
 | RK-027 | 格挡：进入 0.06、减伤 ×0.20（floor）、慢走 31.5、硬直 0.18 + 击退 60 | P0 | M3 | 09 | C05–C11 通过；18 → 3、22 → 4、26 → 5 |
@@ -99,11 +99,11 @@
 | RK-032 | 泣石像 AI：蓄力 0.70、石弹 150 px/s、落点虚影、shatter 0.80 | P0 | M4 | 10 | 同屏 ≤2 弹；三刀死；蓄力被击中断 0.80 s |
 | RK-033 | 苔鸦 AI：hover 1.60 / telegraph 0.40 / dive 180@45° / climb 0.50 | P0 | M4 | 10 | 落点虚影 0.40 s；climb 段可被跳跃挥击命中 |
 | RK-034 | 检查点 / 回血泉 / 死亡重生流转 | P0 | M4 | 10 | 48 px 自动激活、0.30 s 亮起；重生满血 + 1.00 s 无敌；敌人满血复位 |
-| RK-035 | L1 成品 S0–S4（0–1800：教学、战斗 A、检查点①、泣石像高台） | P0 | M4 | 10 | 前 4 场可清；到检查点① ≤2:30 |
+| RK-035 | L1 成品 S0–S4（0–1800：教学、战斗 A、检查点①、泣石像高台） | P0 | M4 | 10 | 前 4 场可清；到检查点① ≤2:30；地形由 `temple_tileset.tres` 的 Terrain 笔刷整块刷出（不逐块贴图） |
 | RK-036 | L1 成品 S5–S8（1800–3200：低穹顶、战斗 B/C、终点） | P0 | M4 | 10 | 全程可通；首次通关 4–7 分钟；2 个检查点 |
 | RK-037 | 玩家血条 HUD（60×4、常驻 (8,8)） | P0 | M4 | 10 | 受伤 1 帧内掉格；无伤害数字、无连击数、无敌人血条 |
 | RK-038 | L2 成品 S0–S4（0–2200：崩塌石台、战斗 A/B） | P1 | M4 | 10（课后） | 石台踩上 0.60 s 塌；跨 184 px 坑不摔；上下同压可清 |
-| RK-039 | L2 成品 S5–S9（2200–4200：弹幕走廊、战斗 C/D、终点） | P1 | M4 | 10（课后） | 17 敌可清；3 个检查点可激活；平台挑战②与战斗 D 允许最后做 |
+| RK-039 | L2 成品 S5–S9（2200–4200：弹幕走廊、战斗 C/D、终点） | P1 | M4 | 10（课后） | 17 敌可清；3 个检查点可激活；平台挑战②与战斗 D 允许最后做；平台挑战②的单向平台用 source 1 的 `platform_thin` 手放（顶 4 px 碰撞、`one_way`） |
 | RK-040 | 血条损失残影（延迟 0.40 s 追平） | P2 | M4 | 10（课后） | 受伤后残影 0.40 s 内追平；不挡视线 |
 
 **M4 退出标准**：L1 全程可通且 2 个检查点生效；三种敌人 AI 均可单独验收；死亡→重生链路无状态残留（已拾取不回滚、连击清零、敌人复位）。
@@ -232,7 +232,7 @@
 | 帧总账（全角色） | **79 / 122 帧** | ✅ 已入库 = 玩家 32 + 苔甲卫 21 + 泣石像 12 + 苔鸦 14；**待做 43 帧** = RK-019 Boss |
 | RK-016 苔甲卫 **21 帧** + 锤层 16 帧 | ✅ **已完成** | 身体 6 条条带 `assets/sprites/enemies/mossguard/mossguard_{idle 4f/walk 6f/windup 3f/sweep 2f/stagger 1f/death 5f}_32x32.png`（128/192/96/64/32/160×32，全部脚底 y31、可见框 ≤24×24、7 色、描边环 gaps=0）；锤子层 5 条 `assets/sprites/weapon/weapon_enemy_mossguard_*_96x32.png`（16 帧，身体恒在 x32..63，`centered` + `offset.y=-16` 零运行时偏移）；11 个 `.import` 哈希/uid 校验通过；7 张原图 + 7 份 prompts 记录；credits §1/§2/§3 已登记；`out/verify/accept_mossguard.tscn` 实跑 `ok=6/6 frames_total=21`，第 3 页 CHAIN 串联 idle 1f → windup 3f@6fps → sweep 2f@12fps → hold 333ms = 1250ms；三条自检 exit 0（`check_palette --strict` 38 张 PASS，含 FX 免描边修订）。**攻击 v2 与 CHAIN 已由用户验收通过（2026-11-12）** |
 | RK-017 泣石像 **12 帧** + 苔鸦 **14 帧**（+2 件 FX） | ✅ **已完成** | 9 条条带 `assets/sprites/enemies/{weeping_idol,moss_crow}/`（32×32/帧，W=64/96/128）+ 11 个 `.import`；泣石像 idle 2f@4 / charge 4f@8 / fire 2f@12 / shatter 4f@10，苔鸦 hover 4f@10 / telegraph 3f@8 / dive 2f@12 / climb 2f@10 / death 3f@10；FX 2 件 `assets/sprites/fx/weeping_idol_{stone_bullet_6x6,telegraph_mark_16x16}.png`（程序化，0 gen）。8 张原图 + 10 份 prompts 记录 + `_submit_log.jsonl`；credits §1/§2/§3 已登记。偏离原稿三处已披露（泣石像 idle/charge/fire 走程序化 0 gen、苔鸦可见框 16×12→18×15、telegraph 红眼用亮红 `#e43b44`），详见 `docs/handoff_rk017.md` §12。AI 计费合计 25 gen。`out/verify/accept_rk017.tscn` 实跑 `states=9 ok=9 missing=0 frames_total=26 out_of_box=0`；三条自检 exit 0（`check_palette --strict` 49 张、`check_art_source --strict` 36 张）。**用户验收通过（2026-11-13）**，提交 `412e6e6` |
-| RK-018 temple 瓦片集 **8 张** + **3 件 FX**（附 Terrain 延伸） | ✅ **已完成** | 瓦片 `assets/tiles/temple/temple_{floor_top_a,floor_top_b,floor_moss_a,fill_stone,fill_moss,wall_side,platform_thin,ceiling_under}_16x16.png`（全 16×16、单张 ≤4 色、无 `#181425`、无描边）+ FX 3 件 `assets/sprites/fx/fx_{falling_rock_12x12,rock_debris_4x4,telegraph_mark_26x26}.png`（程序化，**0 gen**，全程序化）；2 份记录 `art_source/prompts/{temple_tileset_16x16,fx_falling_rock_debris}.md`；credits §1/§2/§3 已登记；`out/verify/accept_rk018.tscn` 三页（tiles/fx/montage）。**附 Terrain 延伸（0 gen）**：`temple_ground_{0000..1111}_16x16.png` 16 块 + `temple_ground_atlas_4x4_64x64.png` + `assets/tiles/temple/temple_tileset.tres`（Match Sides、1 terrain `temple_ground`、逐格 peering bit 与 mask 一一对应、物理层 0 = `world` 整格 16×16、Mask 空）；`scenes/levels/l2_temple.tscn` 手绘 52 格，`out/rk018/probe_l2_final.gd` 实测 `cells=52 missing_polygon=0 physics_layers=1 collision_layer=1`，`out/verify/probe_physics.tscn` 落体实测 `y=95.99 expect=96.00 on_floor=true`；Terrain 验收场景为 `out/verify/accept_rk019.tscn`（旧命名，内容属本项）。五条自检全 exit 0（`check_palette --strict` 77 张、`check_art_source --strict` 36 原图、`check_constitution`、`check_imports` 28/0、`audit_names` 77/0）。**用户验收通过（2026-11-13）**，提交 `227f6b6` |
+| RK-018 temple 瓦片集 **8 张** + **3 件 FX**（附 Terrain 延伸） | ✅ **已完成** | 瓦片 `assets/tiles/temple/temple_{floor_top_a,floor_top_b,floor_moss_a,fill_stone,fill_moss,wall_side,platform_thin,ceiling_under}_16x16.png`（全 16×16、单张 ≤4 色、无 `#181425`、无描边）+ FX 3 件 `assets/sprites/fx/fx_{falling_rock_12x12,rock_debris_4x4,telegraph_mark_26x26}.png`（程序化，**0 gen**，全程序化）；2 份记录 `art_source/prompts/{temple_tileset_16x16,fx_falling_rock_debris}.md`；credits §1/§2/§3 已登记；`out/verify/accept_rk018.tscn` 三页（tiles/fx/montage）。**附 Terrain 延伸（0 gen）**：`temple_ground_{0000..1111}_16x16.png` 16 块 + `temple_ground_atlas_4x4_64x64.png` + `assets/tiles/temple/temple_tileset.tres`（Match Sides、1 terrain `temple_ground`、逐格 peering bit 与 mask 一一对应、物理层 0 = `world` 整格 16×16、Mask 空）；`scenes/levels/l2_temple.tscn` 手绘 52 格，`out/rk018/probe_l2_final.gd` 实测 `cells=52 missing_polygon=0 physics_layers=1 collision_layer=1`，`out/verify/probe_physics.tscn` 落体实测 `y=95.99 expect=96.00 on_floor=true`；Terrain 验收场景为 `out/verify/accept_rk018_terrain.tscn`。五条自检全 exit 0（`check_palette --strict` 77 张、`check_art_source --strict` 36 原图、`check_constitution`、`check_imports` 28/0、`audit_names` 77/0）。**碰撞体收尾（2026-11-13）**：8 张命名瓦片并入 `temple_tileset.tres` 的 source 1（图集 `temple_named_atlas_4x2_64x32.png`，4×2；md5 `4a5d39af…`），7 块整格碰撞 + `platform_thin` 顶 4 px 单向（`one_way = true`，视觉 y0–y5 有像素）；`out/verify/probe_platform.gd` 实测 `fall 91.99/92`、`rise 穿过`、`solid 被挡`；`drop-through` 属运行时行为，移交 M3 玩家脚本。**用户验收通过（2026-11-13）**，提交 `227f6b6` |
 
 复跑（2026-11-12）：
 ```bash

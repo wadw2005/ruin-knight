@@ -214,15 +214,15 @@
 | 里程碑 | 状态 | 完成日期 | 验收证据 |
 |---|---|---|---|
 | M1 灰盒 | ✅ **已完成** | 2026-11-09 | 见下 |
-| M2 美术 | 🚧 **进行中**（玩家全套 + 苔甲卫已全，Boss/UI/背景/SpriteFrames 接入未开始） | — | 见下「M2 进度」 |
+| M2 美术 | 🚧 **进行中**（玩家全套 / 苔甲卫 / 泣石像 / 苔鸦 + RK-018 瓦片与 FX 已全；Boss 43 帧 / UI / 背景未开始） | — | 见下「M2 进度」 |
 | M3 战斗 | ⬜ 未开始 | — | — |
 | M4 关卡 | ⬜ 未开始 | — | — |
 | M5 完整流程 | ⬜ 未开始 | — | — |
 | M6 发布 | ⬜ 未开始 | — | — |
 
-### M2 进度（2026-11-12）
+### M2 进度（2026-11-13）
 
-> M2 未完成（RK-017 泣石像 12 帧 + 苔鸦 14 帧、RK-019 Boss 43 帧、RK-020 背景、RK-021 UI、RK-023 初值校准都未开始；RK-022 SpriteFrames 接入已于 2026-11-12 完成），此处只登记已完成项，便于复跑与交接。
+> M2 未完成（RK-019 Boss 43 帧、RK-020 背景、RK-021 UI、RK-023 初值校准都未开始；RK-017 泣石像 + 苔鸦、RK-018 瓦片集 + FX 已于 2026-11-13 完成，RK-022 SpriteFrames 接入已于 2026-11-12 完成），此处只登记已完成项，便于复跑与交接。
 
 | 项 | 状态 | 证据 |
 |---|---|---|
@@ -232,6 +232,7 @@
 | 帧总账（全角色） | **79 / 122 帧** | ✅ 已入库 = 玩家 32 + 苔甲卫 21 + 泣石像 12 + 苔鸦 14；**待做 43 帧** = RK-019 Boss |
 | RK-016 苔甲卫 **21 帧** + 锤层 16 帧 | ✅ **已完成** | 身体 6 条条带 `assets/sprites/enemies/mossguard/mossguard_{idle 4f/walk 6f/windup 3f/sweep 2f/stagger 1f/death 5f}_32x32.png`（128/192/96/64/32/160×32，全部脚底 y31、可见框 ≤24×24、7 色、描边环 gaps=0）；锤子层 5 条 `assets/sprites/weapon/weapon_enemy_mossguard_*_96x32.png`（16 帧，身体恒在 x32..63，`centered` + `offset.y=-16` 零运行时偏移）；11 个 `.import` 哈希/uid 校验通过；7 张原图 + 7 份 prompts 记录；credits §1/§2/§3 已登记；`out/verify/accept_mossguard.tscn` 实跑 `ok=6/6 frames_total=21`，第 3 页 CHAIN 串联 idle 1f → windup 3f@6fps → sweep 2f@12fps → hold 333ms = 1250ms；三条自检 exit 0（`check_palette --strict` 38 张 PASS，含 FX 免描边修订）。**攻击 v2 与 CHAIN 已由用户验收通过（2026-11-12）** |
 | RK-017 泣石像 **12 帧** + 苔鸦 **14 帧**（+2 件 FX） | ✅ **已完成** | 9 条条带 `assets/sprites/enemies/{weeping_idol,moss_crow}/`（32×32/帧，W=64/96/128）+ 11 个 `.import`；泣石像 idle 2f@4 / charge 4f@8 / fire 2f@12 / shatter 4f@10，苔鸦 hover 4f@10 / telegraph 3f@8 / dive 2f@12 / climb 2f@10 / death 3f@10；FX 2 件 `assets/sprites/fx/weeping_idol_{stone_bullet_6x6,telegraph_mark_16x16}.png`（程序化，0 gen）。8 张原图 + 10 份 prompts 记录 + `_submit_log.jsonl`；credits §1/§2/§3 已登记。偏离原稿三处已披露（泣石像 idle/charge/fire 走程序化 0 gen、苔鸦可见框 16×12→18×15、telegraph 红眼用亮红 `#e43b44`），详见 `docs/handoff_rk017.md` §12。AI 计费合计 25 gen。`out/verify/accept_rk017.tscn` 实跑 `states=9 ok=9 missing=0 frames_total=26 out_of_box=0`；三条自检 exit 0（`check_palette --strict` 49 张、`check_art_source --strict` 36 张）。**用户验收通过（2026-11-13）**，提交 `412e6e6` |
+| RK-018 temple 瓦片集 **8 张** + **3 件 FX**（附 Terrain 延伸） | ✅ **已完成** | 瓦片 `assets/tiles/temple/temple_{floor_top_a,floor_top_b,floor_moss_a,fill_stone,fill_moss,wall_side,platform_thin,ceiling_under}_16x16.png`（全 16×16、单张 ≤4 色、无 `#181425`、无描边）+ FX 3 件 `assets/sprites/fx/fx_{falling_rock_12x12,rock_debris_4x4,telegraph_mark_26x26}.png`（程序化，**0 gen**，全程序化）；2 份记录 `art_source/prompts/{temple_tileset_16x16,fx_falling_rock_debris}.md`；credits §1/§2/§3 已登记；`out/verify/accept_rk018.tscn` 三页（tiles/fx/montage）。**附 Terrain 延伸（0 gen）**：`temple_ground_{0000..1111}_16x16.png` 16 块 + `temple_ground_atlas_4x4_64x64.png` + `assets/tiles/temple/temple_tileset.tres`（Match Sides、1 terrain `temple_ground`、逐格 peering bit 与 mask 一一对应、物理层 0 = `world` 整格 16×16、Mask 空）；`scenes/levels/l2_temple.tscn` 手绘 52 格，`out/rk018/probe_l2_final.gd` 实测 `cells=52 missing_polygon=0 physics_layers=1 collision_layer=1`，`out/verify/probe_physics.tscn` 落体实测 `y=95.99 expect=96.00 on_floor=true`；Terrain 验收场景为 `out/verify/accept_rk019.tscn`（旧命名，内容属本项）。五条自检全 exit 0（`check_palette --strict` 77 张、`check_art_source --strict` 36 原图、`check_constitution`、`check_imports` 28/0、`audit_names` 77/0）。**用户验收通过（2026-11-13）**，提交 `227f6b6` |
 
 复跑（2026-11-12）：
 ```bash

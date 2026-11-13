@@ -145,3 +145,28 @@ def bevel(g, rows=(6, 14)):                   # 砖面最下一行压成 E：砖
 - 8 张瓦片**不计入** 122 帧总账（它们是地形底材，不在 `data/anim_table.tres` 的动画表内）。
 - 后续若要加变体（top_c / fill_cracked / moss_b），复制 `build_tiles.py` 的对应函数改常量即可，**但必须沿用 §2 的 `course()` 砖模数**，否则又会回到 v4 的模数不一致问题；一次生成一批，再统一跑 `check_palette.py --strict`。
 - **3 件 FX 仍是冷灰石色**（`#262b44/#3a4466/#5a6988/#8b9bb4`），与转暖后的寺庙瓦片存在色族不匹配；是否同批转暖待用户裁定，本记录不动它们。
+## 8. 图集与物理层（RK-018 收尾 · 0 gen）
+
+8 张瓦片要能进 TileMapLayer 并挡人，所以另做一张图集 + 一份 TileSet：
+
+- 图集：`assets/tiles/temple/temple_named_atlas_4x2_64x32.png`（64×32，4 列 × 2 行，索引 = `i % 4 + (i / 4) * 4`）
+  - 顺序：`floor_top_a, floor_top_b, floor_moss_a, fill_stone, fill_moss, wall_side, platform_thin, ceiling_under`
+  - 9 色（两族并集 + 苔色）、alpha 只有 0/255、无 `#181425`、md5 `4a5d39af1c9fd7a53aa8d251f87bb97a`
+  - 生成器 `out/rk018/build_named_atlas.py`（只做拼接与断言，不改像素）
+- `temple_tileset.tres` 双 source：source 0 = 16 块 terrain 瓦片；source 1 = 这 8 张，**不参与 terrain**（无 peering bit、无 terrain_set）
+- 物理层 0：`collision_layer = 1`（world）、`collision_mask = 0`
+  - 7 块实心：整格多边形 `(-8,-8) → (8,-8) → (8,8) → (-8,8)`
+  - `platform_thin`：只盖顶 4 px `(-8,-8) → (8,-8) → (8,-4) → (-8,-4)` + `one_way = true`。单向的判定在**多边形**上，不是「薄」上；整格单向会在侧面挡人
+
+### 8.1 实测（`out/verify/probe_platform.gd`）
+
+| 用例 | 结果 |
+|---|---|
+| tres 文本结构（source 1 / 平台点集 / one_way / 8 条 tile 行） | `checks=5 bad=0 named_lines=8` |
+| 落体：16 高身体从上方落到平台 | 停在 `y=91.99`（期望 92 = 格顶 100 − 半高 8），`on_floor=true` |
+| 上跳：同一排从下方以 220 px/s 上顶 | 穿过到 `y=-7.07`（`passed=true`），单向不挡 |
+| 对照：同排换 `fill_stone`（实心） | 被挡在 `y=204.01`（瓦片底 196 + 半高 8） |
+
+### 8.2 不在瓦片内的部分（移交）
+
+`drop-through`（按住下 + 跳，从单向平台掉下去）是**运行时**行为：需要玩家控制器在检测到该意图后对该层目标格临时关闭碰撞（或换无碰撞变体）再恢复，不能靠 polygon 表达。已移交 M3 玩家控制器，本轮不做。

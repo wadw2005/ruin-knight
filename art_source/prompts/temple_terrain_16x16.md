@@ -3,7 +3,7 @@
 > 覆盖 `assets/tiles/temple/temple_ground_{mask}_16x16.png` 共 16 张 + 图集 `temple_ground_atlas_4x4_64x64.png`。
 > 用途：给 Godot 4 的 TileSet Terrain（`TERRAIN_MODE_MATCH_SIDES`）提供**自包含**的 16 种邻接形态，
 > 让 `TileMapLayer.set_cells_terrain_connect()` 能自动拼出小岛 / 横条 / 竖柱 / 洞，不再手工挑瓦片。
-> 来源：`docs/handoff_rk019.md` §4.1–§4.2；规格依据 `docs/style-bible.md` §4.3（地形瓦片无描边）。
+> 来源：`docs/handoff_rk018_terrain.md` §4.1–§4.2；规格依据 `docs/style-bible.md` §4.3（地形瓦片无描边）。
 > **本次 0 gen，纯程序化**：生成器 `out/rk018/build_terrain_set.py`，重放必得同一组像素。
 > 与 RK-018 的 8 张 v7 瓦片同族同色：地表块照 `floor_top_a/b`（4 色），砖身块照 `fill_stone`（3 色）。
 >
@@ -115,13 +115,13 @@
 
 - `assets/tiles/temple/temple_tileset.tres`（`out/rk018/make_tileset.gd` 生成，92 行）：`tile_size 16×16`、`terrain_set_0/mode = 2`（MATCH_SIDES）、1 个 terrain `temple_ground`、`TileSetAtlasSource` 的 `texture_region_size 16×16`、逐格 `terrains_peering_bit/<side> = 0`（该边相连）或省略（该边空着）。
 - 位规则：mask 位为 1 → peering bit `0`；为 0 → `-1`。
-- 验收场景 `out/verify/accept_rk019.tscn` + `accept_rk019.gd`（`godot_run_project` 有窗跑，键位 1/2/3 切页、TAB、G 网格、P 截图、ESC）：
+- 验收场景 `out/verify/accept_rk018_terrain.tscn` + `accept_rk018_terrain.gd`（`godot_run_project` 有窗跑，键位 1/2/3 切页、TAB、G 网格、P 截图、ESC）：
   - 页 1：16 块各 2× 铺开 + mask 标签（单块自检）。
   - 页 2：`TileMapLayer.set_cells_terrain_connect()` 刷 3×3 小岛 / 3×1 横条 / 1×3 竖柱 / 1×1 孤立块（2× 放大），逐格比对 `get_cell_atlas_coords()` 与期望 mask → `check kind=terrain cells=16 bad=0`。
   - 页 3：12×7 大岛 + 中间 2×2 洞 + 上方悬空横条（1× 原生尺度）看接缝。
-- headless：`godot_run_headless(scene="out/verify/accept_rk019.tscn", quit_after=6)` → exit 0，
+- headless：`godot_run_headless(scene="out/verify/accept_rk018_terrain.tscn", quit_after=6)` → exit 0，
   16 行 `check kind=tile … verdict=ok`、`check kind=tres assertions=66 bad=0`、`check kind=terrain cells=16 bad=0`、`summary tiles=16 bad=0`。
-- 截图：`out/verify/accept_rk019_page1.png` / `page2.png` / `page3.png`（1280×720，窗口 4× 拉伸）。
+- 截图：`out/verify/accept_rk018_terrain_page1.png` / `page2.png` / `page3.png`（1280×720，窗口 4× 拉伸）。
 - **重要前置**：新 PNG 的 `.godot/imported/*.ctex` 只有在编辑器 import 之后才存在。仓库当前没有它们的 ctex，
   因此 `load(res://…temple_tileset.tres)` 会在 headless 下返回 null（`[ext_resource] referenced non-existent resource`）。
   验收脚本已按 `.import` 里的 `dest_files` 预判 ctex 是否存在：不存在就直接用同一份 PNG 在内存里建等价 TileSet
@@ -146,4 +146,4 @@
 - 重放：`python out/rk018/build_terrain_set.py`（写 16 张 PNG + 图集 + `out/rk018/preview/terrain_*.png`，自带结构自检，exit 0 才算过）。
 - `.import`：`python out/rk018/mkimport.py assets/tiles/temple/temple_ground_*.png`（已存在则 skip，`--force` 才重写；uid 一旦写定不要洗）。
 - TileSet：`godot_run_headless(script="out/rk018/make_tileset.gd")` 重新生成 `temple_tileset.tres`。
-- 验收：`godot_run_headless(scene="out/verify/accept_rk019.tscn", quit_after=6)`；有窗看画面用 `godot_run_project` 同一场景。
+- 验收：`godot_run_headless(scene="out/verify/accept_rk018_terrain.tscn", quit_after=6)`；有窗看画面用 `godot_run_project` 同一场景。

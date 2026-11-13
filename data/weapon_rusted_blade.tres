@@ -1,13 +1,13 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" format=3 uid="uid://blo0i5a14ajql"]
 
-[ext_resource type="Script" path="res://scripts/resources/weapon_data.gd" id="1_28nh6"]
-[ext_resource type="Script" path="res://scripts/resources/attack_step.gd" id="2_1w8sb"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_1_sheet_3f_32x32.png" id="3_17lhb"]
-[ext_resource type="Texture2D" path="res://assets/sprites/fx/fx_slash_1_sheet_3f_48x32.png" id="4_cw4wo"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_2_sheet_3f_32x32.png" id="5_vxow1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/fx/fx_slash_2_sheet_3f_48x32.png" id="6_x13qv"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player/player_attack_3_sheet_5f_32x32.png" id="7_ao0pk"]
-[ext_resource type="Texture2D" path="res://assets/sprites/fx/fx_slash_3_sheet_5f_48x32.png" id="8_ewtex"]
+[ext_resource type="Script" uid="uid://tjue0cjcsoc3" path="res://scripts/resources/weapon_data.gd" id="1_28nh6"]
+[ext_resource type="Script" uid="uid://dypuoeck46wum" path="res://scripts/resources/attack_step.gd" id="2_1w8sb"]
+[ext_resource type="Texture2D" uid="uid://cgffutspqbuq2" path="res://assets/sprites/player/player_attack_1_sheet_3f_32x32.png" id="3_17lhb"]
+[ext_resource type="Texture2D" uid="uid://tupkppirwe60" path="res://assets/sprites/fx/fx_slash_1_sheet_3f_48x32.png" id="4_cw4wo"]
+[ext_resource type="Texture2D" uid="uid://cg03t1nwwtruf" path="res://assets/sprites/player/player_attack_2_sheet_3f_32x32.png" id="5_vxow1"]
+[ext_resource type="Texture2D" uid="uid://b4skrc6nmo455" path="res://assets/sprites/fx/fx_slash_2_sheet_3f_48x32.png" id="6_x13qv"]
+[ext_resource type="Texture2D" uid="uid://w8175gf0gefb" path="res://assets/sprites/player/player_attack_3_sheet_5f_32x32.png" id="7_ao0pk"]
+[ext_resource type="Texture2D" uid="uid://c3sce2dbjim8r" path="res://assets/sprites/fx/fx_slash_3_sheet_5f_48x32.png" id="8_ewtex"]
 
 [sub_resource type="Resource" id="Resource_6m1qp"]
 script = ExtResource("2_1w8sb")

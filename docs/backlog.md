@@ -1,6 +1,6 @@
 # Ruin Knight 开发 Backlog
 
-> 版本 **v1.4** · 2026-11-13 · 依据 `docs/GDD.md` v1.4、`docs/style-bible.md` v0.5（v1.1 对齐阶段命名、阶段映射、帧数、坐标、UI 与红线；v1.2 追加第 12 节完成记录，M1 标记已完成；v1.3 同步 attack_3 改 5 帧 / 总 122 帧 / 伤害 8-9-18 与「重击」命名；**v1.4 登记 RK-017 完成、帧总账 53→79 / 122，待做仅剩 RK-019 Boss 43 帧**）
+> 版本 **v1.6** · 2026-11-14 · 依据 `docs/GDD.md` v1.4、`docs/style-bible.md` v0.5（v1.1 对齐阶段命名、阶段映射、帧数、坐标、UI 与红线；v1.2 追加第 12 节完成记录，M1 标记已完成；v1.3 同步 attack_3 改 5 帧 / 总 122 帧 / 伤害 8-9-18 与「重击」命名；v1.4 登记 RK-017 完成、帧总账 53→79 / 122；v1.5 登记 RK-019 Boss P0 27 帧完成、帧总账 79→106 / 122；**v1.6 登记 RK-019 Boss P1 16 帧完成、帧总账 106→122 / 122（全角色帧数已满，待做仅剩背景与 UI）**）
 > **前置（第 01–04 课已完成）**：环境搭建、GDD、项目宪法、风格圣经——本仓库四者均已存在，故本清单从**第 05 课**起编号，不虚构前四课的任务。
 > 全部 57 项 + 1 项可选泳道。改动优先级只需改「优先级」列，编号不复用。
 
@@ -83,7 +83,7 @@
 | RK-025 | 三段攻击：8/9/18、0.30/0.30/0.42、窗口 0.20、后摇锁定、缓冲 0.08 | P0 | M3 | 09 | C01 40→32→23→5；C02、C03 通过 |
 | RK-026 | 受击链路：`take_hit()` 单一入口、无敌 0.90、硬直 0.22、闪烁 | P0 | M3 | 09 | C04；0.50 s 内不重复扣血；敌人不判断玩家状态 |
 | RK-027 | 格挡：进入 0.06、减伤 ×0.20（floor）、慢走 31.5、硬直 0.18 + 击退 60 | P0 | M3 | 09 | C05–C11 通过；18 → 3、22 → 4、26 → 5 |
-| RK-028 | 弹反：窗口 0.15、敌人硬直 1.10、收招 0.10 | P0 | M3 | 09 | C12–C14 通过；0.16 s 后不得触发 |
+| RK-028 | 弹反：窗口 0.15、敌人硬直 1.10、收招 0.10 | P0 | M3 | 09 | C12–C14 通过；0.16 s 后不得触发。可弹反招前摇须 ≥0.31 s（player-combat Q6），Boss 横扫靠第 2 帧 hold 0.35 s 补齐 0.55 s 前摇（GDD §5.2 对齐口径） |
 | RK-029 | 攻击种类 `kind`（horizontal/vertical/projectile）+ 判定收窄 2 px | P0 | M3 | 09 | C15/C16 通过；每个判定必带 kind，无默认值 |
 | RK-030 | GUT 单测 ≥10 条（伤害取整 / 连段窗口 / parry 窗口 / 土狼 / 缓冲 / 13 态非法迁移） | P1 | M3 | 09 | `gut` 本机与 CI 均退出 0；18→3、22→4、26→5 各 1 条用例；非法状态迁移必判失败 |
 
@@ -95,7 +95,7 @@
 
 | 编号 | 任务 | 优先级 | 里程碑 | 课次 | 验收标准 |
 |---|---|---|---|---|---|
-| RK-031 | 苔甲卫 AI：patrol/alert/chase/windup/active/recover/stagger | P0 | M4 | 10 | 前摇 0.55 s 变色；伤害 18；HP 40、4 刀死；格挡吃 3、弹反硬直 1.10 |
+| RK-031 | 苔甲卫 AI：patrol/alert/chase/windup/active/recover/stagger | P0 | M4 | 10 | 前摇 0.55 s 变色；伤害 18；HP 40、4 刀死；格挡吃 3、弹反硬直 1.10。windup 3f@6 = 0.50 s，末帧 hold 0.05 s（style-bible §6.9）；锤头橙 = 可弹反（§5.12） |
 | RK-032 | 泣石像 AI：蓄力 0.70、石弹 150 px/s、落点虚影、shatter 0.80 | P0 | M4 | 10 | 同屏 ≤2 弹；三刀死；蓄力被击中断 0.80 s |
 | RK-033 | 苔鸦 AI：hover 1.60 / telegraph 0.40 / dive 180@45° / climb 0.50 | P0 | M4 | 10 | 落点虚影 0.40 s；climb 段可被跳跃挥击命中 |
 | RK-034 | 检查点 / 回血泉 / 死亡重生流转 | P0 | M4 | 10 | 48 px 自动激活、0.30 s 亮起；重生满血 + 1.00 s 无敌；敌人满血复位 |
@@ -114,9 +114,9 @@
 
 | 编号 | 任务 | 优先级 | 里程碑 | 课次 | 验收标准 |
 |---|---|---|---|---|---|
-| RK-041 | Boss 骨架 + 场地（320×180、y=148、石柱 24×64）+ 阶段一 4 招 | P0 | M5 | 11 | 4 招前摇/伤害/冷却与 §5.2 一致；1.00 s 起身无敌 |
+| RK-041 | Boss 骨架 + 场地（320×180、y=148、石柱 24×64）+ 阶段一 4 招 | P0 | M5 | 11 | 4 招前摇/伤害/冷却与 §5.2 一致（含横扫第 2 帧 hold 0.35 s 的对齐口径）；1.00 s 起身无敌 |
 | RK-042 | 阶段切换：1.60 s 无敌演出、清空弹丸/震波、碎石平台、×0.85/×0.75/×1.30 | P0 | M5 | 11 | `hp<=800` 只触发一次且不回退；演出期间玩家可动、不可造成伤害 |
-| RK-043 | 阶段二：断旗落石、双段横扫 + 三招强化 | P0 | M5 | 11 | 落石 3 处 x=90/160/230；双段 22+22；弹反第一段可打断第二段 |
+| RK-043 | 阶段二：断旗落石、双段横扫 + 三招强化 | P0 | M5 | 11 | 落石 3 处 x=90/160/230；双段 22+22；弹反第一段可打断第二段。横扫前摇 0.45 s → 第 2 帧 hold 0.25 s；落石伤害体用灰白虚影、不用橙（GDD §5.2 / style-bible §5.12） |
 | RK-044 | 招式权重表 + 4 个距离池 + 6 条硬约束 | P0 | M5 | 11 | 同招不连 3 次；dist>160 不选践踏；全冷却进 APPROACH 0.80 s |
 | RK-045 | 主菜单 / 暂停 / 死亡 / 通关 四界面 + Boss 血条 | P0 | M5 | 11 | 四界面可进出；Esc 冻结逻辑、无滤镜；Boss 血条 (60,160)、阶段二变红 |
 | RK-046 | 三关串联 + 关间转场 + 检查点跨关持久 | P0 | M5 | 12 | L1→L2→L3 连续可通；只有检查点、无手动存档 |
@@ -214,7 +214,7 @@
 | 里程碑 | 状态 | 完成日期 | 验收证据 |
 |---|---|---|---|
 | M1 灰盒 | ✅ **已完成** | 2026-11-09 | 见下 |
-| M2 美术 | 🚧 **进行中**（玩家全套 / 苔甲卫 / 泣石像 / 苔鸦 + RK-018 瓦片与 FX 已全；Boss 43 帧 / UI / 背景未开始） | — | 见下「M2 进度」 |
+| M2 美术 | 🚧 **进行中**（玩家全套 / 苔甲卫 / 泣石像 / 苔鸦 / RK-018 瓦片与 FX / RK-019 Boss 43 帧已全；UI / 背景未开始） | — | 见下「M2 进度」 |
 | M3 战斗 | ⬜ 未开始 | — | — |
 | M4 关卡 | ⬜ 未开始 | — | — |
 | M5 完整流程 | ⬜ 未开始 | — | — |
@@ -222,17 +222,18 @@
 
 ### M2 进度（2026-11-13）
 
-> M2 未完成（RK-019 Boss 43 帧、RK-020 背景、RK-021 UI、RK-023 初值校准都未开始；RK-017 泣石像 + 苔鸦、RK-018 瓦片集 + FX 已于 2026-11-13 完成，RK-022 SpriteFrames 接入已于 2026-11-12 完成），此处只登记已完成项，便于复跑与交接。
+> M2 未完成（RK-020 背景、RK-021 UI、RK-023 初值校准都未开始；RK-017 泣石像 + 苔鸦、RK-018 瓦片集 + FX、RK-019 Boss **P0 27 帧** 已于 2026-11-13 完成，RK-019 Boss **P1 16 帧** 已于 2026-11-14 完成，RK-022 SpriteFrames 接入已于 2026-11-12 完成），此处只登记已完成项，便于复跑与交接。
 
 | 项 | 状态 | 证据 |
 |---|---|---|
 | RK-014 玩家身体帧 idle 4 / run 6 / jump 2 | ✅ **已完成** | 条带 `player_idle_sheet_4f_32x32.png`(128×32)、`player_run_sheet_6f_32x32.png`(192×32)、`player_jump_rise_sheet_1f_32x32.png`+`player_jump_fall_sheet_1f_32x32.png`(各 32×32)；脚底全部 y31；jump 两帧 8 色、14×24 框、对称度 0.805/0.816；用户人工验收通过（2026-11-12） |
 | RK-015 玩家攻击与防御帧 attack 11 / block 2 / parry 2（+FX） | ✅ **已完成（身体帧）** | `attack_1/2/3`(96/96/160×32)、`block`/`parry`(64×32)、`fx_slash_1/2/3`+`fx_guard_parry`；帧率 12/12/12/8/12 与 GDD §6.2 一致；记录在 `art_source/prompts/`；hurt/death（P1）留待下批 |
 | 玩家帧总账 | 32 / 32 帧 | ✅ 全套入库（RK-014/015/015b），27 帧另加 hurt/death 5 帧 |
-| 帧总账（全角色） | **79 / 122 帧** | ✅ 已入库 = 玩家 32 + 苔甲卫 21 + 泣石像 12 + 苔鸦 14；**待做 43 帧** = RK-019 Boss |
+| 帧总账（全角色） | **122 / 122 帧** | ✅ 已入库 = 玩家 32 + 苔甲卫 21 + 泣石像 12 + 苔鸦 14 + **Boss 43**（P0 27 + P1 16）；**待做 0 帧**——GDD 帧表已全部落地，M2 剩余只有背景（RK-020）与 UI（RK-021） |
 | RK-016 苔甲卫 **21 帧** + 锤层 16 帧 | ✅ **已完成** | 身体 6 条条带 `assets/sprites/enemies/mossguard/mossguard_{idle 4f/walk 6f/windup 3f/sweep 2f/stagger 1f/death 5f}_32x32.png`（128/192/96/64/32/160×32，全部脚底 y31、可见框 ≤24×24、7 色、描边环 gaps=0）；锤子层 5 条 `assets/sprites/weapon/weapon_enemy_mossguard_*_96x32.png`（16 帧，身体恒在 x32..63，`centered` + `offset.y=-16` 零运行时偏移）；11 个 `.import` 哈希/uid 校验通过；7 张原图 + 7 份 prompts 记录；credits §1/§2/§3 已登记；`out/verify/accept_mossguard.tscn` 实跑 `ok=6/6 frames_total=21`，第 3 页 CHAIN 串联 idle 1f → windup 3f@6fps → sweep 2f@12fps → hold 333ms = 1250ms；三条自检 exit 0（`check_palette --strict` 38 张 PASS，含 FX 免描边修订）。**攻击 v2 与 CHAIN 已由用户验收通过（2026-11-12）** |
 | RK-017 泣石像 **12 帧** + 苔鸦 **14 帧**（+2 件 FX） | ✅ **已完成** | 9 条条带 `assets/sprites/enemies/{weeping_idol,moss_crow}/`（32×32/帧，W=64/96/128）+ 11 个 `.import`；泣石像 idle 2f@4 / charge 4f@8 / fire 2f@12 / shatter 4f@10，苔鸦 hover 4f@10 / telegraph 3f@8 / dive 2f@12 / climb 2f@10 / death 3f@10；FX 2 件 `assets/sprites/fx/weeping_idol_{stone_bullet_6x6,telegraph_mark_16x16}.png`（程序化，0 gen）。8 张原图 + 10 份 prompts 记录 + `_submit_log.jsonl`；credits §1/§2/§3 已登记。偏离原稿三处已披露（泣石像 idle/charge/fire 走程序化 0 gen、苔鸦可见框 16×12→18×15、telegraph 红眼用亮红 `#e43b44`），详见 `docs/handoff_rk017.md` §12。AI 计费合计 25 gen。`out/verify/accept_rk017.tscn` 实跑 `states=9 ok=9 missing=0 frames_total=26 out_of_box=0`；三条自检 exit 0（`check_palette --strict` 49 张、`check_art_source --strict` 36 张）。**用户验收通过（2026-11-13）**，提交 `412e6e6` |
 | RK-018 temple 瓦片集 **8 张** + **3 件 FX**（附 Terrain 延伸） | ✅ **已完成** | 瓦片 `assets/tiles/temple/temple_{floor_top_a,floor_top_b,floor_moss_a,fill_stone,fill_moss,wall_side,platform_thin,ceiling_under}_16x16.png`（全 16×16、单张 ≤4 色、无 `#181425`、无描边）+ FX 3 件 `assets/sprites/fx/fx_{falling_rock_12x12,rock_debris_4x4,telegraph_mark_26x26}.png`（程序化，**0 gen**，全程序化）；2 份记录 `art_source/prompts/{temple_tileset_16x16,fx_falling_rock_debris}.md`；credits §1/§2/§3 已登记；`out/verify/accept_rk018.tscn` 三页（tiles/fx/montage）。**附 Terrain 延伸（0 gen）**：`temple_ground_{0000..1111}_16x16.png` 16 块 + `temple_ground_atlas_4x4_64x64.png` + `assets/tiles/temple/temple_tileset.tres`（Match Sides、1 terrain `temple_ground`、逐格 peering bit 与 mask 一一对应、物理层 0 = `world` 整格 16×16、Mask 空）；`scenes/levels/l2_temple.tscn` 手绘 52 格，`out/rk018/probe_l2_final.gd` 实测 `cells=52 missing_polygon=0 physics_layers=1 collision_layer=1`，`out/verify/probe_physics.tscn` 落体实测 `y=95.99 expect=96.00 on_floor=true`；Terrain 验收场景为 `out/verify/accept_rk018_terrain.tscn`。五条自检全 exit 0（`check_palette --strict` 77 张、`check_art_source --strict` 36 原图、`check_constitution`、`check_imports` 28/0、`audit_names` 77/0）。**碰撞体收尾（2026-11-13）**：8 张命名瓦片并入 `temple_tileset.tres` 的 source 1（图集 `temple_named_atlas_4x2_64x32.png`，4×2；md5 `4a5d39af…`），7 块整格碰撞 + `platform_thin` 顶 4 px 单向（`one_way = true`，视觉 y0–y5 有像素）；`out/verify/probe_platform.gd` 实测 `fall 91.99/92`、`rise 穿过`、`solid 被挡`；`drop-through` 属运行时行为，移交 M3 玩家脚本。**用户验收通过（2026-11-13）**，提交 `227f6b6` |
+| RK-019 Boss **43 帧**（身体 8 条 + 剑层 8 条，P0 27 + P1 16） | ✅ **已完成（P0+P1，待用户验收）** | 身体 `assets/sprites/enemies/boss/boss_{idle,walk,sweep,stomp,leap,throw}_sheet_{4,4,5,6,4,4}f_64x64.png`（256/256/320/384/256/256×64）+ 剑层 `assets/sprites/weapon/weapon_enemy_boss_*_sheet_*f_192x64.png`（768/768/960/1152/768/768×64，身体恒在 x64..127，剑长 62 px）；帧率 6/8/10/10/12/10、loop 仅 idle+walk，与 `docs/GDD.md:653-660` 一致；27 帧逐帧可见框 x∈[8,55] / y∈[0,63]、脚底全 y=63、每条 8 色（剑层 5–7 色）、alpha 仅 0/255、描边 0 缺口；剑视觉长度实测 ≥63.5 px（规格 ≥58）。两个 SpriteFrames `data/sprite_frames/boss_{body,weapon}_frames.tres`（6 动画 / 27 region / ext 6）；`offset=(0,-32)` 由 AnimatedSprite2D 节点承担（Godot 4 的 SpriteFrames 无逐帧 offset）。12 个 `.import` 由 `out/rk018/mkimport.py` 生成；记录 `art_source/prompts/boss_aldric_p0.md`；credits §1/§2/§3 已登记。验收场景 `out/verify/accept_rk019_boss.tscn`（6 页：6 套 P0 1× / 剑层 2× 对齐 / 头冠与握柄 4× / 五角色剪影 / **页 5 phase_shift 8 帧** / **页 6 death 8 帧**，W 键叠剑层）headless `summary body=8 weapon=8 silhouette=5 bad=0` exit 0，有窗截图 `out/verify/accept_rk019_boss_page{1_play,2_overview,3_align,4_detail,5_silhouette,6_phase,7_death}.png` + `accept_rk019_boss_page6_phase.png`。**sweep 前摇重做（2026-11-14）**：低姿横扫的 f0/f1 改为「沉胯后坐 + 举剑过肩 + 整刃亮橙」的强前摇（新增 `hot` 整刃橙模式，剑层 6→7 色），命中帧取消透视缩短改满长横扫；身体 md5 `30248af2…`、剑层 md5 `d71356b1…`，剑长 63.6–64.1 px 全帧。**注意**：帧表锁死 5f@10 = 0.5 s，GDD 要的 0.55 s 前摇需 gameplay 冻结 f1 补齐。**P1 16 帧（2026-11-14）**：身体 `boss_{phase_shift,death}_sheet_8f_64x64.png`（各 512×64、8 色）+ 剑层 `weapon_enemy_boss_{phase_shift,death}_sheet_8f_192x64.png`（各 1536×64、7/6 色）；帧率 6/6、loop 0；逐帧可见框 x∈[8,55]、底行全 63、alpha 仅 0/255、描边 0 缺口；剑视觉长度 63.6…75.9 px（阶段二要求 74）；`.tres` 扩到 8 动画 / 43 region / 8 ext。P1 先用 PixelLab 试作两轮 11.1 gen **全部报废**（跪姿读不出、death 尸体宽 55–56 > 48、AI 帧内画剑且手部锚点漂移 3–8 px），改回与 P0 同一套程序化 rig（`out/rk019/p1_anim.py`，0 gen，剑层 pivot 取该帧 `hd_n`），报废记录见 `art_source/prompts/boss_aldric_p1.md`。六条自检全 exit 0。**路线偏离**：身体帧改为本地程序化绘制（0 gen，无生图通道），详见 `art_source/prompts/boss_aldric_p0.md` 与 credits §3。**未提交 git**。 |
 
 复跑（2026-11-12）：
 ```bash
@@ -253,6 +254,35 @@ RK-017 美术验收（2026-11-13，`out/` 不入库，本机跑）：
 godot --headless --path . out/verify/accept_rk017.tscn --quit-after 6
 # 期望：summary states=9 ok=9 missing=0 frames_total=26  out_of_box=0
 ```
+
+RK-019 Boss 美术验收（2026-11-13，`out/` 不入库，本机跑）：
+```bash
+python out/rk019/export.py          # 重导出 12 条 PNG（确定性，md5 应与记录一致）
+python out/rk019/gen_tres.py        # 重生成两个 SpriteFrames（已入库的 .tres 不必重跑）
+python out/rk019/check_blade.py     # 剑视觉长度，期望 FULL-frame min >= 58 px
+python out/rk019/facts.py           # 逐帧 bbox / 色数 / 半透明 / md5 实测表
+
+# P1 16 帧（2026-11-14）
+python out/rk019/export_p1.py       # 重导出 4 条 PNG（身体 2 + 剑层 2）
+python out/rk019/p1_blade.py        # P1 剑长，phase_shift f7/f8 期望 >= 74 px
+python out/rk019/check_boss_imports.py   # 期望 boss imports: 16/16 ok
+
+godot --headless --path . out/verify/accept_rk019_boss.tscn --quit-after 6
+# 期望：summary body=8 weapon=8 silhouette=5 bad=0（exit 0）
+```
+
+人工验收（有窗，两条路）：
+```text
+1) 编辑器 F6 跑 out/verify/accept_rk019_boss.tscn（不依赖 .ctex，新 PNG 也能看）
+   1-7/TAB 翻页 · ←/→ 换动画 · SPACE 播放暂停 · ↑/↓ 单帧 · A 自动逐套演示 · G 网格 · W 叠剑层 · P 截图 · ESC
+   页1 单套动画 2× 播放（默认，顶部 8 chip；剑层自动叠加）/ 页2 P0 六套 1× / 页3 身体+剑层 2× 对齐 /
+   页4 头冠+握柄 4× / 页5 五角色剪影 / 页6 phase_shift 8 帧 / 页7 death 8 帧
+2) 编辑器打开 scenes/enemies/boss.tscn 按 F6（16 张 PNG 均已导入，实测 state=idle frames=4 fps=6 weapon=on）
+   ←/→ 换 8 套动画 · SPACE 播放暂停 · ↑/↓ 单帧；日志 [anim_preview] state=... weapon=on|missing
+   两个场景都要先点一下游戏窗口拿焦点，否则按键会被编辑器吃掉
+```
+```
+> 新 PNG 的 `.godot/imported/*.ctex` 未生成时，验收脚本按 RK-018 口径走 `Image.load_from_file` 兜底并打 `tres=atlas_missing`；16 张现已全部导入，实测打印 `tres=atlas_ok`（真 `load()` 校验）。
 
 ### M1 验收明细（2026-11-09 复跑）
 

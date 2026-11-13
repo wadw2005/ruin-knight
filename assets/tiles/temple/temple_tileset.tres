@@ -1,7 +1,7 @@
 [gd_resource type="TileSet" format=3 uid="uid://bhy3mp7hue5fq"]
 
 [ext_resource type="Texture2D" uid="uid://d2tdk6hhblrj7" path="res://assets/tiles/temple/temple_ground_atlas_4x4_64x64.png" id="1_7rulg"]
-[ext_resource type="Texture2D" uid="uid://1t8zzbnizei0m" path="res://assets/tiles/temple/temple_named_atlas_4x2_64x32.png" id="2_ky2ko"]
+[ext_resource type="Texture2D" uid="uid://dnssgx40l6ag1" path="res://assets/tiles/temple/temple_named_atlas_4x2_64x32.png" id="2_ky2ko"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_a3web"]
 texture = ExtResource("1_7rulg")

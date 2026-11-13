@@ -15,9 +15,11 @@ const COLOR_CHECKPOINT: Color = Color("566c86")
 const COLOR_CHECKPOINT_ON: Color = Color("ffcd75")
 const COLOR_GOAL: Color = Color("38b764")
 const COLOR_STELE: Color = Color("94b0c2")
-const COLOR_IDOL: Color = Color("b13e53")
-const COLOR_CROW: Color = Color("566c86")
 const COLOR_SAVE: Color = Color("73eff7")
+
+## 灰盒换皮：方块 → 角色。帧数与帧率来自 data/anim_table.tres（经 build_sprite_frames 生成）。
+const IdolFrames: SpriteFrames = preload("res://data/sprite_frames/weeping_idol_body_frames.tres")
+const CrowFrames: SpriteFrames = preload("res://data/sprite_frames/moss_crow_body_frames.tres")
 
 const SEGMENTS: Array[Dictionary] = [
 	{"x": 0.0, "y": 148.0, "w": 336.0, "h": 16.0, "kind": "ground"},
@@ -147,8 +149,10 @@ func _segment_color(kind: String) -> Color:
 func _build_markers() -> void:
 	# 石碑是场景里的实体障碍：接触时玩家被挡住、水平速度归零（其余标记为装饰/占位，不参与碰撞）。
 	_add_marker(900.0, 148.0, 12.0, 28.0, COLOR_STELE, true)
-	_add_marker(1580.0, 84.0, 10.0, 24.0, COLOR_IDOL)
-	_add_marker(2000.0, 116.0, 10.0, 10.0, COLOR_CROW)
+	## 泣石像（S4 高台，脚底锚定 offset -16）与苔鸦（S5 低穹顶，帧中心锚定 offset 0）
+	## 苔鸦是飞行单位：悬在离地 24 px（GDD §4.3 贴地 24–40 px），不是踩在地面上
+	_add_character_marker("WeepingIdol", 1580.0, 84.0, IdolFrames, "idle", Vector2(0.0, -16.0))
+	_add_character_marker("MossCrow", 2000.0, 92.0, CrowFrames, "hover", Vector2.ZERO)
 	_add_marker(60.0, 148.0, 8.0, 16.0, COLOR_SAVE)
 	_add_marker(3060.0, 148.0, 8.0, 16.0, COLOR_SAVE)
 
@@ -175,6 +179,22 @@ func _add_marker(x: float, base_y: float, w: float, h: float, color: Color, soli
 	shape_node.shape = rect
 	body.add_child(shape_node)
 	add_child(body)
+
+
+## 灰盒换皮：把原来的纯色方块换成一个播放指定动画的角色（不参与碰撞、不参与 AI）。
+func _add_character_marker(node_name: String, x: float, base_y: float,
+		frames: SpriteFrames, state: String, offset: Vector2) -> void:
+	var sprite: AnimatedSprite2D = AnimatedSprite2D.new()
+	sprite.name = node_name
+	sprite.sprite_frames = frames
+	sprite.offset = offset
+	sprite.global_position = Vector2(x, base_y)
+	add_child(sprite)
+	if frames != null and frames.has_animation(state):
+		sprite.play(state)
+	else:
+		push_error("[level] character_anim_missing name=%s state=%s" % [node_name, state])
+	print("[level] character name=%s state=%s x=%.0f y=%.0f" % [node_name, state, x, base_y])
 
 
 func _build_zones() -> void:

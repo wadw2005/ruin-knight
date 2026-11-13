@@ -34,6 +34,12 @@ extends Resource
 ## 判定跳跃被拒原因（土狼过期 / 缓冲过期）的宽限时间（s），只影响日志分类
 @export_range(0.0, 0.5, 0.005, "suffix:s") var denial_reason_grace: float = 0.08
 
+@export_group("格挡")
+## 按住格挡键后进入 block 状态的延迟（s），docs/specs/player-combat.md §1.3 C05
+@export_range(0.0, 0.5, 0.005, "suffix:s") var block_enter_delay: float = 0.06
+## 格挡中的移动速度倍率（× max_speed；§1.3 C11：90 × 0.35 = 31.5 px/s）
+@export_range(0.0, 1.0, 0.05, "suffix:倍") var block_move_mult: float = 0.35
+
 
 ## 起跳初速度（px/s）：v0 = 2 × jump_height / time_to_apex
 func get_jump_velocity() -> float:

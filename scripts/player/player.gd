@@ -50,6 +50,18 @@ var _sliding: bool = false
 var _slide_start_x: float = 0.0
 var _accel_logged: bool = false
 
+## ── 战斗动画层（灰盒换皮：键位 → 动画）──
+## 只决定「哪个键播哪条动画 + 期间锁什么」，不含伤害判定/受击（M3 RK-024/025 接管）。
+## 状态机取值：none / attack / block_pending / block
+var _combat_state: String = "none"
+var _attack_index: int = -1
+var _attack_elapsed: float = 0.0
+var _combo_buffered: bool = false
+var _block_hold: float = 0.0
+var _block_walk_logged: bool = false
+## 朝向右为 false：攻击后摇里速度归零，不能再用 velocity.x 判断朝向
+var _facing_left: bool = false
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -128,6 +140,7 @@ func _physics_process(delta: float) -> void:
 		_air_elapsed += delta
 
 	_update_buffer(delta)
+	_update_combat(delta)
 	_handle_horizontal(delta, grounded)
 	_handle_jump_input(grounded)
 
@@ -147,6 +160,12 @@ func _physics_process(delta: float) -> void:
 func _sync_animation() -> void:
 	if _body_sprite == null:
 		return
+	if _combat_state == "attack" and _attack_index >= 0 and _attack_index < weapon.steps.size():
+		_play_state(weapon.steps[_attack_index].state_name)
+		return
+	if _combat_state == "block":
+		_play_state("block")
+		return
 	if not is_on_floor():
 		_play_state("jump_rise" if velocity.y < 0.0 else "jump_fall")
 	elif absf(velocity.x) > 5.0:
@@ -165,9 +184,8 @@ func _play_state(state: String) -> void:
 		if _weapon_sprite.sprite_frames.has_animation(state):
 			if _weapon_sprite.animation != StringName(state):
 				_weapon_sprite.play(state)
-		var facing_left: bool = absf(velocity.x) > 1.0 and velocity.x < 0.0
-		_body_sprite.flip_h = facing_left
-		_weapon_sprite.flip_h = facing_left
+		_body_sprite.flip_h = _facing_left
+		_weapon_sprite.flip_h = _facing_left
 
 
 func _update_buffer(delta: float) -> void:
@@ -182,6 +200,24 @@ func _update_buffer(delta: float) -> void:
 
 func _handle_horizontal(delta: float, grounded: bool) -> void:
 	var dir: float = Input.get_axis("move_left", "move_right")
+	if dir != 0.0:
+		_facing_left = dir < 0.0
+	if _combat_state == "attack":
+		## 攻击中锁水平输入（C03 后摇不可取消），地面只吃摩擦，空中保持惯性
+		if grounded:
+			velocity.x = move_toward(velocity.x, 0.0, tuning.friction * delta)
+		_sliding = velocity.x != 0.0
+		return
+	if _combat_state == "block":
+		## 格挡中可慢走（§1.3 C11）：目标速度 = max_speed × block_move_mult
+		var block_target: float = dir * tuning.max_speed * tuning.block_move_mult
+		velocity.x = move_toward(velocity.x, block_target, tuning.acceleration * delta)
+		if dir == 0.0:
+			_block_walk_logged = false
+		elif not _block_walk_logged and is_equal_approx(absf(velocity.x), absf(block_target)):
+			_block_walk_logged = true
+			print("[player] block event=walk speed=%.1f" % absf(velocity.x))
+		return
 	if dir != 0.0:
 		var accel: float = tuning.acceleration if grounded else tuning.air_acceleration
 		velocity.x = move_toward(velocity.x, dir * tuning.max_speed, accel * delta)
@@ -211,6 +247,11 @@ func _apply_gravity(delta: float, grounded: bool) -> void:
 
 
 func _handle_jump_input(grounded: bool) -> void:
+	## 攻击/格挡期间不能起跳（docs/specs/player-combat.md C03、C09）
+	if _combat_state != "none":
+		if Input.is_action_just_pressed("jump"):
+			print("[player] state event=locked state=%s" % _combat_state)
+		return
 	if Input.is_action_just_pressed("jump"):
 		if _jump_used and not grounded:
 			last_denied_reason = "airborne"
@@ -292,3 +333,101 @@ func _post_move(pre_move_vy: float) -> void:
 		_jump_used = false
 		velocity.y = 0.0
 	_was_on_floor = grounded_now
+
+
+## ── 战斗动画层：键位 → 动画（灰盒换皮）──────────────────────────────
+## 参数来源：三段时长/连段窗口/预输入全取 data/weapon_rusted_blade.tres；
+## 格挡进入延迟/慢走倍率取 data/player_tuning.tres。脚本内不写死任何数值。
+## 只做表现与状态锁定，伤害/判定/受击/弹反由 M3（RK-024/025）接管。
+
+## 每帧推进攻击计时与格挡入口，并读取 attack / block 两个键位。
+func _update_combat(delta: float) -> void:
+	if _combat_state == "attack":
+		_attack_elapsed += delta
+		if _attack_elapsed >= _attack_step_total(_attack_index):
+			if _combo_buffered and _attack_index + 1 < weapon.steps.size():
+				_start_attack(_attack_index + 1)
+			else:
+				_end_combat("attack_recover_end")
+	elif _combat_state == "block_pending":
+		_block_hold += delta
+		if not Input.is_action_pressed("block") or not is_on_floor():
+			_combat_state = "none"
+			_block_hold = 0.0
+		elif _block_hold >= tuning.block_enter_delay:
+			_combat_state = "block"
+			print("[player] state event=block_enter delay=%.2f" % tuning.block_enter_delay)
+	elif _combat_state == "block":
+		if not Input.is_action_pressed("block") or not is_on_floor():
+			_combat_state = "none"
+			_block_walk_logged = false
+			print("[player] state event=block_exit")
+
+	if Input.is_action_just_pressed("attack"):
+		_on_attack_pressed()
+	## 空中不能格挡（C10）：只认落地后新按下的 block，不含延迟期间松手
+	if _combat_state == "none" and is_on_floor() and Input.is_action_just_pressed("block"):
+		_combat_state = "block_pending"
+		_block_hold = 0.0
+		print("[player] state event=block_hold")
+
+
+## 攻击键：起始、连段缓冲、或明确拒绝（后摇内过早按下）。
+func _on_attack_pressed() -> void:
+	if _combat_state == "attack":
+		var active_end: float = _attack_active_end(_attack_index)
+		var total: float = _attack_step_total(_attack_index)
+		if _attack_elapsed >= active_end and _attack_elapsed <= active_end + weapon.combo_window:
+			_combo_buffered = true
+			print("[player] combat event=combo_buffer index=%d elapsed=%.2f" % [
+				_attack_index + 2, _attack_elapsed,
+			])
+		elif _attack_elapsed >= total - weapon.attack_buffer:
+			_combo_buffered = true
+			print("[player] combat event=combo_buffer index=%d elapsed=%.2f preinput=true" % [
+				_attack_index + 2, _attack_elapsed,
+			])
+		else:
+			print("[player] state event=locked state=%s elapsed=%.2f" % [
+				weapon.steps[_attack_index].state_name, _attack_elapsed,
+			])
+	elif _combat_state == "block" or _combat_state == "block_pending":
+		print("[player] state event=locked state=block")
+	else:
+		_start_attack(0)
+
+
+## 进入第 index 段（0 起）并立刻切动画；时长为该段的 windup+active+recover。
+func _start_attack(index: int) -> void:
+	if index < 0 or index >= weapon.steps.size():
+		return
+	var step: Resource = weapon.steps[index]
+	_combat_state = "attack"
+	_attack_index = index
+	_attack_elapsed = 0.0
+	_combo_buffered = false
+	print("[player] combat event=combo_index index=%d state=%s total_s=%.2f" % [
+		index + 1, step.state_name, _attack_step_total(index),
+	])
+	_play_state(step.state_name)
+
+
+## 收招/取消：回到 movement 状态，动画由 _sync_animation 下一帧接管。
+func _end_combat(reason: String) -> void:
+	_combat_state = "none"
+	_attack_index = -1
+	_attack_elapsed = 0.0
+	_combo_buffered = false
+	_block_hold = 0.0
+	print("[player] combat event=%s" % reason)
+
+
+func _attack_step_total(index: int) -> float:
+	var step: Resource = weapon.steps[index]
+	return step.windup_s + step.active_s + step.recover_s
+
+
+## 判定结束时刻（windup+active）：连段窗口从这里起算（§1.1 combo_window 注释）。
+func _attack_active_end(index: int) -> float:
+	var step: Resource = weapon.steps[index]
+	return step.windup_s + step.active_s

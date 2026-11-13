@@ -33,6 +33,15 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_windup_sheet_3f_96x32.png" id="31_3vvfp"]
 [ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_sweep_sheet_2f_96x32.png" id="32_qt7r1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_mossguard_stagger_sheet_1f_96x32.png" id="33_3qi7x"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/weeping_idol/weeping_idol_idle_sheet_2f_32x32.png" id="35_wiidl"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/weeping_idol/weeping_idol_charge_sheet_4f_32x32.png" id="36_wichg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/weeping_idol/weeping_idol_fire_sheet_2f_32x32.png" id="37_wifir"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/weeping_idol/weeping_idol_shatter_sheet_4f_32x32.png" id="38_wisht"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/moss_crow/moss_crow_hover_sheet_4f_32x32.png" id="39_mchov"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/moss_crow/moss_crow_telegraph_sheet_3f_32x32.png" id="40_mctel"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/moss_crow/moss_crow_dive_sheet_2f_32x32.png" id="41_mcdiv"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/moss_crow/moss_crow_climb_sheet_2f_32x32.png" id="42_mcclb"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/moss_crow/moss_crow_death_sheet_3f_32x32.png" id="43_mcdth"]
 [ext_resource type="Script" path="res://scripts/resources/anim_table.gd" id="34_4fego"]
 
 [sub_resource type="Resource" id="Resource_ue385"]
@@ -444,6 +453,123 @@ offset = Vector2(0, -16)
 anchor = "feet"
 note = "单帧占位"
 
+[sub_resource type="Resource" id="Resource_wiidle"]
+script = ExtResource("1_tohgk")
+subject = "weeping_idol"
+state = "idle"
+strip = ExtResource("35_wiidl")
+frames = 2
+fps = 4.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+anchor = "feet"
+note = "GDD §9.2:644 2f 4fps 循环（全项目唯一 4fps）"
+
+[sub_resource type="Resource" id="Resource_wicharge"]
+script = ExtResource("1_tohgk")
+subject = "weeping_idol"
+state = "charge"
+strip = ExtResource("36_wichg")
+frames = 4
+fps = 8.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+anchor = "feet"
+note = "GDD §9.2:645 蓄力 0.70s，眼眶暗青→亮青"
+
+[sub_resource type="Resource" id="Resource_wifire"]
+script = ExtResource("1_tohgk")
+subject = "weeping_idol"
+state = "fire"
+strip = ExtResource("37_wifir")
+frames = 2
+fps = 12.0
+loop = false
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+anchor = "feet"
+note = "GDD §9.2:646 发射后坐 4px"
+
+[sub_resource type="Resource" id="Resource_wishatter"]
+script = ExtResource("1_tohgk")
+subject = "weeping_idol"
+state = "shatter"
+strip = ExtResource("38_wisht")
+frames = 4
+fps = 10.0
+loop = false
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, -16)
+anchor = "feet"
+note = "GDD §9.2:647 蓄力中被击 → 碎裂 0.80s"
+
+[sub_resource type="Resource" id="Resource_mchover"]
+script = ExtResource("1_tohgk")
+subject = "moss_crow"
+state = "hover"
+strip = ExtResource("39_mchov")
+frames = 4
+fps = 10.0
+loop = true
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, 0)
+anchor = "center"
+note = "GDD §9.2:648 悬浮 ±8px 正弦 1.60s，帧中心锚定"
+
+[sub_resource type="Resource" id="Resource_mctelegr"]
+script = ExtResource("1_tohgk")
+subject = "moss_crow"
+state = "telegraph"
+strip = ExtResource("40_mctel")
+frames = 3
+fps = 8.0
+loop = false
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, 0)
+anchor = "center"
+note = "GDD §9.2:649 首帧多停 1 tick 补足 0.40s"
+
+[sub_resource type="Resource" id="Resource_mcdive"]
+script = ExtResource("1_tohgk")
+subject = "moss_crow"
+state = "dive"
+strip = ExtResource("41_mcdiv")
+frames = 2
+fps = 12.0
+loop = false
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, 0)
+anchor = "center"
+note = "GDD §9.2:650 45° 俯冲"
+
+[sub_resource type="Resource" id="Resource_mcclimb"]
+script = ExtResource("1_tohgk")
+subject = "moss_crow"
+state = "climb"
+strip = ExtResource("42_mcclb")
+frames = 2
+fps = 10.0
+loop = false
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, 0)
+anchor = "center"
+note = "GDD §9.2:651 拉升 0.50s，可被打"
+
+[sub_resource type="Resource" id="Resource_mcdeath"]
+script = ExtResource("1_tohgk")
+subject = "moss_crow"
+state = "death"
+strip = ExtResource("43_mcdth")
+frames = 3
+fps = 10.0
+loop = false
+frame_size = Vector2i(32, 32)
+offset = Vector2(0, 0)
+anchor = "center"
+note = "GDD §9.2:652 死亡 3f"
+
 [resource]
 script = ExtResource("34_4fego")
-entries = Array[ExtResource("1_tohgk")]([SubResource("Resource_ue385"), SubResource("Resource_qp4w7"), SubResource("Resource_tfovc"), SubResource("Resource_0f37d"), SubResource("Resource_ggc4r"), SubResource("Resource_uta4t"), SubResource("Resource_7xy8s"), SubResource("Resource_wbxst"), SubResource("Resource_ovxsu"), SubResource("Resource_iamla"), SubResource("Resource_40ct0"), SubResource("Resource_f2yac"), SubResource("Resource_m6fdq"), SubResource("Resource_hxrlf"), SubResource("Resource_awit8"), SubResource("Resource_ualbp"), SubResource("Resource_bl54y"), SubResource("Resource_b6bp1"), SubResource("Resource_iumy7"), SubResource("Resource_uqtxt"), SubResource("Resource_g8y3l"), SubResource("Resource_m71qd"), SubResource("Resource_uk7ms"), SubResource("Resource_ieicf"), SubResource("Resource_mkdki"), SubResource("Resource_4tjka"), SubResource("Resource_aekdf"), SubResource("Resource_ne3nh"), SubResource("Resource_dtxri"), SubResource("Resource_gmsbu"), SubResource("Resource_rdwtj"), SubResource("Resource_3fd3b")])
+entries = Array[ExtResource("1_tohgk")]([SubResource("Resource_ue385"), SubResource("Resource_qp4w7"), SubResource("Resource_tfovc"), SubResource("Resource_0f37d"), SubResource("Resource_ggc4r"), SubResource("Resource_uta4t"), SubResource("Resource_7xy8s"), SubResource("Resource_wbxst"), SubResource("Resource_ovxsu"), SubResource("Resource_iamla"), SubResource("Resource_40ct0"), SubResource("Resource_f2yac"), SubResource("Resource_m6fdq"), SubResource("Resource_hxrlf"), SubResource("Resource_awit8"), SubResource("Resource_ualbp"), SubResource("Resource_bl54y"), SubResource("Resource_b6bp1"), SubResource("Resource_iumy7"), SubResource("Resource_uqtxt"), SubResource("Resource_g8y3l"), SubResource("Resource_m71qd"), SubResource("Resource_uk7ms"), SubResource("Resource_ieicf"), SubResource("Resource_mkdki"), SubResource("Resource_4tjka"), SubResource("Resource_aekdf"), SubResource("Resource_ne3nh"), SubResource("Resource_dtxri"), SubResource("Resource_gmsbu"), SubResource("Resource_rdwtj"), SubResource("Resource_3fd3b"), SubResource("Resource_wiidle"), SubResource("Resource_wicharge"), SubResource("Resource_wifire"), SubResource("Resource_wishatter"), SubResource("Resource_mchover"), SubResource("Resource_mctelegr"), SubResource("Resource_mcdive"), SubResource("Resource_mcclimb"), SubResource("Resource_mcdeath")])

@@ -317,6 +317,7 @@ def over(fg, bg):
 
 
 def preview(layers, tag):
+    PREV_DIR.mkdir(parents=True, exist_ok=True)
     stack = np.zeros((H, W, 4), np.uint8)
     stack[:, :, :] = (24, 20, 30, 255)
     for name in ("far", "mid", "near"):

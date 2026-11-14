@@ -405,6 +405,7 @@ def over(fg: np.ndarray, bg: np.ndarray) -> np.ndarray:
 
 
 def preview(layers: dict, tag: str) -> Path:
+    PREV_DIR.mkdir(parents=True, exist_ok=True)
     stack = np.zeros((H, W, 4), np.uint8)
     stack[:, :, :] = (24, 20, 30, 255)
     for name in ("far", "mid", "near"):

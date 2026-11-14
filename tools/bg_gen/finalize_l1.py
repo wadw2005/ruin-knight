@@ -114,6 +114,7 @@ def main() -> int:
         return 1
 
     from PIL import Image
+    PREV.mkdir(parents=True, exist_ok=True)
     for name, img in (("far", far), ("mid", mid), ("near", near)):
         Image.fromarray(img, "RGBA").save(ASSETS / f"bg_l1_{name}_320x180.png")
         Image.fromarray(img, "RGBA").resize((W * 3, H * 3), Image.NEAREST).save(

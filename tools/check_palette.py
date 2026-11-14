@@ -40,9 +40,9 @@ from pixelize import (  # noqa: E402  （同目录脚本，先加 sys.path 再�
 
 OUTLINE_HEX = "#181425"
 IMAGE_SUFFIXES = {".png"}
-# style-bible §4.5 特效无描边 / §4.3 地形瓦片无描边：
+# style-bible §4.5 特效无描边 / §4.3 地形瓦片无描边 / §4.4 视差背景无描边：
 # 这些目录下的 PNG 免 1 px #181425 轮廓环检查。
-OUTLINE_EXEMPT_DIRS = ("assets/sprites/fx", "assets/tiles")
+OUTLINE_EXEMPT_DIRS = ("assets/sprites/fx", "assets/tiles", "assets/backgrounds")
 EXIT_OK, EXIT_FAIL, EXIT_ARGS = 0, 1, 2
 
 
@@ -203,7 +203,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"FAIL: {len(failed)}/{len(results)} 张不合规")
         return EXIT_FAIL
 
-    tail = f"，其中 {len(exempt)} 张免描边（FX / 瓦片）" if exempt else ""
+    tail = f"，其中 {len(exempt)} 张免描边（FX / 瓦片 / 背景）" if exempt else ""
     print(f"PASS: {len(results)} 张全部合规（bad=0，alpha 只有 0/255{tail}）")
     return EXIT_OK
 

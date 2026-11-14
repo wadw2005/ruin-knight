@@ -81,4 +81,5 @@ action: "no weapon: stagger, drop to both knees, fall forward, lie flat, lie sti
 
 - 复跑：`python out/rk019/p1_anim.py`（预览 + 逐帧 bbox）→ `python out/rk019/export_p1.py`（写 4 条 PNG）→ `python out/rk019/gen_tres.py`（重写两个 .tres，uid 取自 .import）→ `python out/rk019/p1_blade.py`（剑层视觉长度）。
 - 验收：`godot_run_headless scene=out/verify/accept_rk019_boss.tscn quit_after=6` 期望 `summary body=8 weapon=8 silhouette=5 bad=0`；有窗页 5（phase_shift）/页 6（death）逐帧、页 2 选 P1 动画看 2× 合成对齐。
-- 未完：FX 层（刀光弧 / 震波 / 落点虚影）0 件；阶段二 `#e43b44` 血光与本批无关；所有改动未 git commit（等用户裁定）。
+- 未完：FX 层（刀光弧 / 震波 / 落点虚影）0 件；阶段二 `#e43b44` 血光与本批无关。存档：随提交 `36ab328` 入库。
+- **验收（2026-11-14，收尾）**：用户确认「美术验收通过」，本批 16 帧随整批 43 帧按原样通过、无返工；可选微调（刃根 3.5→2.6）未采纳。收尾结论见 `docs/handoff_rk019_boss.md` §13。

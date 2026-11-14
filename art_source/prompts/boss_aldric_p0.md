@@ -81,7 +81,7 @@ lighting          single global pass from upper left; no per-part shading
 - 复现：`python out/rk019/export.py`（身体 + 剑层 12 条）；`python out/rk019/gen_tres.py`（两个 SpriteFrames）；`python out/rk019/facts.py`（本条表格的实测数据）；`python out/rk019/check_blade.py`（剑长）；`python out/rk019/measure.py`（bbox/色数/半透明）。
 - 运行时约定：身体与剑两个 AnimatedSprite2D 都用 `centered=true` + `offset=(0,-32)`；剑精灵必须叠在身体之上（本批剑在拳前，压在身体层之上才不会被拳吞掉）；两者帧号同步切换。
 - 未做（P1 留给后续）：`phase_shift` 8f@6（512×64）与 `death` 8f@6（512×64）共 16 帧，属阶段二跪地→拔剑→震地演出，需新增 `#e43b44` 使用（≤5%）并复用本文件同一套 `Pose`/`Canvas`。
-- 手感待用户验收：冠尖在 idle 只有 1 px 呼吸（§6.6 上限）、walk 不烘焙根位移（位移交给代码）。
+- 手感（已验收）：冠尖在 idle 只有 1 px 呼吸（§6.6 上限）、walk 不烘焙根位移（位移交给代码）。
 - **sweep 前摇的时长要靠代码补（重要，2026-11-14 定稿）**：帧表锁死 5f@10 = 整段动画 0.50 s < GDD 0.55 s 前摇。素材侧已把前摇做到「一眼可辨」：第 1 帧钢刃起手（沉胯、上身后坐 dx=-3）、第 2 帧满蓄力（举剑过肩 -23°、**整刃亮橙 `#f77622`**、披风后扬 cape=3、怒视）；第 3 帧命中（满长横扫 + 刃口橙线）、第 4/5 帧收招。
   时长由 gameplay 非匀速播放补齐（style-bible §6.9：hold 用**预警帧**、不用末帧）：
 
@@ -94,3 +94,4 @@ lighting          single global pass from upper left; no per-part shading
 
   前摇 = 0.10 + 0.45 = **0.55 s**，整段 0.95 s；阶段二前摇 0.45 s → 第 2 帧 hold **0.25 s**（第 1 帧仍 0.10 s）。若不做 hold，玩家反应窗只有 0.1 s，弹反不可能（player-combat Q6：可弹反招前摇 ≥0.31 s）。
 - **橙色语义（`#f77622`）**：本批只有 sweep 第 2 帧的剑刃与第 3 帧的刃口橙线用橙；橙色代表「可弹反的伤害体」，践踏/跃击/投掷/落石的伤害体不得用橙（style-bible §5.12）。
+- **验收（2026-11-14，收尾）**：用户确认「美术验收通过」，P0 27 帧与 P1 16 帧一并按原样通过、无返工；可选微调（刃根半宽 3.5→2.6，让握持更轻）未采纳，留作后续 0 gen 参数改动。文件已随提交 `36ab328` 入库，收尾结论见 `docs/handoff_rk019_boss.md` §13。

@@ -2,6 +2,8 @@
 
 > 自包含交接。新对话只需读本文件 + `.github/copilot-instructions.md` + `docs/art_gen_pitfalls.md` §开工卡即可开工，不必回溯上一轮的对话。
 > **本文件不含任何"待确认"项**：需要拍板的地方已在 2026-11-13 用弹窗向用户问完并锁定（见 §11）。开工时不要再问一遍，也不要留 TODO。
+>
+> **状态（2026-11-14）：已收尾**——43 帧（P0 27 + P1 16）全部交付并经用户验收通过，见 §13；本文档转为施工/验收存档，§12 的开场白仅作历史参考、不再执行。
 
 ## 1. 一句话目标与验收标准
 
@@ -176,3 +178,19 @@ fix(tiles): temple_tileset 图集 ext_resource uid 对齐编辑器实际分配�
 > 读 `AGENTS.md`、`.github/copilot-instructions.md`、`docs/handoff_rk019_boss.md`、`docs/art_gen_pitfalls.md`。
 > 按 §5 从 D1 开工：先只做 idle 4 帧（128×128 生成 → 最近邻降采样 64×64 → 量化 endesga-32 → 补 1 px `#181425` 轮廓 → 脚底贴 y=63 → 拼 `boss_idle_sheet_4f_64x64.png`），出 4× 预览与剪影对照图，自检后再往下。
 > 全部决策已在 §11 锁定，不要重复询问；预算 ≤150 gen、每套最多 2 轮报废；不自行 commit。
+
+## 13. 收尾记录（2026-11-14 用户验收通过）
+
+| 项 | 结论 |
+| --- | --- |
+| 交付范围 | **43 / 43 帧**（P0 27 + P1 16）：身体 8 条 + 剑层 8 条；条带尺寸与 `docs/GDD.md:653-660` 逐项一致 |
+| 帧表符合 | 帧数 4/4/5/6/4/4 + 8/8、fps 6/8/10/10/12/10 + 6/6、loop 仅 idle+walk；**未加帧、未改 fps** |
+| 像素规则 | 每帧 64×64、可见框 x∈[8,55]、脚底 y=63、≤8 色 ⊆ endesga-32、alpha 仅 0/255、1 px `#181425` 描边零缺口 |
+| 剑层 | 独立成层、192×64/帧；阶段一视觉 63.6–64.1 px（判定 56）、阶段二 63.6–75.9 px（判定 72） |
+| 接入 | `data/sprite_frames/boss_{body,weapon}_frames.tres`（8 动画 / 43 region / 8 ext）；`AnimatedSprite2D` 用 `offset=(0,-32)`；`scenes/enemies/boss.tscn` 只是动画预览，**不是战斗场景** |
+| 自检 | 六条全 exit 0：`check_constitution`、`check_palette --strict`（94 张 bad=0）、`check_art_source --strict`、`audit_names`（94/0）、`check_imports`（29/0）、`check_boss_imports`（16/16）；headless `body=8 weapon=8 silhouette=5 bad=0` |
+| 验收 | **用户验收通过（2026-11-14）**：按原样通过、无返工 |
+| 未采纳的可选项 | 刃根半宽 3.5→2.6（让握持更轻）；未做，不影响验收，后续想改属 0 gen 参数改动 |
+| 路线偏离（已披露） | 身体帧为本地程序化绘制（**0 gen**），未走 §4.1 的 AI 降采样；P1 曾用 PixelLab 试作两轮 11.1 gen，四条作业全报废（见 `art_source/prompts/boss_aldric_p1.md`） |
+| 存档 | `36ab328`（资产 + 记录）、`9d6e5bb`（规则文档 + 既有改动）；本文档随 `9d6e5bb` 入库 |
+| 后续（不属本文件） | 战斗实现归 M5：`docs/backlog.md` RK-041（骨架/场地/阶段一 4 招）、RK-042（阶段切换）、RK-043（阶段二）、RK-044（权重）；横扫 0.55 s 前摇须由代码 hold 第 2 帧 **0.35 s**（style-bible §6.9 / GDD §5.2） |

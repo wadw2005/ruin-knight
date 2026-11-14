@@ -28,6 +28,7 @@ from PIL import Image
 import bg_kit as K
 import bg_tools as T
 import boss_walls as BW
+import hand_edits as HE
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "assets" / "backgrounds" / "boss"
@@ -38,6 +39,9 @@ C = K.C
 GROUND = 148
 BAND_TOP = 116
 THRONE_CX = 232
+# 近层铁链：用户 2026-11-14 手改时删掉了两段（m03491「铁链是我有意删除的内容」），
+# 置 False 与手改一致；改回 True 可恢复旧版（恢复后须同步 hand_edits 与文档 md5）。
+DRAW_CHAINS = False
 
 # 墙脚亮带（替代被用户否决的点阵抖动辉光）：把下两段砌层整体提亮一档。
 # 用户 2026-11-14 裁定「背景不要一颗颗的点点」→ 亮度改由实砌色阶承担，密度 0 点阵。
@@ -203,6 +207,9 @@ def build_mid(glow: bool = False, contact_rows: int = 2) -> np.ndarray:
                 C["clay"], C["ember"], C["rust"], C["rustd"], C["mossd"], C["moss"])
     T.flag_pole(img, 176 + 16 // 2, 96 + 30 - 9, GROUND,
                 C["clay"], C["ember"], C["rust"], C["rustd"], C["mossd"], C["moss"])
+
+    # 用户 2026-11-14 手改像素（拱洞附近墙脚/檐口细节）→ hand_edits.py
+    HE.apply_edits(img, "boss", "mid")
 
     img[GROUND:, :, :] = 0
     return K.enforce(img, cols(MID_PAL))
@@ -461,13 +468,14 @@ def build_near(lift_passes: int = 1) -> np.ndarray:
                 K.dot(img, x, top, C["mossd"])
 
     # 铁链：两段垂�?
-    for cx0, span, sag, y0 in ((84, 34, 5, 118), (252, 28, 4, 124)):
-        for i in range(span):
-            x = (cx0 + i) % W
-            y = y0 + int(round(sag * np.sin(np.pi * i / span))) + i // 6
-            K.dot(img, x, y, C["steel"] if i % 4 < 2 else C["slate"])
-            if i % 4 == 0:
-                K.dot(img, x, y + 1, C["ink"])
+    if DRAW_CHAINS:
+        for cx0, span, sag, y0 in ((84, 34, 5, 118), (252, 28, 4, 124)):
+            for i in range(span):
+                x = (cx0 + i) % W
+                y = y0 + int(round(sag * np.sin(np.pi * i / span))) + i // 6
+                K.dot(img, x, y, C["steel"] if i % 4 < 2 else C["slate"])
+                if i % 4 == 0:
+                    K.dot(img, x, y + 1, C["ink"])
 
     # 苔帽与草�?
     for bx in range(0, W, 4):

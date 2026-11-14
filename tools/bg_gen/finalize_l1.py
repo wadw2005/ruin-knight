@@ -80,7 +80,9 @@ def main() -> int:
     # 风险3：补旗杆
     bx0, by0, bx1, by1 = banner_bbox(mid)
     print(f"[l1] banner bbox x={bx0}..{bx1} y={by0}..{by1}")
-    T.flag_pole(mid, (bx0 + bx1) // 2, by1, GROUND, SLATE, STEEL, NAVY, INK, MOSSD, MOSS)
+    # stub_rows=7：用户 2026-11-14 手改把旗杆向上接满 7 px（填布身透空洞），m03491 全部采纳
+    T.flag_pole(mid, (bx0 + bx1) // 2, by1, GROUND, SLATE, STEEL, NAVY, INK, MOSSD, MOSS,
+                stub_rows=7)
     print(f"[l1] pole x={(bx0 + bx1) // 2 - 3}..{(bx0 + bx1) // 2 + 3} y={by1 + 1}..{GROUND - 1}")
 
     # 风险1 方案 A：裁掉 near 最底 1 行

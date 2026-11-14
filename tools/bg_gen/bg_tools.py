@@ -200,7 +200,7 @@ _PLINTH_HEIGHTS = [5, 6, 7, 7, 6, 7, 7, 7, 6, 7, 6, 5, 3, 2, 3]  # 15 列，右�
 
 
 def flag_pole(img, cx: int, cloth_bottom: int, ground: int, slate, steel, navy,
-              ink, mossd, moss=None) -> None:
+              ink, mossd, moss=None, stub_rows: int = 0) -> None:
     """在断旗正下方补一根长方形旗杆 + 破碎柱础（同一层 → 与断旗同步滚动）。
 
     参数（2026-11-14 用户确认的定稿体量）：
@@ -228,6 +228,16 @@ def flag_pole(img, cx: int, cloth_bottom: int, ground: int, slate, steel, navy,
         for k in range(1, 6):
             put(px + k, y, steel)
         put(px + 6, y, navy)
+
+    # 1.5) 上段补杆（可选，stub_rows>0）：布底以上几行只补**透明处**——
+    #      杆在布后面，布身的实心像素不能盖（用户 2026-11-14 手改把 L1 旗杆
+    #      向上接满 7 px，正是「只填透空洞」的效果，m03491 全部采纳）
+    for y in range(cloth_bottom - stub_rows + 1, cloth_bottom + 1):
+        for k in range(1, 6):
+            if 0 <= px + k < W and 0 <= y < H and img[y, px + k, 3] == 0:
+                put(px + k, y, steel)
+        if 0 <= px + 6 < W and 0 <= y < H and img[y, px + 6, 3] == 0:
+            put(px + 6, y, navy)
 
     # 2) 剥蚀缺口（复原原像素）
     for y in (cloth_bottom + 10, cloth_bottom + 11):

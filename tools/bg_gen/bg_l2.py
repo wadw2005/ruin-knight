@@ -27,6 +27,7 @@ from PIL import Image
 import band_fit as BF
 import bg_kit as K
 import bg_tools as T
+import hand_edits as HE
 import wall_tiles as WT
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,6 +39,9 @@ C = K.C
 GROUND = 148
 BAND_TARGET = 0.478   # §5.2：带内明度需 ≥0.4645，取 0.478 留余量
 ARCH_STEP = 80
+# 近层铁链：用户 2026-11-14 手改时删掉了两段（m03491「铁链是我有意删除的内容」），
+# 置 False 与手改一致；改回 True 可恢复旧版（恢复后须同步 hand_edits 与文档 md5）。
+DRAW_CHAINS = False
 
 LITE = (0xC0, 0xCB, 0xDC)   # Endesga32 亮灰：月照受光边 / 券洞外缘
 
@@ -149,6 +153,8 @@ def build_far() -> np.ndarray:
         K.rect(img, x, GROUND - 2, w, 1, C["slate"])
         K.rect(img, x, GROUND - 1, w, 1, C["navy"])
     img[:, :, 3] = 255
+    # 用户 2026-11-14 手改像素（锈渍改色 / 补苔 / 墙面划痕）→ hand_edits.py
+    HE.apply_edits(img, "l2_ruin", "far")
     return K.enforce(img, cols(FAR_PAL) + [LITE])
 
 # ---------------------------------------------------------------- 中层
@@ -269,13 +275,14 @@ def build_near() -> np.ndarray:
                 K.dot(img, x, top, C["mossd"])
 
     # 3) 链环：两段悬垂铁链（1 px 亮石 + 1 px 深石，节距 4 px）
-    for cx0, span, sag in ((70, 40, 6), (236, 32, 4)):
-        for i in range(span):
-            x = (cx0 + i) % W
-            y = GROUND - 22 + int(round(sag * np.sin(np.pi * i / span)))
-            K.dot(img, x, y, C["steel"] if i % 4 < 2 else C["slate"])
-            if i % 4 == 0:
-                K.dot(img, x, y + 1, C["ink"])
+    if DRAW_CHAINS:
+        for cx0, span, sag in ((70, 40, 6), (236, 32, 4)):
+            for i in range(span):
+                x = (cx0 + i) % W
+                y = GROUND - 22 + int(round(sag * np.sin(np.pi * i / span)))
+                K.dot(img, x, y, C["steel"] if i % 4 < 2 else C["slate"])
+                if i % 4 == 0:
+                    K.dot(img, x, y + 1, C["ink"])
 
     # 4) 苔与草尖
     for bx in range(0, W, 4):

@@ -26,15 +26,15 @@ scene_key = "l1_temple"
 | --- | --- | --- | --- | --- |
 | `l1_temple` | L1 苔痕前庭（3200 px） | `assets/backgrounds/l1_temple/bg_l1_{far,mid,near}_320x180.png` | 4 / 8 / 8 | 夜空 + 星 + 山脊 + 神殿剪影；中层月照地雾 + 断柱/断旗/半埋雕像 |
 | `l2_ruin` | L2 断旗回廊（4200 px） | `assets/backgrounds/l2_ruin/bg_l2_{far,mid,near}_320x180.png` | 8 / 8 / 8 | 亮石瓦片城墙 + 4 券洞 + 塌顶；中层无雾带（断旗/塌砖/积水） |
-| `boss` | Boss 锈王座厅（480 px = 入口廊 160 + 场地 320） | `assets/backgrounds/boss/bg_boss_{far,mid,near}_320x180.png` | 5 / 8 / 8 | 锈橙遗迹内部 + 两座拱窗 + 破碎王座（画面偏右 cx=232） |
+| `boss` | Boss 锈王座厅（480 px = 入口廊 160 + 场地 320） | `assets/backgrounds/boss/bg_boss_{far,mid,near}_320x180.png` | 5 / 8 / 8 | 锈橙遗迹内部 + 塌券洞 + 破碎王座（画面偏右 cx=232；两座月光拱窗已在 2026-11-14 重做时拆掉） |
 
 ## 3. 节点与参数（由 script 固定，关卡不要改）
 
 | 层 | `scroll_scale` | `repeat_size` | `repeat_times` | 不透明行 | 内容职责 |
 | --- | --- | --- | --- | --- | --- |
 | far | 0.2 | (320, 0) | 3 | y0..179（满幅） | 天空/墙面、最远剪影、承担 §5.2 亮度（L2/Boss 靠远层墙） |
-| mid | 0.5 | (320, 0) | 3 | y≈32..147 | 主体构件（断柱/断旗/王座/积水等）+ 亮度带 |
-| near | 0.8 | (320, 0) | 3 | y≈118..146 | 脚线上方 1..4 px 的碎石/草尖毛边 |
+| mid | 0.5 | (320, 0) | 3 | y≈32..147（Boss 整面墙；L1 55..179、L2 112..147） | 主体构件（断柱/断旗/王座/积水等）+ 亮度带 |
+| near | 0.8 | (320, 0) | 3 | y≈139..147（铁链已于 2026-11-14 删除，只留脚线上方窄边） | 脚线上方 1..4 px 的碎石/草尖毛边 |
 
 - 整个 `Background` 节点 `z_index = -10`，子层随父节点同层；玩家与地板保持默认 0 即在其上。
 - **中/近层 y148..179 是透明**——地面以下交给 RK-018 地板，背景不抢地面。
@@ -53,7 +53,7 @@ scene_key = "l1_temple"
 2. **不要把地板/地形抬到盖住 y116..148**：这一带是 §5.2 灰度判据的取样带，背景在这里的亮带是「角色与背景 20% 明度差」的唯一来源；挡住它等于让判据失效，视觉上角色也会和背景糊在一起。
 3. **地板用 RK-018 瓦片**：`assets/tiles/temple/temple_tileset.tres` + `TileMapLayer` + `set_cells_terrain_connect(cells, 0, 0)`，`TileMapLayer.position = (0, 4)`，地表行 y=148。参考 `out/verify/accept_rk020.gd` 的 `_build_ground()`。
 4. **不要用旧式的 `ParallaxBackground` + `ParallaxLayer`**：本套用 Godot 4.7 的 `Parallax2D`（已实测 0.200/0.500/0.800）。两套混用会出现双重位移。
-5. **不要改 `assets/backgrounds/` 下的 PNG**：要改走生成脚本（`out/rk020/bg_{l1,l2,boss}.py`）并复跑验收，见 handoff §10。
+5. **不要改 `assets/backgrounds/` 下的 PNG**：要改走生成脚本（`tools/bg_gen/bg_{l1,l2,boss}.py`）并复跑验收，见 handoff §10。用户在 Pixelorama 里手改后交付的 PNG 也必须先登记成 `tools/bg_gen/hand_edits.py` 的补丁（或对应开关），否则下一轮复跑会把手改抹掉。
 
 ## 6. 自检（接入后必须做）
 

@@ -6,7 +6,6 @@ const ROOM_HEIGHT: float = 180.0
 const PLAYER_SPAWN: Vector2 = Vector2(24.0, 148.0)
 const FALL_LIMIT: float = 260.0
 
-const COLOR_BACKDROP: Color = Color("1a1c2c")
 const COLOR_GROUND: Color = Color("4e5b6e")
 const COLOR_STEP: Color = Color("6b7a8f")
 const COLOR_PLATFORM: Color = Color("8b9bb4")
@@ -60,7 +59,6 @@ var _respawn_count: int = 0
 
 
 func _ready() -> void:
-	_build_backdrop()
 	_build_segments()
 	_build_markers()
 	_build_zones()
@@ -91,19 +89,6 @@ func is_goal_reached() -> bool:
 
 func respawn_count() -> int:
 	return _respawn_count
-
-
-func _build_backdrop() -> void:
-	var backdrop: Polygon2D = Polygon2D.new()
-	backdrop.color = COLOR_BACKDROP
-	backdrop.polygon = PackedVector2Array([
-		Vector2(0.0, 0.0),
-		Vector2(LEVEL_WIDTH, 0.0),
-		Vector2(LEVEL_WIDTH, ROOM_HEIGHT),
-		Vector2(0.0, ROOM_HEIGHT)
-	])
-	backdrop.z_index = -10
-	add_child(backdrop)
 
 
 func _build_segments() -> void:

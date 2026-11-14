@@ -1,7 +1,7 @@
 # RK-020 交接文档：三层视差背景（L1 / L2 / Boss，各 3 层 × 320×180 可平铺）
 
 > 自包含交接。新对话只需读本文件 + `.github/copilot-instructions.md` 即可接手，不必回溯 RK-020 的对话。
-> 目标不是再做一轮美术，而是**把三层视差背景做成入库资产并给出可复跑的证据**；关卡怎么接视差属后续任务（见 §9）。
+> 目标不是再做一轮美术，而是**把三层视差背景做成入库资产并给出可复跑的证据**；关卡接入已由 `docs/background_integration.md` 定义并在 L1 灰盒落地；L2/Boss 的关卡场景按用户裁定在 M4 制作时接入（见 §9）。
 
 ## 1. 一句话目标与验收标准
 
@@ -39,6 +39,8 @@
 - 记录：`art_source/prompts/bg_l1_temple_parallax.md`、`bg_l2_ruin_parallax.md`、`bg_boss_parallax.md`（3 份，按场景成组；先例 `temple_terrain_16x16.md` 是 16 张一组）。
 - 验收场景：`out/verify/accept_rk020.tscn` + `accept_rk020.gd`（6 页，见 §7）。
 - 规则改动：`tools/check_palette.py:45` 的 `OUTLINE_EXEMPT_DIRS` 增加 `assets/backgrounds`（依据 §4.4 视差背景无描边，做法同 RK-018 把 `assets/tiles` 加进白名单）。
+- 接入节点（**L1 已使用**）：`scenes/backgrounds/parallax_bg.tscn` + `scripts/backgrounds/parallax_bg.gd`——`@export scene_key`（`l1_temple` / `l2_ruin` / `boss`），`_ready()` 按 0.2/0.5/0.8 建三层 `Parallax2D`（`repeat_size=(320,0)`、`repeat_times=3`），父节点 `z_index=-10`；纹理先 `load()`、失败回退 `Image.load_from_file()`。
+- 关卡接入指南（给后续关卡设计用）：`docs/background_integration.md`（三步接入、参数表、5 条硬约束、自检清单、已知坑、未接入关卡）。
 
 ## 3. 三层分工与可平铺做法
 
@@ -112,7 +114,7 @@
 | 中层形态 | L1 亮雾带；**L2 / Boss 无雾带**（L2 亮石城墙、Boss 锈橙墙 + 墙脚三段实砌亮带承担带内亮度） | §5.2 只能走亮侧；L2 按用户 m01010、Boss 按 m01224/m01520 否决雾带 |
 | Boss 王座位置 | **`draw_throne(cx=232)` 偏右**（用户 m01257 裁定） | GDD §6.3 只说「倒塌王座」，未定位置；原来居中 cx=150 会正压玩家站位 144..176，且 navy 与玩家明度相同（逐像素差只有 0.1512） |
 | Boss 场景形态 | **独立一套「遗迹内部」锈橙场景**（不用 L2 亮石城墙那套）：锈橙砖石墙 + 残檐断壁 + 塌顶露暗夜 + 塌券洞 + 3 壁柱 + 破碎王座 + 断旗 | 用户 m01224 裁定；橙色只用锈橙族 `#d77643/#be4a2f/#b86f50/#e4a672`，语义橙 `#f77622/#feae34` 不用（§5.12） |
-| 关卡接入 | **未做** | 只在验收场景里用真 Parallax2D 验证比例；`scenes/levels/*` 一行未动（§9） |
+| 关卡接入 | **L1 已接入**（2026-11-14，用户 m03026 批准推荐方案）；L2/Boss 排进 M4（用户 m03115：关卡场景在 M4 制作，做到即接入） | `l1_graybox.tscn` 加 `Background` 节点（`scene_key=l1_temple`）并删掉 `graybox_level.gd` 里 3200×180 的 `Polygon2D` 背景；接入形态为可复用场景而非每关手摆 3 个节点，配置走脚本常量表（同 `SEGMENTS` 风格） |
 
 ## 7. 验收场景与证据
 
@@ -144,7 +146,7 @@ godot --headless --path . out/verify/accept_rk020.tscn --quit-after 900
 
 ## 9. 未做的事（下一轮接手点）
 
-1. **关卡接入**：`scenes/levels/l1_graybox.tscn` / `l2_temple.tscn` / `scenes/enemies/boss.tscn` 目前**没有**任何 Parallax 节点；把三套背景接进关卡（节点结构、`repeat_size`、Camera2D 绑定、层序）属新任务，文档未规定接法，开工前先问用户。
+1. **关卡接入（部分完成）**：L1 已接（`l1_graybox.tscn` 的 `Background` 节点，见 §6 与 `docs/background_integration.md`）。**L2 与 Boss 仍无可用关卡场景**——`l2_temple.tscn` 只有 16 格地板（无玩家/相机），`scenes/enemies/boss.tscn` 是敌人；GDD §6.2 的 4200 px 回廊与 §6.3 的 480 px 竞技场需要先做关卡设计（属新任务，开工前先问用户），场景就绪后按 `docs/background_integration.md` §1 三步接 `scene_key` 即可。
 2. **UI**：RK-021 未开始。
 3. **帧总账**：122/122 已满（RK-019 收尾），本批未动任何角色帧。
 4. 已知观感弱点（若要返工，从这里下手）：L1 中层雾顶硬边（y≈110 与 117..121）；近层体积感弱；L2 断旗偏「暗红门板」；L2 亮石墙的塌砖读作「一排黑砖洞」、墙面整体偏亮偏平；**Boss 王座在 1× 下读作「石座 / 祭坛」（靠靠背 + 座面 + 侧柱三条线索辨认，不是写实的椅子）**；Boss 墙脚亮带在 y=116 / 136 / 138 有三条横向色阶分界（1× 下读作火光，放大可见）；Boss 砖墙的 16 px 高砌层在 1× 下仍偏「横条纹」。
@@ -161,8 +163,8 @@ godot --headless --path . out/verify/accept_rk020.tscn --quit-after 900
 
 1. §6 的实现自由度（三套全做 / 0 gen / 4-8-10 色 / 中近层 y148 截断 / Boss 王座 cx=232 / L2 亮石瓦片墙 + 远层 8 色 / Boss 锈橙瓦片墙 + 远层 8 色）是否照此定稿；L1 已按用户 m00661/m00726 改为「旧版 AI 静物件合成 + 程序化近层」，L2 已按 m01010/m01020 改为亮石瓦片城墙，**Boss 已按 m01224/m01257 重做为独立锈橙遗迹内部场景**（墙脚亮度方案经 m01520 选定「抖动火光」、后经 m01708 要求去点阵，改为 0 点阵三段实砌亮带），三套均待用户验收；
 2. 已知代价能否接受（近层体积感弱、雾顶硬边）；
-3. 关卡接入（§9 第 1 条）是否进入下一轮，以及接法由谁定。
+3. 关卡接入：L1 已按推荐的「可复用 `parallax_bg.tscn` + `scene_key`」方案接入（**已 commit**）；L2/Boss 的关卡场景（GDD §6.2 4200 px / §6.3 480 px）**已由用户 m03115 裁定排在 M4**（RK-038 / RK-039 / RK-041），建场景那一步按 `docs/background_integration.md` §1 接。
 
 ## 12. 新对话开场白（直接粘贴）
 
-> 读 `docs/handoff_rk020.md` 与 `.github/copilot-instructions.md`，接续 RK-020。上一轮已交付三套三层视差背景（9 张 PNG 入库 + .import + 验收场景 headless bad=0 + 3 份 prompts 记录 + 本 handoff），**未 commit**。先跑 §8 四条自检确认绿；随后按 §9 第 1 条决定是否接入关卡。禁止自行 commit、禁止手改 PNG、禁止自行扩大范围。
+> 读 `docs/handoff_rk020.md`、`docs/background_integration.md` 与 `.github/copilot-instructions.md`，接续 RK-020。三套三层视差背景已入库并 **commit 于 `c6e3291`**（9 张 PNG + .import + 3 份 prompts 记录 + 本 handoff）。L1 灰盒已接入背景（`scenes/backgrounds/parallax_bg.tscn`，`scene_key=l1_temple`，接入指南见 `docs/background_integration.md`），该接入改动与本文档在同一个 commit 里。先跑 §8 四条自检确认绿；L2/Boss 的关卡场景排在 M4（用户 m03115），做到那一步再按接入指南 §1 接，**不要现在就建场景**。禁止自行 commit、禁止手改 PNG、禁止自行扩大范围。

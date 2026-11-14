@@ -3,13 +3,13 @@
 > 覆盖 `assets/backgrounds/l1_temple/bg_l1_{far,mid,near}_320x180.png` 共 3 张（+ 各自 `.import`）。
 > 规格依据：`docs/style-bible.md` §1.13（3 层视差 0.2/0.5/0.8、每层 320×180 可平铺、首尾无接缝）、§3.6（越远越冷越暗）、§3.7（视差比固定）、§4.4（背景无描边）、§5.2/§5.4/§5.5（灰度与危险色）、§5.11（断旗配色）；`docs/backlog.md` RK-020；`docs/GDD.md` §6.1（L1 断柱 / 苔藓 / 半埋骑士雕像）。
 > **路线（2026-11-14 用户裁定）**：远层 + 中层 = **上一轮 PixelLab 静物件合成版**（用户认为细节更到位）；近层 = **当前程序化版**（脚线上方 1..4 px 毛边）。
-> **本轮 0 gen**：AI 原图全部复用上一轮的 10 个作业（合计 52 gen，已计费），本次只做 Python 合成 + 后处理 + 手绘像素（旗杆 / 柱础）。原图曾随工作区清理丢失，**从 `.godot/imported/*.ctex` 无损取回**（GST2 头 24 B + 偏移 48 起的 RIFF/WEBP 负载，Pillow 可直读，见 `out/rk020/recover_ctex.py`）。
+> **本轮 0 gen**：AI 原图全部复用上一轮的 10 个作业（合计 52 gen，已计费），本次只做 Python 合成 + 后处理 + 手绘像素（旗杆 / 柱础）。原图曾随工作区清理丢失，**从 `.godot/imported/*.ctex` 无损取回**（GST2 头 24 B + 偏移 48 起的 RIFF/WEBP 负载，Pillow 可直读，见 `tools/bg_gen/recover_ctex.py`）。
 
 - 入库文件名：`bg_l1_far_320x180.png`、`bg_l1_mid_320x180.png`、`bg_l1_near_320x180.png`
 - 生成日期：AI 原图 2026-11-14（PixelLab 作业 06:10–06:31Z）；合成与定稿 2026-11-14
 - 工具 / 模型 / 版本：**PixelLab `create_image_pro_flash`**（10 个作业，尺寸 64..96 px，`no_background=true`、`palette_lock=true`；逐作业 job_id 见 §1.1）+ **Python 3 + numpy + Pillow 12.3.0**（最近邻合成、量化、去斑、旗杆/柱础像素直写）；Godot 4.7 仅用于验收场景
 - 种子：PixelLab 作业未记录 seed（工具默认随机，ledger 只记尺寸/作业 id/计费，见 `out/rk020/gen_ledger.jsonl`）；**合成与后处理阶段无 RNG**——最近邻整数缩放、整层量化、`bg_kit.hash01(x, y, salt)` 盐值 401（后层雾顶毛边）/409（前层）/61·67·113（苔斑与近层散点），同脚本重放像素级一致（md5 见 §2）
-- 提示词：上一轮**未留逐条提示词**（`gen_ledger.jsonl` 只记 piece/尺寸/charge/job_id）；等价输入 = §1.1 的原图清单与尺寸 + §4 的合成坐标（`out/rk020/compose_bg_mid.py` 的 `PIECES` 常量即全部构图参数）
+- 提示词：上一轮**未留逐条提示词**（`gen_ledger.jsonl` 只记 piece/尺寸/charge/job_id）；等价输入 = §1.1 的原图清单与尺寸 + §4 的合成坐标（`tools/bg_gen/compose_bg_mid.py` 的 `PIECES` 常量即全部构图参数）
 - 人工实质修改说明：AI 原图**逐件缩放（最近邻）→ alpha 二值化 → 混雾色提亮并按中层 8 色量化 → 3×3 多数表决去斑 → 越过 320 的件左右回绕再贴**；中层底板是程序化雾带（`build_bg_mid.py`），断旗下方**旗杆 + 破碎柱础为本次手绘像素**（15 列锯齿柱础、缺口、裂纹、崩落碎石、苔藓）；近层裁掉最底 1 行。全部改动走脚本，未手改 PNG。
 
 ## 1. 开工六问
@@ -58,9 +58,9 @@
 
 ## 4. 逐层构图
 
-- **远层**（`out/rk020/build_bg_far.py`，程序化）：夜空（ink 底 + navy 抖动渐变）→ 星点（稀疏 slate，少量 2×2）→ 两级远山脊（整数 k 正弦，脊线 1 px steel）→ 神殿剪影（断柱列 tops={64:82,104:82,144:96,184:74,224:90,264:90} + 两段残檐 + 台基，ink 填充 + 1 px 轮廓，x∈40..281 不跨界）→ 底部石板地。4 色。
-- **中层**（`out/rk020/build_bg_mid.py` 底板 + `out/rk020/compose_bg_mid.py` 合成）：双层雾光带（`fog_top()` 有机起伏，顶缘 112..122）→ AI 静物件按 §1.1 坐标贴入（`fade_and_quantize` 混雾色提亮 + 量化 8 色 + `despeckle`）→ **旗杆 + 破碎柱础**（`out/rk020/finalize_l1.py`，见 §7）→ 8 色收尾。
-- **近层**（`out/rk020/bg_l1.py` 的 `build_near()`，程序化）：石台顶缘 144..146（`GROUND - (1 + int(k**1.4*3))`，16 px 一段哈希）→ 苔带 + 草尖（moss/mossl）→ 大石与碎石（`blob` ink 填充 + slate 受光弧）→ 锈色碎石与亮沙点。**y147 起 alpha=0**（裁掉原最底一行，见 §6 返工 2）。
+- **远层**（`tools/bg_gen/build_bg_far.py`，程序化）：夜空（ink 底 + navy 抖动渐变）→ 星点（稀疏 slate，少量 2×2）→ 两级远山脊（整数 k 正弦，脊线 1 px steel）→ 神殿剪影（断柱列 tops={64:82,104:82,144:96,184:74,224:90,264:90} + 两段残檐 + 台基，ink 填充 + 1 px 轮廓，x∈40..281 不跨界）→ 底部石板地。4 色。
+- **中层**（`tools/bg_gen/build_bg_mid.py` 底板 + `tools/bg_gen/compose_bg_mid.py` 合成）：双层雾光带（`fog_top()` 有机起伏，顶缘 112..122）→ AI 静物件按 §1.1 坐标贴入（`fade_and_quantize` 混雾色提亮 + 量化 8 色 + `despeckle`）→ **旗杆 + 破碎柱础**（`tools/bg_gen/finalize_l1.py`，见 §7）→ 8 色收尾。
+- **近层**（`tools/bg_gen/bg_l1.py` 的 `build_near()`，程序化）：石台顶缘 144..146（`GROUND - (1 + int(k**1.4*3))`，16 px 一段哈希）→ 苔带 + 草尖（moss/mossl）→ 大石与碎石（`blob` ink 填充 + slate 受光弧）→ 锈色碎石与亮沙点。**y147 起 alpha=0**（裁掉原最底一行，见 §6 返工 2）。
 
 ## 5. 判据口径（本批确立，写进 `docs/handoff_rk020.md`）
 
@@ -93,17 +93,21 @@ AI 侧无报废作业（10 件全部 shipped）。程序化/合成侧本轮 5 �
 
 ## 8. 重放与验收
 
+> 生成器已入库 `tools/bg_gen/`（13 个 `.py`，2026-11-14 从 gitignore 的 `out/rk020/` 移入；用户 m03152 拍板）。以下命令**从仓库根执行**；复跑后 PNG md5 应与 §2 完全一致（2026-11-14 实测 `git status` 无变更）。
+
 ```powershell
 # 0) 若原图丢失：从 .godot/imported/*.ctex 无损取回（0 gen）
-& "<python>" out/rk020/recover_ctex.py
+& "<python>" tools/bg_gen/recover_ctex.py
 # 1) 远层（程序化）→ out/rk020/old_style/
-& "<python>" out/rk020/build_bg_far.py --out out/rk020/old_style/bg_l1_far_320x180.png
+& "<python>" tools/bg_gen/build_bg_far.py --out out/rk020/old_style/bg_l1_far_320x180.png
 # 2) 中层底板（程序化雾带）
-& "<python>" out/rk020/build_bg_mid.py --out out/rk020/old_style/bg_l1_mid_320x180.png
-# 3) 合成 AI 静物件（读上一步的底板）
-& "<python>" out/rk020/compose_bg_mid.py
+& "<python>" tools/bg_gen/build_bg_mid.py --out out/rk020/old_style/bg_l1_mid_320x180.png
+# 3) 合成 AI 静物件（读上一步的底板，必须同样 --out 到 old_style，否则 finalize 读不到）
+& "<python>" tools/bg_gen/compose_bg_mid.py --out out/rk020/old_style/bg_l1_mid_320x180.png
+# 3.5) 近层（程序化，写入 assets/）
+& "<python>" tools/bg_gen/bg_l1.py --layer near
 # 4) 定稿：旗杆+柱础、近层裁行、三套校验 → 写入 assets/
-& "<python>" out/rk020/finalize_l1.py
+& "<python>" tools/bg_gen/finalize_l1.py
 ```
 
 验收：`godot_run_headless({scene:"out/verify/accept_rk020.tscn", quit_after:900})` → `[bg] check scene=l1_temple … ok` + `[bg] summary scenes=3 bad=0`，exit 0。

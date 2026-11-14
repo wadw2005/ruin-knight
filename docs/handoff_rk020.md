@@ -35,7 +35,8 @@
 | `assets/backgrounds/boss/bg_boss_near_320x180.png` | 8 | 碎裂石板台 + 大塌石 + 铁链 + 苔草 + 骨屑（含 `#ead4aa`） | `0a16b13b…` |
 
 - 9 个 `.import`：`python out/rk018/mkimport.py <9 个 rel 路径>` 生成（Nearest / 无 mipmap / 无损 / uid 已定，不要洗）。
-- 生成器（`out/` 不入库，仅本机可跑）：L2 = `out/rk020/bg_l2.py` + `wall_tiles.py` 瓦片模块集，Boss = `bg_boss.py` + `boss_walls.py`（16×16 锈橙砖石模块：`paint_bricks` / `damage` / `tile_wall` / `stone_top` / `carve_top` / `cornice` / `remap_rows` / `paint_masonry`）；**L1 = 旧版静物件合成链**：`recover_ctex.py`（从 `.godot/imported/*.ctex` 取回 10 张 PixelLab 源图）→ `build_bg_far.py --out` → `build_bg_mid.py --out` → `compose_bg_mid.py` → `finalize_l1.py`（补旗杆 + 裁 near 底行 + 出指标）。公共库 `bg_tools.py`（抖动 / 明度 / 接缝 / 雾顶毛边 / 断旗旗杆）、`bg_kit.py`（Endesga 32 子集、瓦片采样、地板/砖墙/券洞原语）、`wall_tiles.py`（16×16 城墙瓦片模块：顺砖 + 塌砖/裂缝/缺角/锈渍/苔藓变体）、`boss_walls.py`（16×16 锈橙砖石模块：顺砌半块错缝 + 塌顶/断口/挑檐/整行换色阶）、`band_fit.py`（带内明度二分拟合）。
+- **生成器已入库 `tools/bg_gen/`（13 个 `.py`，0 gen、确定性）**（2026-11-14 从 gitignore 的 `out/rk020/` 移入，用户 m03152 拍板）：L2 = `tools/bg_gen/bg_l2.py` + `wall_tiles.py` 瓦片模块集，Boss = `bg_boss.py` + `boss_walls.py`（16×16 锈橙砖石模块：`paint_bricks` / `damage` / `tile_wall` / `stone_top` / `carve_top` / `cornice` / `remap_rows` / `paint_masonry`）；**L1 = 旧版静物件合成链**：`recover_ctex.py`（从 `.godot/imported/*.ctex` 取回 10 张 PixelLab 源图）→ `build_bg_far.py --out` → `build_bg_mid.py --out` → `compose_bg_mid.py` → `finalize_l1.py`（补旗杆 + 裁 near 底行 + 出指标）。公共库 `bg_tools.py`（抖动 / 明度 / 接缝 / 雾顶毛边 / 断旗旗杆）、`bg_kit.py`（Endesga 32 子集、瓦片采样、地板/砖墙/券洞原语）、`wall_tiles.py`（16×16 城墙瓦片模块：顺砖 + 塌砖/裂缝/缺角/锈渍/苔藓变体）、`boss_walls.py`（16×16 锈橙砖石模块：顺砌半块错缝 + 塌顶/断口/挑檐/整行换色阶）、`band_fit.py`（带内明度二分拟合）。
+- **重放等价性已实测**：2026-11-14 从新路径整链复跑（L2/Boss 三层 + L1 五步）后 `git status` 无 PNG 变更 → 与入库字节完全一致。`.import` 不在复跑链内（用编辑器打开项目会自动生成/校正；`out/rk018/mkimport.py` 未入库）。
 - 记录：`art_source/prompts/bg_l1_temple_parallax.md`、`bg_l2_ruin_parallax.md`、`bg_boss_parallax.md`（3 份，按场景成组；先例 `temple_terrain_16x16.md` 是 16 张一组）。
 - 验收场景：`out/verify/accept_rk020.tscn` + `accept_rk020.gd`（6 页，见 §7）。
 - 规则改动：`tools/check_palette.py:45` 的 `OUTLINE_EXEMPT_DIRS` 增加 `assets/backgrounds`（依据 §4.4 视差背景无描边，做法同 RK-018 把 `assets/tiles` 加进白名单）。
@@ -62,14 +63,14 @@
 ## 4. 技术方案（逐层）
 
 - **远层**：天空/墙面大底 → 抖动渐变 → 具名剪影（神殿 / 券洞 / 拱窗）→ 底部石地。远景禁 `#ffffff` `#fee761` `#e43b44`（§3.6），本批只用到冷灰族。
-- **L2 远层改版（用户 m01010 / m01020 裁定，2026-11-14）**：拆掉中层「月照地雾」亮带，只留前景（断旗、苔藓）+ 后景（城墙）；城墙改**亮石**并做成 **16×16 瓦片模块**（`out/rk020/wall_tiles.py`）拼成单张 320×180，带塌砖 / 裂缝 / 缺角 / 锈渍 / 苔藓附着，4 座券洞保留，远层色数上限由用户放到 8。
+- **L2 远层改版（用户 m01010 / m01020 裁定，2026-11-14）**：拆掉中层「月照地雾」亮带，只留前景（断旗、苔藓）+ 后景（城墙）；城墙改**亮石**并做成 **16×16 瓦片模块**（`tools/bg_gen/wall_tiles.py`）拼成单张 320×180，带塌砖 / 裂缝 / 缺角 / 锈渍 / 苔藓附着，4 座券洞保留，远层色数上限由用户放到 8。
   - 瓦片集只作中间件：`wall_tiles.tile_wall(img, 16, GROUND, face, shade, joint, deep, lite, mossd, moss, rust, salt, moss_p, shade_frac)` = `paint_bricks`（顺砖 16×8、竖缝隔皮错开 8）+ `damage`（每 16×16 单元抽 plain / stain / chip / crack / missing / moss_patch / moss_drip）。
   - **三条接缝硬约束**（都在代码注释里）：① 首末两列单元强制 `plain`，接缝列不允许随机破损；② 竖缝错开必须是 8 px（写成 `BRICK_H*2=16` 对 16 取模恒 0，竖缝上下对齐成整条，wrap 从 1.8 涨到 31）；③ 最右一列（x=W-1）并入砖面，否则 1 px 竖缝与相邻砖面的差正好卡在 wrap 判据边缘。
   - **不用连续正弦做屋顶阴影边界**：会沿墙切出一片片斜向亮块，读作"斜切色带"；改成按 16 px 单元整档取高差并对齐 8 px 砖行，压暗也只做 `face→shade`、`shade→deep` 两档整块换色（Bayer 抖动会把墙打成电视雪花）。
   - **破损的读法**：塌砖 = 整块凹坑 + 上缘 1 px 亮石 + 坑底苔；苔只长在墙下 55%（上半截是塌顶阴影）；贴地 10 行做"潮湿带"压深 + 加密苔斑。
 - **中层**：双层雾带（后层更亮更高、前层更暗更低，`fog_top()` 整数 k 正弦有机起伏）→ 苔斑 → 接地压暗（`ground_k` 由 `band_fit` 解）→ **雾顶毛边 `fade_top()`** → 具名构件（断柱 / 断旗 / 雕像 / 王座 / 积水）→ 每面断旗正下方 `T.flag_pole(cx, 布底 y, GROUND, ...)` 补旗杆 + 破碎柱础。
   - **旗杆口径（用户 2026-11-14 定稿，三套同参数）**：杆身 7 px（左 slate / 中 5 列 steel / 右 navy），y 从布底+1 到 `GROUND-7`；柱础 15 px 宽、逐列顶缘 5..7 px（右端两列崩角 3/2/3）、顶行 steel 底行 ink 其余 navy；剥蚀缺口 + 杆身斜裂纹 + 柱础裂缝 + 右侧崩落碎石 + 左缘/顶缘苔藓。**剥蚀缺口必须复原原像素，不能置 alpha=0**——首版这么做直接捅穿到远层夜空，读作“杆子被打穿的黑洞”。旗杆与断旗同在 mid → 天然同步滚动。
-- **Boss 中层（用户 m01224 / m01257 裁定重做，2026-11-14）**：整面墙用 **16×16 锈橙砖石模块**（`out/rk020/boss_walls.py`）拼成单张 320×180，橙色只用锈橙族；流程 = `tile_wall(brick_h=16, shade_frac=0.22, lit_frac=0.06, moss_p=0.30)`（面 ember / 暗面 clay / 缝 rust / 深影 rustd）→ `remap_rows` 按砌体行做竖向明度梯（上暗下亮，**不整块换色**，否则读成迷彩补丁）→ `stone_top` + `carve_top` + `cornice`（塌顶 + 1 px 受光断口 + 30% 段缺檐）→ `open_arch(68, 126, 56, 40)` 塌券洞露远层 → 三根断壁柱 `draw_pilaster(12/100/282)`（带两级落影）→ 墙脚 **三段实砌亮带**（§5.2 的亮度来源，0 点阵）→ 接地阴影 + 墙脚塌石 → `draw_throne(cx=232)`（三级台基 + 亮座面 + 两条座腿 + 断靠背 + 两根断侧柱）→ 断旗 ×2 + `flag_pole`。
+- **Boss 中层（用户 m01224 / m01257 裁定重做，2026-11-14）**：整面墙用 **16×16 锈橙砖石模块**（`tools/bg_gen/boss_walls.py`）拼成单张 320×180，橙色只用锈橙族；流程 = `tile_wall(brick_h=16, shade_frac=0.22, lit_frac=0.06, moss_p=0.30)`（面 ember / 暗面 clay / 缝 rust / 深影 rustd）→ `remap_rows` 按砌体行做竖向明度梯（上暗下亮，**不整块换色**，否则读成迷彩补丁）→ `stone_top` + `carve_top` + `cornice`（塌顶 + 1 px 受光断口 + 30% 段缺檐）→ `open_arch(68, 126, 56, 40)` 塌券洞露远层 → 三根断壁柱 `draw_pilaster(12/100/282)`（带两级落影）→ 墙脚 **三段实砌亮带**（§5.2 的亮度来源，0 点阵）→ 接地阴影 + 墙脚塌石 → `draw_throne(cx=232)`（三级台基 + 亮座面 + 两条座腿 + 断靠背 + 两根断侧柱）→ 断旗 ×2 + `flag_pole`。
   - **王座可读性的关键**：靠背暗（rust/rustd）、座面亮（clay + cream 受光边）、座面比靠背宽 10 px、两根侧柱比靠背高 6 px 且带柱帽、靠背右上塌口 alpha=0。缺任何一条都会读成「柜子 / 门板 / 黑洞」。
   - **两条接缝硬约束**：① `_variant` 首末列强制 `plain`；② 壁柱不能靠近右边缘——`bg_kit.rect` 在 x 方向环回，落影写到 x>320 会绕回 x=0，wrap 直接爆（本轮 66.32）。
 - **近层**：石台顶缘只留 1..4 px 高于脚线（`GROUND - (1 + int(k**a*3))`）→ 苔带草尖 → `blob()` 大石（ink 填充 + slate 受光弧）→ 铁链 / 骨屑等小件。
@@ -81,7 +82,7 @@
 
 - **旧口径（已废弃）**：逐像素 |ΔRGB| 取 p99，`limit = 0.5*p99`。实测在 2×2/4×4 抖动下 p99 高达 60..108，任何有效像素画都被判 FAIL——**判据退化**。
 - **现行口径**：按列求「相邻列在双方都不透明的行上的平均色差」→ 内部列差列表取 **p95**，`limit = max(2.0, p95)`；`wrap` = 第 319 列对第 0 列的平均色差，`wrap ≤ limit` 才通过。
-- 三套九层实测 wrap / limit（L2 亮石瓦片墙版）：l1 2.62/6.56、11.32/21.71、28.00/58.67；l2 **5.53/17.56**、**0.00/33.33**、38.22/92.67；boss **3.83/3.83**、**4.96/36.68**、**0.00/59.67**。
+- 三套九层实测 wrap / limit（L2 亮石瓦片墙版）：l1 2.62/6.56、11.32/21.71、28.00/58.67；l2 **5.53/17.56**、**0.00/34.17**、38.22/92.67；boss **3.83/3.83**、**4.96/36.68**、**0.00/60.67**。
 - Python 端 `bg_tools.seam_stats()` 与 GDScript 端 `accept_rk020.gd` 的 `_seam()` **必须同口径**，否则同一张图两边结论不一致（本轮踩过）。
 
 ### 5.2 §5.2 灰度（角色与背景明度差 ≥20%）
@@ -136,13 +137,22 @@ godot --headless --path . out/verify/accept_rk020.tscn --quit-after 900
 # 期望：summary scenes=3 bad=0
 ```
 
-重放生成（幂等，md5 应与 §2 一致）：
+重放生成（幂等，md5 应与 §2 一致；生成器在 `tools/bg_gen/`，从仓库根执行）：
 
 ```powershell
-& "<python>" out/rk020/bg_l1.py --preview
-& "<python>" out/rk020/bg_l2.py --preview
-& "<python>" out/rk020/bg_boss.py --preview
+# L2 / Boss：一条命令出一套三层（直接覆写 assets/backgrounds/）
+& "<python>" tools/bg_gen/bg_l2.py --preview
+& "<python>" tools/bg_gen/bg_boss.py --preview
+
+# L1：旧版静物件合成链（远/中 = 10 张 AI 原图 + 程序化底板，近 = 程序化）
+& "<python>" tools/bg_gen/build_bg_far.py --out out/rk020/old_style/bg_l1_far_320x180.png
+& "<python>" tools/bg_gen/build_bg_mid.py --out out/rk020/old_style/bg_l1_mid_320x180.png
+& "<python>" tools/bg_gen/compose_bg_mid.py --out out/rk020/old_style/bg_l1_mid_320x180.png
+& "<python>" tools/bg_gen/bg_l1.py --layer near
+& "<python>" tools/bg_gen/finalize_l1.py   # 内部先校验（色数/禁色/接缝/灰度/危险色），不过就不写 assets
 ```
+
+> 2026-11-14 复核：上面整链复跑后 `git status` 无 PNG 变更（字节级一致）。
 
 ## 9. 未做的事（下一轮接手点）
 

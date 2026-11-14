@@ -2,7 +2,7 @@
 
 > 覆盖 `assets/backgrounds/l2_ruin/bg_l2_{far,mid,near}_320x180.png` 共 3 张（+ 各自 `.import`）。
 > 规格依据：`docs/style-bible.md` §1.13 / §3.6 / §3.7 / §4.4 / §5.2 / §5.4 / §5.5 / §5.11；`docs/backlog.md` RK-020；`docs/GDD.md` §6.2（L2 垂落断旗、积水、崩塌地砖）。
-> **本次 0 gen，纯程序化**：生成器 `out/rk020/bg_l2.py`（搭配 `wall_tiles.py` / `bg_tools.py` / `bg_kit.py` / `band_fit.py`）。
+> **本次 0 gen，纯程序化**：生成器 `tools/bg_gen/bg_l2.py`（搭配 `wall_tiles.py` / `bg_tools.py` / `bg_kit.py` / `band_fit.py`）。
 > 变体沿革（用户 m01010 / m01020 裁定）：2026-11-14 第一版中层是双层「月照地雾」亮带，被用户否掉——只保留**前景（断旗、苔藓）+ 后景（城墙）**两层关系；城墙改**亮石**并做成 16×16 瓦片模块拼贴，带破损 + 苔藓附着的遗迹感，4 座券洞保留；远层色数上限由用户放到 8。
 
 - 入库文件名：`bg_l2_far_320x180.png`、`bg_l2_mid_320x180.png`、`bg_l2_near_320x180.png`
@@ -26,7 +26,7 @@
 | 文件 | 尺寸 | 色数 | 颜色 | md5 | L_mean / L_std / 平均饱和 | 接缝 wrap / 判据 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `bg_l2_far_320x180.png` | 320×180 | 8 | `#262b44` `#265c42` `#3a4466` `#3e8948` `#5a6988` `#733e39` `#8b9bb4` `#c0cbdc` | `aeb00cc33798b866245a83e902306c5b` | 0.3505 / 0.1625 / 0.1558 | 5.53 / 17.56 ✅ |
-| `bg_l2_mid_320x180.png` | 320×180 | 8 | `#124e89` `#262b44` `#265c42` `#3a4466` `#3e2731` `#5a6988` `#733e39` `#8b9bb4` | `0c995b00d7cfee1e3adf9ed0cedf9415` | 0.3170 / 0.1140 / 0.1974 | 0.00 / 33.33 ✅ |
+| `bg_l2_mid_320x180.png` | 320×180 | 8 | `#124e89` `#262b44` `#265c42` `#3a4466` `#3e2731` `#5a6988` `#733e39` `#8b9bb4` | `0c995b00d7cfee1e3adf9ed0cedf9415` | 0.3170 / 0.1140 / 0.1974 | 0.00 / 34.17 ✅ |
 | `bg_l2_near_320x180.png` | 320×180 | 8 | `#262b44` `#265c42` `#3e2731` `#3e8948` `#5a6988` `#733e39` `#8b9bb4` `#b86f50` | `736300349465f14a433cf7877b962dce` | 0.3408 / 0.1629 / 0.1730 | 38.22 / 92.67 ✅ |
 
 合成图 y116..148 带内平均明度 **0.4787**；玩家 idle L=0.2645 → 明度差 **0.2142 ≥ 0.20**（§5.2 通过，余量 0.014）。
@@ -39,7 +39,7 @@
 - 券洞间距 `ARCH_STEP=80`（320 的整数分频，四座）；塌顶台阶按 16 px 单元取高差并对齐 8 px 砖行（不用连续正弦：连续边界会把墙切成斜向亮块）；抖动 Bayer 4×4（周期 4 整除 320）。
 - 接缝口径同 L1（`bg_tools.seam_stats`，按列平均色差 p95）。
 
-## 4. 逐层构图（`out/rk020/bg_l2.py`）
+## 4. 逐层构图（`tools/bg_gen/bg_l2.py`）
 
 - **远层 `build_far()`**（亮石瓦片城墙，承担 §5.2）：`paint_wall()` 调 `wall_tiles.tile_wall()` 整铺 `slate` 砖面 / `steel` 暗砖 / `navy` 横缝 / `ink` 深坑 / `#c0cbdc` 亮受光边，再按 16 px 单元整档把 y<88±8 的砖面 `face→shade`、`shade→deep`（屋顶阴影，只做两档换色，保持砖结构）→ 塌顶台阶锯齿（`26 + 6·sin(3·2πx/W) + 3·sin(7·2πx/W)`，量化 2 px，锯齿以上填 `ink` 并在断口下缘点 1 px 亮石）→ 4 座券洞壁龛 `draw_niche(cx, 112, 74, 21)`（`#c0cbdc` 外缘 + `navy` 递退 + `ink` 内底 + 龛口受光台；sill=112 < 取样带 116，暗龛不占带内亮度）→ 墙脚潮湿带（贴地 10 行按深度概率把砖面压深一档 + 30 团苔斑）→ 石地（148 一线亮石压边，32 px 地砖铺到 180，向下压深）。
 - **中层 `build_mid()`**（无雾带）：`draw_banner(92, 112, 15, 26)`（大）、`draw_banner(236, 115, 13, 18)`（小）、`T.flag_pole(99, 130, GROUND, ...)` 与 `T.flag_pole(242, 124, GROUND, ...)`（断旗下方旗杆 + 破碎柱础，参数与 L1 定稿一致，见 §4.1）、`draw_fallen_tiles(150, 132)`（崩塌地砖堆）、`draw_puddle(42, 146)` 与 `draw_puddle(268, 147)`（积水 `#124e89`）、墙脚苔藓 26 团（`hash01` 决定 x / 高 1..3 / 宽 3..9，mossd + moss）。y148 起 alpha=0。
@@ -85,8 +85,10 @@ L2 两面断旗实测（暖色 bbox）：布 x=92..106 y=114..130 → 杆 131..1
 
 ## 8. 重放与验收
 
+> 生成器已入库 `tools/bg_gen/`（13 个 `.py`；2026-11-14 从 gitignore 的 `out/rk020/` 移入，用户 m03152 拍板）。命令**从仓库根执行**；复跑后 PNG md5 应与 §2 一致（2026-11-14 实测 `git status` 无变更）。
+
 ```powershell
-& "<python>" out/rk020/bg_l2.py --preview
+& "<python>" tools/bg_gen/bg_l2.py --preview
 # 预览：out/rk020/preview/bg_l2_{far,mid,near}_320x180_x3.png、bg_l2_stack_320x180_x3.png、bg_l2_stack_320x180_tiled_x3.png
 godot --headless --path . out/verify/accept_rk020.tscn --quit-after 900
 # 期望：l2_ruin 三行 ok（far colors=8 sat=0.1558）、band_L=0.4787 diff=0.2142、summary scenes=3 bad=0

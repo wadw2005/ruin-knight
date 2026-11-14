@@ -2,7 +2,7 @@
 
 > 覆盖 `assets/backgrounds/boss/bg_boss_{far,mid,near}_320x180.png` 共 3 张（+ 各自 `.import`）。
 > 规格依据：`docs/style-bible.md` §1.13 / §2.10 / §3.6 / §3.7 / §4.4 / §5.2 / §5.4 / §5.5 / §5.12；`docs/backlog.md` RK-020；`docs/GDD.md` §6.3（Boss 厅单屏 320×180、地面 y=148、入口演出 1.50 s「Boss 从王座起身、断旗落下」）。
-> **本次 0 gen，纯程序化**：生成器 `out/rk020/bg_boss.py`（搭配 `boss_walls.py` / `bg_tools.py` / `bg_kit.py`）。
+> **本次 0 gen，纯程序化**：生成器 `tools/bg_gen/bg_boss.py`（搭配 `boss_walls.py` / `bg_tools.py` / `bg_kit.py`）。
 > 用户 2026-11-14 裁定（m01224）：**Boss 房不用 L2 那一套**，独立一套「遗迹内部」场景，主题锈橙，含破碎王座 + 残檐断壁；五问答复（m01257）：锈橙族 `#d77643/#be4a2f/#b86f50/#e4a672`、王座偏右 cx=232、墙面用 16×16 瓦片模块拼成单张、顶部塌顶露暗夜天光并拆掉旧版两座月光拱窗、远层色数上限 8。
 
 - 入库文件名：`bg_boss_far_320x180.png`、`bg_boss_mid_320x180.png`、`bg_boss_near_320x180.png`
@@ -27,7 +27,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | `bg_boss_far_320x180.png` | 320×180 | 5 | `#262b44` `#265c42` `#3e2731` `#733e39` `#8b9bb4` | `b462c68b7cf8d0c3e262be7a1a2b5a2a` | 0.1741 / 0.0120 / 0.1046 | 3.83 / 3.83 ✅ |
 | `bg_boss_mid_320x180.png` | 320×180 | 8 | `#265c42` `#3e2731` `#3e8948` `#733e39` `#b86f50` `#d77643` `#e8b796` `#ead4aa` | `45d2a612f7dc7e016991d38e9127f118` | 0.4398 / 0.1634 / 0.3547 | 4.96 / 36.68 ✅ |
-| `bg_boss_near_320x180.png` | 320×180 | 8 | `#262b44` `#265c42` `#3e8948` `#5a6988` `#733e39` `#b86f50` `#d77643` `#ead4aa` | `0a16b13be8800d43dc1b18ee8ae70f26` | 0.3467 / 0.1301 / 0.2369 | 0.00 / 59.67 ✅ |
+| `bg_boss_near_320x180.png` | 320×180 | 8 | `#262b44` `#265c42` `#3e8948` `#5a6988` `#733e39` `#b86f50` `#d77643` `#ead4aa` | `0a16b13be8800d43dc1b18ee8ae70f26` | 0.3467 / 0.1301 / 0.2369 | 0.00 / 60.67 ✅ |
 
 合成图 y116..148 带内平均明度 **0.4774**；玩家 idle L=0.2645 → 明度差 **0.2130 ≥ 0.20**（§5.2 通过，余量 0.0130）。
 §3.6 纵深判据用**平均饱和度**（远 < 中 < 近 不再是 L_std，L2 改版时用户裁定）：far 0.1094 < mid 0.3327，near 0.2196 只作信息打印。
@@ -40,7 +40,7 @@
 3. 塌顶 `stone_top(base=44, step=8)` 每 16 px 一档取高差、首末列归零；残檐与断口同法，避免连续正弦在墙上切出斜向亮块。
 4. **`bg_kit.rect` 在 x 方向环回**：任何构件落影/装饰写到 x>320 都会绕回 x=0 打爆接缝。壁柱因此定在 x=12 / 100 / 282（宽度 + 落影 ≤ 36 px）。
 
-## 4. 逐层构图（`out/rk020/bg_boss.py`）
+## 4. 逐层构图（`tools/bg_gen/bg_boss.py`）
 
 - **远层 `build_far()`**：顶部暗夜（ink 底 + slate 2×2 稀疏抖动，越往上越稀，读作「破洞里透进来的夜晚」）→ 远处厅堂墙（rustd 砖面 + ink 灰缝 12 px 皮，几乎无亮砖，保持远层低饱和）→ **三座倒塌的拱**（cx=56/160/264，券边 rust、洞内 ink、拱顶缺口）→ 墙脚与石地（124 一线往下压暗，左上一点 slate 反光）→ 18 点苔。6 色。
 - **中层 `build_mid()`**：
@@ -96,8 +96,10 @@ Boss 两面断旗：布 x=124..143 y=90..127 → 杆 cx=134、y=128..140；布 x
 
 ## 8. 重放与验收
 
+> 生成器已入库 `tools/bg_gen/`（13 个 `.py`；2026-11-14 从 gitignore 的 `out/rk020/` 移入，用户 m03152 拍板）。命令**从仓库根执行**；复跑后 PNG md5 应与 §2 一致（2026-11-14 实测 `git status` 无变更）。
+
 ```powershell
-& "<python>" out/rk020/bg_boss.py --preview
+& "<python>" tools/bg_gen/bg_boss.py --preview
 # 预览：out/rk020/preview/bg_boss_{far,mid,near}_320x180_x3.png、bg_boss_stack_320x180_x3.png
 godot --headless --path . out/verify/accept_rk020.tscn --quit-after 900
 # 期望：boss far colors=5 / mid colors=8 / near colors=8、band_L=0.4774 diff=0.2130、summary scenes=3 bad=0

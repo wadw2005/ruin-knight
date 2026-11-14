@@ -170,5 +170,5 @@ python tools/check_constitution.py          # 全项 PASS
 
 ## 10. 存档点
 
-- 2026-11-14：RK-021 素材入库（6 PNG + 6 `.import` + 生成器 + 加载器 + 记录 + 本交接 + `docs/backlog.md` 状态更新），commit 首行 `feat(rk021)`，hash 见 `git log --oneline --grep=rk021`。
-- 未随本次提交：`out/`（gitignore）、`scripts/ui/ui_font_8x8.gd.uid`（编辑器首次导入才生成）。
+- 2026-11-14：RK-021 素材入库（6 PNG + 6 `.import` + `scripts/ui/ui_font_8x8.gd` 及其 `.gd.uid` + 生成器 + 记录 + 本交接 + `docs/backlog.md` 状态更新），commit `9153248`（`feat(rk021)`，18 文件 832 增）。
+- 未随本次提交：`out/`（gitignore，含验收场景与截图）。

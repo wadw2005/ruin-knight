@@ -8,6 +8,7 @@
 
 [node name="L1Graybox" type="Node2D" unique_id=529717648]
 script = ExtResource("1_level")
+art_skin = true
 
 [node name="Background" parent="." instance=ExtResource("5_bg")]
 scene_key = "l1_temple"

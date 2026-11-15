@@ -3,7 +3,7 @@
 # 交接参考：灰盒硬编码 → 实例化 .tres（关卡布局数据化）
 
 > 本文件写给**新对话**接手的人（含下一位 AI）。目标只有一个：把 `scripts/levels/graybox_level.gd` 里写死的坐标/尺寸/颜色，搬到 `data/levels/*.tres`，让关卡由「资源 + 实例化」驱动，而不是由脚本常量驱动。
-> **当前进度（2026-11-15）：S0–S6 已完成，S7 待做。** `l1_layout.tres` 已承载 13 段地形 + 9 区域 + 8 项摆放；`graybox_level.gd` 已是纯数据版（常量、`SEGMENTS`/`ZONES` 全部删除，layout 缺失即 `push_error`）。
+> **当前进度（2026-11-15）：S0–S7 全部完成，§9 台账 16 条已清零。** `l1_layout.tres` 已承载 13 段地形 + 9 区域 + 8 项摆放；`graybox_level.gd` 已是纯数据版（常量、`SEGMENTS`/`ZONES` 全部删除，layout 缺失即 `push_error`）。
 > `art_skin` 两种表现都保留、都由数据驱动：`true` 铺瓦片 + 贴图道具；`false` 画纯色灰盒块，颜色来自 `layout.debug_color_for(kind)` / `prop.debug_color` / `prop.debug_color_on`（用户裁定保留灰盒能力，用于排查历史遗留与未换皮关卡）。
 > 因此 §1–§3 记录的是**迁移前**的代码状态与执行计划，作为历史参考读；**当前真相以代码 + `data/levels/l1_layout.tres` + §9 台账为准**。
 
@@ -184,15 +184,18 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 
 ---
 
-## 7. 交接状态（截至本文写作）
+## 7. 交接状态（截至 2026-11-15，S0–S7 完成）
 
-- **已存档的资产计划**：`1dd4361` `6467c1a` `ba12f39` `c057d18` `6d2e998` `7cf4088` `f94c2db`（RK-059 S1–S7 全绿，15 个文件入库）。
-- **未提交**：10 个 `.import` 的 uid 变动；`docs/credits.md`、`tools/check_palette.py`、7 个未跟踪 `tools/*`（RK-023 批次，与本任务无关）。
-- **待决**：①是否提交上述 uid 变动；②layout 按关卡拆 3 份 `.tres`（本文建议）还是 1 份多 layout；③检查点/门要不要改成 `prop_animated.tscn` 实例。
+- **本任务存档序列**（`git log --oneline`，旧→新）：`18616e9` 结构快照工具（S0）→ `f9a0713` 资源类 + `.tres` 自检工具（S1）→ `2ddea84` 六份道具 + 13 段 9 区（S2–S3）→ `4b2723b` 删 `level_name` + 八项摆放（S3.1–S4）→ `5764eea` 关卡脚本纯数据化（S5–S6）→ `55c5927` 相机基线（GX-14）→ `137060f` 删 `tile_skin`/`visual_top_left`（GX-08/09/13）→ `c200cde` 区域高度派生 + 体检告警（GX-16/15/04/02）→ `fc7cd5d` 测试脚本读数据（GX-10）。
+- **工作区**：干净。`data/props/checkpoint_pillar.tres` 在 `git status` 里偶现 `M` 但 `git diff` 为空——`core.autocrlf=true` + `* text=auto eol=lf` 的索引 stat 缓存，无内容差异。
+- **已决**：①10 个 `.import` uid 变动已在 `42169c8` 提交；②layout 按关卡拆（`l1_layout.tres` + `test_room_layout.tres`，boss/l2 待建）；③检查点/门保持脚本构建，不改成 `prop_animated.tscn` 实例；④`level_name` 字段删除，关卡身份由场景 `level_id` 承载。
+- **仍待做（不在本任务内）**：`boss_arena_layout.tres`、`l2_layout.tres` 尚未产出；机关逻辑未数据化。
 
 ---
 
 ## 8. 建议的开工顺序（给新对话）
+
+> **本节是开工前的计划，S0–S7 已全部执行完毕，保留作历史记录。** 现在要改关卡请看 §10。
 
 1. 读 `.github/copilot-instructions.md` + 本文；
 2. S-A0 最小验证（`Array[Spec]` 能否导出）——**只做这一步，先汇报**；
@@ -307,3 +310,52 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
   - **R3 逐字比对**：一次性探针 `out/graybox_tres/room_consts_probe.{gd,tscn}`（不入库）把玩家依次放到 y=240/259/261/290/299/301，改前改后输出**逐字相同**——`feel_test room=1456x180 spawn=(24.0,160.0)`，y=259 不重生、y=261 重生（阈值 260）；`test_room room=640x180 spawn=(24.0,148.0)`，y=299 不重生、y=301 重生（阈值 300）。
   - 两个场景直跑输出与改前一致（`[level] ready name=feel_test …`、`[level] ready name=test_room width=640 pit=48`），stderr 均空。
   - 附注：测试房那行 `[debug] fps=… frames=…` 是帧率监视器的逐帧抖动（54/61/61/61 vs 54/60/60/60），非结构差异。
+---
+
+## 10. S7 收官验收与「怎么改关卡」手册
+
+### 10.1 S7 截图对拍（逐像素，不是肉眼）
+
+- 方法：`godot_run_project(scene="scenes/levels/l1_graybox.tscn")` → `godot_command eval` 里冻结相机（`set_process(false)` + `set_physics_process(false)` + `position_smoothing_enabled = false`），分别在 `x = 160 / 1240 / 3040`（`y = 90`）等两帧后 `get_viewport().get_texture().get_image().save_png("res://out/graybox_tres/after_xNNNN.png")`，最后 `get_tree().quit()`。
+- 比对：`py -3.12 out/graybox_tres/img_diff.py`（一次性脚本，不入库）对 `before_xNNNN.png` 与 `after_xNNNN.png` 做 `ImageChops.difference`。
+- **结果：三个机位 `changed_px=0` / `bbox=None`，即与 S0 基线的三张图逐像素完全相同。** 说明 S1–S7 的全部改造没有动过一个可见像素。
+
+| 机位 | before | after | 差异像素 | 包围盒 |
+|---|---|---|---|---|
+| x=160（出生点） | `before_x0160.png` | `after_x0160.png` | 0 | 无 |
+| x=1240（检查点 1 前） | `before_x1240.png` | `after_x1240.png` | 0 | 无 |
+| x=3040（终点门） | `before_x3040.png` | `after_x3040.png` | 0 | 无 |
+
+### 10.2 最终五闸门状态（S7 完成时实测）
+
+| 闸门 | 命令/入口 | 期望 |
+|---|---|---|
+| G1 结构对拍 | `godot_run_headless(scene="scenes/tests/graybox_dump.tscn", quit_after=180)` → 比 `out/graybox_tres/l1_before.txt` | 147 行、md5 `D8CF02B1FFB6F96FAE4C7229BBE0190E`、diff=0 |
+| G2 灰盒模式 | `out/graybox_tres/graybox_mode_check.tscn` | `polygons=19 sprites=0` + 八色计数 + `[graybox] PASS` |
+| G3 可通关 | `godot_run_headless(scene="scenes/tests/l1_traversal_test.tscn", quit_after=5000)` | `[test] L1 PASS frames=2108 x=3132.9 goal=true respawns=0 camera_violations=0` |
+| G4 宪法自检 | `py -3.12 tools/run_checks.py` | 7 项 PASS，exit=0 |
+| G5 数据体检 | `godot_run_headless(scene="scenes/tests/level_data_check.tscn", quit_after=120)` | `[data] done count=7 failed=0`，stderr 空 |
+
+> G1 的 md5 只在「不改数据」的迁移期是硬闸门。**一旦按 §10.3 改了数据，md5 必然变**——那时正确的验证是 G3 + 截图，不是 md5。
+
+### 10.3 怎么改关卡（日常操作，不需要改代码、不需要 AI）
+
+| 想改什么 | 改哪里 | 字段说明 |
+|---|---|---|
+| 地形块的位置/大小 | `data/levels/l1_layout.tres` 的 `segments` | `rect = Rect2(x, y, w, h)`，`y` 是**块顶部**（`Rect2(0,148,336,16)` = 从 y=148 到 164）；`kind` ∈ ground/step/platform/ceiling，决定换皮用哪张瓦片、灰盒用哪个颜色 |
+| 新增/删除一块地形 | 同上，复制一个元素改数值 | 数组顺序 = 构建顺序，顺序影响节点树序号（见下方注意） |
+| 区域（音乐/遭遇/相机分区） | 同文件的 `zones` | `zone_name` + `rect`，**高度填 0 = 满房间高**（由 `layout.room_height` 派生） |
+| 道具/检查点/门的位置 | 同文件的 `props` | `x` + `y`（= 地面线）+ `id`（检查点编号）；`prop` 指向 `data/props/*.tres` |
+| 道具自身的贴图/帧数/碰撞/触发盒 | `data/props/*.tres` | `frames` / `frame_size` / `fps` / `loop` / `collision_size` / `trigger_size` + `trigger_offset` / `debug_color` / `debug_color_on` |
+| 房间尺寸、出生点、坠落线 | `data/levels/l1_layout.tres` 顶部 | `level_width` / `room_height` / `player_spawn` / `fall_limit`（这四项缺失会 `[level] bad_layout` 并整关不构建） |
+| 换哪张关卡数据 | `scenes/levels/l1_graybox.tscn` 根节点的 `layout` + `level_id` | `layout` 是 `res://data/levels/l1_layout.tres`；`level_id` 只用于日志与存档身份 |
+| 灰盒/换皮切换 | 场景根节点 `art_skin` | `false` = 纯色块（颜色同样来自数据）；`true` = 铺瓦片 + 贴图道具 |
+
+**改完必跑**：G4（宪法 7 项）→ G3（还能通关）→ 需要看画面时按 §10.1 截图对拍。
+
+### 10.4 改数据时的四个注意
+
+1. **构建顺序 = 结构契约**：`props` 里 markers（5 条）必须排在 checkpoints（2 条）之前，因为 `_ready()` 按 markers → zones → checkpoints → goal 分段构建；顺序变了，`graybox_dump` 的节点序号路径就会漂。要重排就先跑 G1 看 diff。
+2. **改了 `level_width` / `room_height` 要同步 `tests/l1_traversal_test.gd:45`** 的相机边界（现在硬编码 `159.9` / `3040.1` / `90.0`，3040 ≈ 3200 − 160）。
+3. **`test_room` 不许借 L1 数据**：它读自己的 `data/levels/test_room_layout.tres`（fall_limit=300，L1 是 260）。新建测试房请照抄这份 `.tres`。
+4. **新建关卡**：复制 `l1_layout.tres` → 改四顶参数 + 结构 → 新建存档场景挂 `layout` + `level_id`。`level_layout.gd` 的默认值已被改成 0（GX-04），所以漏填会直接 `[level] bad_layout`，不会静默沿用 L1。

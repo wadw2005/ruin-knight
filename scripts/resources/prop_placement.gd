@@ -8,7 +8,8 @@ const PropDefRes := preload("res://scripts/resources/prop_def.gd")
 @export var prop: PropDefRes
 ## 水平中心（像素）。
 @export var x: float = 0.0
-## 地面线（像素）：视觉图帧底贴地。
+## 锚点纵坐标（像素）：道具 / 检查点 / 门填地面线（视觉帧底贴地，左上 = (x - w/2, y - h)）；
+## character 填节点位置（帧中心，再叠加 prop_def.anim_offset），不是地面线。
 @export var y: float = 148.0
 ## 实例序号（检查点判断先后用；其余道具填 0）。
 @export var id: int = 0

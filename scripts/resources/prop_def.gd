@@ -30,6 +30,8 @@ extends Resource
 @export var loop: bool = false
 ## art_skin = false 时的占位颜色。
 @export var debug_color: Color = Color("ffffff")
+## art_skin = false 时点亮后的颜色（检查点用；其余道具不用）。
+@export var debug_color_on: Color = Color("ffffff")
 
 @export_group("角色")
 ## 帧表资源（data/sprite_frames/）；非空时用 AnimatedSprite2D 播动画。

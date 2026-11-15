@@ -21,6 +21,13 @@ const TileSkinRes := preload("res://scripts/resources/tile_skin.gd")
 ## 地形皮肤；为空则只画灰盒色块。
 @export var tile_skin: TileSkinRes
 
+@export_group("灰盒配色")
+## art_skin = false 时的地形段纯色，按 kind 取用（地面 / 台阶 / 平台 / 天花板）。
+@export var debug_ground: Color = Color("4e5b6e")
+@export var debug_step: Color = Color("6b7a8f")
+@export var debug_platform: Color = Color("8b9bb4")
+@export var debug_ceiling: Color = Color("2f3542")
+
 @export_group("内容")
 ## 地形段。
 @export var segments: Array[LevelSegmentRes] = []
@@ -28,3 +35,16 @@ const TileSkinRes := preload("res://scripts/resources/tile_skin.gd")
 @export var zones: Array[LevelZoneRes] = []
 ## 道具摆放。
 @export var props: Array[PropPlacementRes] = []
+
+
+## 灰盒纯色：按地形段 kind 取用，未知 kind 回退到地面色。
+func debug_color_for(kind: String) -> Color:
+	match kind:
+		"step":
+			return debug_step
+		"platform":
+			return debug_platform
+		"ceiling":
+			return debug_ceiling
+		_:
+			return debug_ground

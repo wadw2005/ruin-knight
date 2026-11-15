@@ -1,7 +1,9 @@
 # 交接参考：灰盒硬编码 → 实例化 .tres（关卡布局数据化）
 
 > 本文件写给**新对话**接手的人（含下一位 AI）。目标只有一个：把 `scripts/levels/graybox_level.gd` 里写死的坐标/尺寸/颜色，搬到 `data/levels/*.tres`，让关卡由「资源 + 实例化」驱动，而不是由脚本常量驱动。
-> 写完状态：**未开工**，本文只是侦察 + 方案 + 约束，不含任何代码改动。
+> **当前进度（2026-11-15）：S0–S6 已完成，S7 待做。** `l1_layout.tres` 已承载 13 段地形 + 9 区域 + 8 项摆放；`graybox_level.gd` 已是纯数据版（常量、`SEGMENTS`/`ZONES` 全部删除，layout 缺失即 `push_error`）。
+> `art_skin` 两种表现都保留、都由数据驱动：`true` 铺瓦片 + 贴图道具；`false` 画纯色灰盒块，颜色来自 `layout.debug_color_for(kind)` / `prop.debug_color` / `prop.debug_color_on`（用户裁定保留灰盒能力，用于排查历史遗留与未换皮关卡）。
+> 因此 §1–§3 记录的是**迁移前**的代码状态与执行计划，作为历史参考读；**当前真相以代码 + `data/levels/l1_layout.tres` + §9 台账为准**。
 
 ---
 
@@ -170,7 +172,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 # 关卡跑 60 帧看日志（走 godot_* 工具，不要用 shell 直接启 Godot）
 # godot_run_headless(project_path="C:\\Users\\zhangxian\\Documents\\ruin-knight",
 #                    scene="scenes/levels/l1_graybox.tscn", quit_after=60)
-# 期望： [level] ready name=l1_graybox width=3200 segments=13 checkpoints=2 art_skin=on
+# 期望： [level] ready id=l1 width=3200 segments=13 checkpoints=2 art_skin=on
 
 # 截图（交互实例）
 # godot_run_project(scene="scenes/levels/l1_graybox.tscn") → godot_screenshot → godot_command eval get_tree().quit()
@@ -201,18 +203,20 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 ## 9. 遗留问题登记（S0–S7 全完成后单独处理）
 
 > 口径：用户 2026-11-15 裁定——**本轮只登记、不修**，等 S0–S7 全部走完再单独开一轮处理。
-> 例外：GX-11 必须在 S3 内做；GX-02 / GX-05 / GX-06 / GX-07 是 S5/S6 实现「必须照做」的约束，做到了才算迁移正确。
+> 例外：GX-11 / GX-12 必须跟着迁移同步做；GX-02 / GX-05 / GX-06 / GX-07 是 S5/S6 实现「必须照做」的约束，做到了才算迁移正确。
+> 状态口径：`待处理` / `S6 已处理` / `本轮不动`。**修掉的条目改状态、不删行**（台账只此一份）。
 
-| 编号 | 位置 | 问题 | 处理建议 |
-|---|---|---|---|
-| GX-01 | `graybox_level.gd:18` `:389` | `COLOR_CHECKPOINT_ON = ffcd75` 无数据落点：灰盒模式（`art_skin=false`）下检查点点亮变黄，`checkpoint_pillar.tres` 只有灭态 `debug_color`，**S6 删常量后亮态反馈丢失** | `prop_def.gd` 加 `debug_color_on: Color`，`checkpoint_pillar.tres` 填 `ffcd75`；L1 是 `art_skin=true` 所以现在测不出来，需显式补 |
-| GX-02 | `graybox_level.gd:274-286` | 检查点是**双动画**：`off`（单帧、speed 1.0、不循环）+ `light`（3 帧、fps 10、不循环）；`prop_def` 只有一组 `frames/fps/loop` 表达不了 | S5 实现必须**按 behavior 硬编码** `off` 的 speed=1.0，不可合并成单动画，否则 dump 的 `off[loop=false speed=1.00 n=1 …]` 变化 → 闸门挂 |
-| GX-03 | `prop_placement.gd:11` | 注释仍写「地面线…视觉图帧底贴地」，对**角色不成立**（角色是节点位置 + `anim_offset`），与 `prop_def.gd` 已修口径矛盾 | 注释改为「锚点：道具/检查点/门 = 地面线；角色 = 节点位置」 |
-| GX-04 | `level_layout.gd:14-20`、`prop_placement.gd:12` | 默认值全是 L1 实际值（3200 / 180 / (24,148) / 260 / y=148），新建 L2、Boss 场地 layout 时若忘改会**静默沿用 L1 数值**不报错 | 默认改 0，并在脚本侧做「缺失即报错」（配 S5 的 layout 校验） |
-| GX-05 | `graybox_level.gd:366` `:369` | 灰盒柱 polygon 用字面量 `8.0` / `40.0`，没走 `CHECKPOINT_W`/`CHECKPOINT_H` | S6 改由 `prop.frame_size` 推导（宽/2、高） |
-| GX-06 | `graybox_level.gd:380` | `Vector2(x - 24.0, floor_y)` 的 `24` 是 `trigger_offset.x` 的字面量副本 | S6 改读 `prop.trigger_offset.x` |
-| GX-07 | `graybox_level.gd:397` `:413-416` | 门 Area `(3150.0, 116.0)`、门 polygon `3134/84/3166/148` 全是字面量 | S6 由「摆放点 + `trigger_offset` + 贴图尺寸」推导：x−w/2、y−h |
-| GX-08 | `scripts/resources/tile_skin.gd` | 全仓库**唯一无人调用**的资源方法（`top_for`/`color_for`），按用户裁定不接 layout → 零运行时验证；逻辑已人工核对（4 色与 `COLOR_*` 逐位一致、未知 kind 回退 ground） | 接 layout 或改走 `TileMapLayer` 时一并处理；若确定不走瓦片路子，直接删而不是扩 |
-| GX-09 | `scripts/resources/prop_def.gd` `visual_top_left()` | 对 character 返回 `(x, y)`（`visual_size()` = 0），S5 若误用于角色会静默错位 | S5 只在非角色分支用它；或方法内加断言 |
-| GX-10 | `feel_test.gd:7,10`、`test_room.gd:5,7` | `ROOM_HEIGHT=180`、`FALL_LIMIT` 在 3 个文件各存一份（既有技术债，不属本任务） | 登记备查，本次不动 |
-| GX-11 | `scenes/tests/level_data_check.tscn` | `paths` 里含临时 `data/levels/probe_layout.tres` | **S3 已处理**：`paths` 改指 `l1_layout.tres`、新增 `compare_script` 对拍；`probe_layout.tres` 已删 |
+| 编号 | 位置 | 问题 | 处理建议 | 状态 |
+|---|---|---|---|---|
+| GX-01 | `graybox_level.gd` 原 `:18`（已删的 `COLOR_CHECKPOINT_ON`） | 灰盒模式（`art_skin=false`）下点亮检查点变黄，`checkpoint_pillar.tres` 只有灭态 `debug_color` | `prop_def` 加亮态色字段 | **S6 已处理**：`prop_def` 新增 `debug_color_on`，`checkpoint_pillar.tres` 填 `ffcd75`，灰盒分支点亮时改用它 |
+| GX-02 | `graybox_level.gd` 原 `:274-286` | 检查点是**双动画**：`off`（单帧、speed 1.0、不循环）+ `light`（3 帧、fps 10、不循环）；`prop_def` 只有一组 `frames/fps/loop` 表达不了 | 按 behavior 硬编码 `off` 的 speed=1.0，不可合并成单动画 | **S6 已实现**：`off` 仍 `set_animation_speed("off", 1.0)`，dump `off[loop=false speed=1.00 n=1 …]` 未变（diff=0） |
+| GX-03 | `prop_placement.gd:11` | 注释写「地面线…视觉图帧底贴地」，对**角色不成立**（角色是节点位置 + `anim_offset`） | 注释区分两类锚点 | **S6 已处理** |
+| GX-04 | `level_layout.gd:14-20`、`prop_placement.gd:13` | 默认值全是 L1 实际值（3200 / 180 / (24,148) / 260 / y=148），新建 L2、Boss 场地 layout 忘改会**静默沿用** | 默认改 0 + 脚本侧缺失即报错 | 待处理 |
+| GX-05 | `graybox_level.gd` 原 `:366` `:369` | 灰盒柱 polygon 用字面量 `8.0` / `40.0` | 由 `prop.visual_size()` 推导（宽/2、高） | **S6 已处理**：`half_w = visual.x * 0.5`、`floor_y - visual.y` |
+| GX-06 | `graybox_level.gd` 原 `:380` | `Vector2(x - 24.0, floor_y)` 的 `24` 是 `trigger_offset.x` 的副本 | 改读 `prop.trigger_offset.x` | **S6 已处理**：`_checkpoint_position = Vector2(x - offset.x, floor_y)` |
+| GX-07 | `graybox_level.gd` 原 `:397` `:413-416` | 门 Area `(3150.0,116.0)`、门 polygon `3134/84/3166/148` 全是字面量 | 由「摆放点 + `trigger_offset` + `visual_size`」推导 | **S6 已处理**：Area 用 `trigger_size`/`trigger_offset`，polygon 用 `size.x * 0.5` 与 `floor_y - size.y` |
+| GX-08 | `scripts/resources/tile_skin.gd` | 全仓库无人调用的资源方法（`top_for`/`color_for`），按用户裁定不接 layout → 零运行时验证 | 接 layout 或改走 `TileMapLayer` 时一并处理；确定不走瓦片路子就直接删 | 待处理 |
+| GX-09 | `scripts/resources/prop_def.gd` `visual_top_left()` | 对 character 返回 `(x, y)`（`visual_size()` = 0），误用于角色会静默错位 | 只在非角色分支用；或方法内加断言 | 待处理（S6 未触发） |
+| GX-10 | `feel_test.gd:7,10`、`test_room.gd:5,7` | `ROOM_HEIGHT=180`、`FALL_LIMIT` 在 3 个文件各存一份（既有技术债） | 登记备查，本次不动 | 本轮不动 |
+| GX-11 | `scenes/tests/level_data_check.tscn` | `paths` 里含临时 `data/levels/probe_layout.tres` | 改指 `l1_layout.tres` | **S3 已处理**（S6 已删 `compare_script`，见 GX-12） |
+| GX-12 | `tools/level_data_check.gd` 原 `:93-102` | `_compare()` 用 `get_script_constant_map()` 读 `SEGMENTS`/`ZONES`：S6 删常量后 `code_segments` 为空 → 打印 `error=count` → diff>0 → **退出码 1，自检链自己变红** | 与删常量同一改动内移除对拍机制 | **S6 已处理**：`tscn` 删 `compare_script` 行；工具删 `RECT_EPSILON`、`compare_script`、`_compare/_segment_eq/_zone_eq/_close/_rect_text`，`_dump_layout` 末尾 `return 0`，尾注写明数据正确性由 dump 对拍 + traversal 兜住 |

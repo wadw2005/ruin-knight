@@ -5,10 +5,13 @@
 [ext_resource type="Script" uid="uid://ber1gam16gxav" path="res://scripts/camera/follow_camera.gd" id="3_camera"]
 [ext_resource type="Script" uid="uid://7qabsfhnid85" path="res://scripts/debug/fps_monitor.gd" id="4_fps"]
 [ext_resource type="PackedScene" path="res://scenes/backgrounds/parallax_bg.tscn" id="5_bg"]
+[ext_resource type="Resource" path="res://data/levels/l1_layout.tres" id="6_layout"]
 
 [node name="L1Graybox" type="Node2D" unique_id=529717648]
 script = ExtResource("1_level")
 art_skin = true
+layout = ExtResource("6_layout")
+level_id = "l1"
 
 [node name="Background" parent="." instance=ExtResource("5_bg")]
 scene_key = "l1_temple"

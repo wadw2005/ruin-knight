@@ -8,8 +8,6 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 const TileSkinRes := preload("res://scripts/resources/tile_skin.gd")
 
 @export_group("关卡")
-## 关卡 id（日志用，如 "l1_graybox"）。
-@export var level_name: String = ""
 ## 房间宽度（像素），相机横向限制跟着走。
 @export var level_width: float = 3200.0
 ## 房间高度（像素）。

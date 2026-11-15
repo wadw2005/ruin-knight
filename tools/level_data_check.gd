@@ -48,8 +48,8 @@ func _check(target: String) -> int:
 
 
 func _dump_layout(target: String, layout: LevelLayoutRes) -> int:
-	print("[data] layout path=%s name=%s w=%.0f h=%.0f spawn=(%.1f,%.1f) fall=%.0f skin=%s"
-		% [target, layout.level_name, layout.level_width, layout.room_height,
+	print("[data] layout path=%s file=%s w=%.0f h=%.0f spawn=(%.1f,%.1f) fall=%.0f skin=%s"
+		% [target, target.get_file(), layout.level_width, layout.room_height,
 			layout.player_spawn.x, layout.player_spawn.y, layout.fall_limit,
 			_path_of(layout.tile_skin)])
 	for i: int in layout.segments.size():

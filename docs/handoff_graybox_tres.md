@@ -94,7 +94,7 @@ S0_start 0/320 · S1_traverse 320/440 · S2_combat_a 760/320 · S3_checkpoint_a 
 | `segment_spec.gd` | `rect: Rect2`（x/y/w/h）、`kind: StringName`（ground/step/platform/ceiling）、`color: Color`（灰盒 fallback） |
 | `zone_spec.gd` | `zone_name: StringName`、`rect: Rect2`、`collision_layer: int = 64`、`collision_mask: int = 2` |
 | `prop_spec.gd` | `prop_id: StringName`、`kind: StringName`（checkpoint/save/stele/gate/pillar/fountain/slab/spikes）、`texture: Texture2D`、`frames: int = 1`、`frame_size: Vector2i`、`top_left: Vector2`（`centered=false` 时就是左上角）、`solid: bool = false`、`collision_size: Vector2`、`fps: float = 0`、`loop: bool = false`、`trigger_size: Vector2`（检查点/门的 Area 尺寸） |
-| `level_layout.gd` | `level_name: StringName`、`level_width: float`、`room_height: float`、`player_spawn: Vector2`、`fall_limit: float`、`segments: Array`、`zones: Array`、`props: Array` |
+| `level_layout.gd` | `level_width: float`、`room_height: float`、`player_spawn: Vector2`、`fall_limit: float`、`segments: Array`、`zones: Array`、`props: Array`（关卡身份由场景的 `level_id` 承载，不进 layout） |
 
 **Godot 4 注意（需在第 1 步实测一次）**：资源类没有 `class_name`，数组导出写成
 ```gdscript

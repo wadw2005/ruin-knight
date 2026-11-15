@@ -3,6 +3,13 @@
 [ext_resource type="Script" path="res://scripts/resources/level_layout.gd" id="1_layout"]
 [ext_resource type="Script" path="res://scripts/resources/level_segment.gd" id="2_segment"]
 [ext_resource type="Script" path="res://scripts/resources/level_zone.gd" id="3_zone"]
+[ext_resource type="Script" path="res://scripts/resources/prop_placement.gd" id="4_placement"]
+[ext_resource type="Resource" path="res://data/props/stele.tres" id="5_stele"]
+[ext_resource type="Resource" path="res://data/props/save_marker.tres" id="6_save_marker"]
+[ext_resource type="Resource" path="res://data/props/checkpoint_pillar.tres" id="7_checkpoint_pillar"]
+[ext_resource type="Resource" path="res://data/props/goal_gate.tres" id="8_goal_gate"]
+[ext_resource type="Resource" path="res://data/props/weeping_idol.tres" id="9_weeping_idol"]
+[ext_resource type="Resource" path="res://data/props/moss_crow.tres" id="10_moss_crow"]
 
 [sub_resource type="Resource" id="Resource_segment_00"]
 script = ExtResource("2_segment")
@@ -114,12 +121,62 @@ script = ExtResource("3_zone")
 zone_name = "S8_goal"
 rect = Rect2(3000, 0, 200, 180)
 
+[sub_resource type="Resource" id="Resource_place_00"]
+script = ExtResource("4_placement")
+prop = ExtResource("5_stele")
+x = 900.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_01"]
+script = ExtResource("4_placement")
+prop = ExtResource("9_weeping_idol")
+x = 1580.0
+y = 84.0
+
+[sub_resource type="Resource" id="Resource_place_02"]
+script = ExtResource("4_placement")
+prop = ExtResource("10_moss_crow")
+x = 2000.0
+y = 92.0
+
+[sub_resource type="Resource" id="Resource_place_03"]
+script = ExtResource("4_placement")
+prop = ExtResource("6_save_marker")
+x = 60.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_04"]
+script = ExtResource("4_placement")
+prop = ExtResource("6_save_marker")
+x = 3060.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_05"]
+script = ExtResource("4_placement")
+prop = ExtResource("7_checkpoint_pillar")
+x = 1080.0
+y = 148.0
+id = 1
+
+[sub_resource type="Resource" id="Resource_place_06"]
+script = ExtResource("4_placement")
+prop = ExtResource("7_checkpoint_pillar")
+x = 2200.0
+y = 148.0
+id = 2
+
+[sub_resource type="Resource" id="Resource_place_07"]
+script = ExtResource("4_placement")
+prop = ExtResource("8_goal_gate")
+x = 3150.0
+y = 148.0
+
 [resource]
 script = ExtResource("1_layout")
-level_name = "l1_graybox"
 level_width = 3200.0
 room_height = 180.0
 player_spawn = Vector2(24, 148)
 fall_limit = 260.0
 segments = Array[ExtResource("2_segment")]([SubResource("Resource_segment_00"), SubResource("Resource_segment_01"), SubResource("Resource_segment_02"), SubResource("Resource_segment_03"), SubResource("Resource_segment_04"), SubResource("Resource_segment_05"), SubResource("Resource_segment_06"), SubResource("Resource_segment_07"), SubResource("Resource_segment_08"), SubResource("Resource_segment_09"), SubResource("Resource_segment_10"), SubResource("Resource_segment_11"), SubResource("Resource_segment_12")])
 zones = Array[ExtResource("3_zone")]([SubResource("Resource_zone_00"), SubResource("Resource_zone_01"), SubResource("Resource_zone_02"), SubResource("Resource_zone_03"), SubResource("Resource_zone_04"), SubResource("Resource_zone_05"), SubResource("Resource_zone_06"), SubResource("Resource_zone_07"), SubResource("Resource_zone_08")])
+props = Array[ExtResource("4_placement")]([SubResource("Resource_place_00"), SubResource("Resource_place_01"), SubResource("Resource_place_02"), SubResource("Resource_place_03"), SubResource("Resource_place_04"), SubResource("Resource_place_05"), SubResource("Resource_place_06"), SubResource("Resource_place_07")])

@@ -48,11 +48,10 @@ SNAKE_CASE = re.compile(r"^[a-z][a-z0-9_]*\.(gd|tscn|tres|py|md)$")
 # 属于可回溯的手感测试用例，允许保留在 data/ 下。
 TUNING_SAVE = re.compile(r"^player_tuning_\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.tres$")
 
-# 检查范围
-SCAN_DIRS = ["scripts", "scenes", "data", "tests"]
+# 检查范围（tools/ 里的 .gd 生成器与运行器同样是项目代码，必须落在同一套写法约束里；
+# autoload/ 只有 Godot 运行时单例，另由 check_autoload_registered 校验注册关系）
+SCAN_DIRS = ["scripts", "scenes", "data", "tests", "tools"]
 SCAN_SUFFIXES = {".gd", ".tscn", ".tres"}
-# §8 禁止事项：这些路径不应出现被 Git 跟踪的文件（只做存在性提示）
-FORBIDDEN_PATHS = [".godot"]
 
 
 class Report:
@@ -118,8 +117,6 @@ def check_typed_vars(rep: Report, files: list[Path]) -> None:
             code = raw.split("#", 1)[0]
             if not code.strip():
                 continue
-            if "\"" in code or "'" in code:
-                pass
             m = UNTYPED_VAR.match(code)
             if not m:
                 continue
@@ -152,9 +149,23 @@ def check_directory_layout(rep: Report) -> None:
     rep.check("§4 目录约定(六个目录存在)", not missing, "; ".join(missing))
 
 
+LOG_TAG = re.compile(r'"\s*\[(?P<tag>[^\]]*)\]')
+LOG_TAG_OK = re.compile(r"^[a-z][a-z0-9_.]*$")          # [模块] 全小写，允许点分层级
+LOG_EVENT_HEAD = re.compile(r"^[A-Za-z_]")               # ] 之后必须是事件名或 key=
+LOG_KV_KEY = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*=(?![=>])")
+LOG_KV_KEY_OK = re.compile(r"^[a-z_][a-z0-9_]*$")        # key 全小写
+
+
 def check_log_format(rep: Report, files: list[Path]) -> None:
+    """§5：`[模块] 事件 key=value`。
+
+    2026-11-15 整改：旧实现只要行内出现任意 `[...]` 就算合规（`[JUMP]`、`[Hello]`、
+    `[test] %s PASS` 全都能过）。现在三条都查：
+    1) 模块名必须全小写且以字母开头（`[a-z][a-z0-9_.]*`）；
+    2) `]` 之后必须紧跟事件名或 `key=`，不能是空白 / 格式符 / 直接结束；
+    3) 行内 `key=` 的 key 必须全小写。
+    """
     hits: list[str] = []
-    ok_format = re.compile(r"\[\s*[^\]]*\s*\]")
     for p in files:
         if p.suffix != ".gd":
             continue
@@ -164,9 +175,39 @@ def check_log_format(rep: Report, files: list[Path]) -> None:
                 continue
             if re.search(r"\bprint_debug\s*\(", raw) or re.search(r"\bprinterr\s*\(", raw):
                 continue
-            if not ok_format.search(raw):
+            tag = LOG_TAG.search(raw)
+            if tag is None:
                 hits.append(f"{rel}:{i}: 缺少 [模块] 前缀 -> {raw.strip()[:80]}")
+                continue
+            name = tag.group("tag").strip()
+            if not LOG_TAG_OK.match(name):
+                hits.append(f"{rel}:{i}: 模块名 [{name}] 必须全小写 -> {raw.strip()[:80]}")
+                continue
+            rest = raw[tag.end():].lstrip("\"' ")
+            if not rest or not LOG_EVENT_HEAD.match(rest):
+                hits.append(f"{rel}:{i}: [模块] 之后缺少事件名或 key= -> {raw.strip()[:80]}")
+                continue
+            for key in LOG_KV_KEY.findall(raw):
+                if not LOG_KV_KEY_OK.match(key):
+                    hits.append(f"{rel}:{i}: key {key}= 必须全小写 -> {raw.strip()[:80]}")
+                    break
     rep.check("§5 日志 [模块] 事件 key=value", not hits, "; ".join(hits[:10]))
+
+
+def check_autoload_registered(rep: Report) -> None:
+    """autoload/ 下的脚本必须在 project.godot [autoload] 里注册，否则就是残留脚本。"""
+    base = ROOT / "autoload"
+    if not base.is_dir():
+        rep.check("§4 autoload 脚本均已注册", True, "")
+        return
+    scripts = sorted(q.stem for q in base.glob("*.gd"))
+    pg = ROOT / "project.godot"
+    text = pg.read_text(encoding="utf-8", errors="replace") if pg.exists() else ""
+    section = re.search(r"^\[autoload\]\s*$(.*?)(?=^\[|\Z)", text, re.M | re.S)
+    body = section.group(1) if section else ""
+    registered = set(re.findall(r"res://autoload/([A-Za-z0-9_]+)\.gd", body))
+    orphans = [name for name in scripts if name not in registered]
+    rep.check("§4 autoload 脚本均已注册", not orphans, "未注册: " + ", ".join(orphans))
 
 
 def check_project_settings(rep: Report) -> None:
@@ -223,6 +264,7 @@ def main() -> int:
     check_typed_vars(rep, files)
     check_snake_case(rep)
     check_log_format(rep, files)
+    check_autoload_registered(rep)
     check_project_settings(rep)
     check_godot_dir_ignored(rep)
 

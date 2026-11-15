@@ -149,6 +149,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_ARGS
 
     files = collect(assets)
+    if not files:
+        print(f"[check_asset_names] {assets} 下没有 PNG（空集不算通过）", file=sys.stderr)
+        return EXIT_ARGS
     results = []
     for path in files:
         problems = check_one(path, root)

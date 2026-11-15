@@ -10,9 +10,9 @@ var _toggle_timer: Timer = null
 
 
 func _ready() -> void:
-	print("[Hello] greeting=", GREETING)
+	print("[hello] greeting=", GREETING)
 	if hello_label != null:
-		print("[Hello] label text = ", hello_label.text, " / position = ", hello_label.position)
+		print("[hello] label_text=", hello_label.text, " position=", hello_label.position)
 	_setup_toggle_timer()
 
 
@@ -26,4 +26,4 @@ func _setup_toggle_timer() -> void:
 
 func _on_toggle_timeout() -> void:
 	hello_label.visible = not hello_label.visible
-	print("[Hello] label_visible=", hello_label.visible, " t_ms=", Time.get_ticks_msec())
+	print("[hello] label_visible=", hello_label.visible, " t_ms=", Time.get_ticks_msec())

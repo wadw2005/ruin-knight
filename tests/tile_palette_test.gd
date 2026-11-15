@@ -105,4 +105,4 @@ func _l2_uses_cold_tileset() -> bool:
 func _check(name_id: String, ok: bool, detail: String) -> void:
 	if not ok:
 		_fails += 1
-	print("[verify] %s=%s (%s)" % [name_id, "ok" if ok else "FAIL", detail])
+	print("[verify] check=%s result=%s detail=(%s)" % [name_id, "ok" if ok else "FAIL", detail])

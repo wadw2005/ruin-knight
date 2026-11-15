@@ -73,7 +73,7 @@ func _begin(y: float, delta: float) -> void:
 	_min_y = minf(_start_y, y)
 	_air_elapsed = delta
 	_t_apex = 0.0
-	print("[JUMP] source=%s t=%.2f" % [kind, _elapsed])
+	print("[jump] source=%s t=%.2f" % [kind, _elapsed])
 
 
 func _finish() -> void:
@@ -87,7 +87,7 @@ func _finish() -> void:
 	last_dx = _player.global_position.x - _start_x
 	has_result = true
 	result_serial += 1
-	print("[JUMP_RESULT] apex=%.1f t_apex=%.3f air=%.3f" % [last_apex, last_t_apex, last_air])
+	print("[jump_result] apex=%.1f t_apex=%.3f air=%.3f" % [last_apex, last_t_apex, last_air])
 	landed.emit(last_apex, last_t_apex, last_air, last_dx)
 
 

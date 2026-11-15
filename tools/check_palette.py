@@ -152,11 +152,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     files = collect(roots)
 
     if not files:
-        if args.json:
-            print(json.dumps({"files": [], "checked": 0, "failed": 0}, ensure_ascii=False))
-        else:
-            print(f"[check_palette] 没有找到 PNG：{', '.join(str(r) for r in roots)}")
-        return EXIT_OK
+        # 空集不算通过：0 张量测意味着路径写错或素材没同步，必须按环境错误退出（exit 2）
+        print(
+            f"[check_palette] 没有找到 PNG：{', '.join(str(r) for r in roots)}（空集不算通过）",
+            file=sys.stderr,
+        )
+        return EXIT_ARGS
 
     results = [
         check_one(f, palette, outline, require_outline=not is_outline_exempt(f))

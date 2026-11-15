@@ -79,9 +79,17 @@
 ## 5. 色板与入库检查
 
 - 唯一色板：`docs/palette/endesga-32.hex`（Endesga 32）；禁纯黑，描边 `#181425`。
-- 入库前跑 style-bible 附录 A「单张图 12 问」，12 个「是」才允许入库；命名自检用 §7.3 的 PowerShell 片段。
+- 入库前跑 style-bible 附录 A「单张图 12 问」，12 个「是」才允许入库；机器可判项与命名一律用脚本，不要手抄 PowerShell 片段：
+
+  ```bash
+  py -3.12 tools/check_appendix_a.py --quiet   # 附录 A 十二问（人工项读 tools/human_signoff.txt）
+  py -3.12 tools/check_asset_names.py          # 命名 / 条带帧宽 / 尺寸后缀 / 前缀（扫全部 assets/）
+  py -3.12 tools/run_checks.py                 # 提交前全量，exit 0 才可提交（CI 同口径）
+  ```
+
+  退出码 `0` 通过、`1` 不合规、`2` 参数或环境错误（扫描集为空也算 2）。
 - 占位色块不得混入本目录成品；源文件（`.aseprite`/`.psd`）一律放 `../art_source/`。
 
 ## 6. 对应待办
 
-素材制作进度见 `docs/backlog.md`：RK-013 管线、RK-014~RK-021（玩家/敌人/Boss/瓦片/FX/UI）、RK-022 接入、RK-023 入库检查、RK-059 场景道具 props 全套（S1–S6 已入库 15 个文件，剩 S7 总验收与接入）。
+素材制作进度见 `docs/backlog.md`：RK-013 管线、RK-014~RK-021（玩家/敌人/Boss/瓦片/FX/UI）、RK-022 接入、RK-023 入库检查、RK-059 场景道具 props 全套（15 个文件已入库，S1–S7 全部通过；props 的正式关卡接入属 M3/M4 范围）。

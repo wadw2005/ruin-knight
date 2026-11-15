@@ -57,7 +57,7 @@ func _ready() -> void:
 
 func _check(check_name: String, ok: bool, detail: String) -> void:
 	if ok:
-		print("[test] %s PASS %s" % [check_name, detail])
+		print("[test] name=%s result=PASS detail=%s" % [check_name, detail])
 	else:
 		_fails += 1
-		print("[test] %s FAIL %s" % [check_name, detail])
+		print("[test] name=%s result=FAIL detail=%s" % [check_name, detail])

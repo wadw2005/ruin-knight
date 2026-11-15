@@ -88,5 +88,5 @@ func _report(frames: int, elapsed_usec: int) -> void:
 	print("[perf] summary samples=%d fps_min=%d fps_max=%d fps_avg=%.1f wall_avg=%.1f goal=%s frames=%d"
 		% [_samples.size(), fps_min, fps_max, fps_avg, wall_avg, str(goal), frames])
 	var ok: bool = fps_min >= MIN_FPS and goal
-	print("[perf] %s (fps_min=%d target>=%d)" % ["PASS" if ok else "FAIL", fps_min, MIN_FPS])
+	print("[perf] result=%s fps_min=%d target=%d" % ["PASS" if ok else "FAIL", fps_min, MIN_FPS])
 	get_tree().quit(0 if ok else 1)

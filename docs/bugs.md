@@ -1,0 +1,293 @@
+# 现存 BUG 台账（RK-023 收口后 → 批1 门禁可信化已修）
+
+> 用途：供新开对话接手，逐条检查并修复现阶段所有 BUG。
+> 初版 2026-11-15 22:50 (+08:00)，基线 HEAD=`5372ca8`；**批1 修订 2026-11-15 23:5x (+08:00)**；**A 组重做复验 2026-11-16 02:0x (+08:00)**（回档 `5372ca8` 后按 9 条硬规则重做，门禁 7 项 + 未验证 1 条）。
+> 本文只登记**事实与证据**，修复方案是建议不是命令；动手前仍按宪法 §7 先给计划。
+> 编号约定：初版 B-01..B-10 保留为历史编号，新台账统一用 `BUG-001` 起的四位编号；对应关系见 §2.2。
+
+---
+
+## 0. 开工必读
+
+1. `.github/copilot-instructions.md`（唯一权威规则）与 `AGENTS.md`（入口索引），先读再答规则类问题。
+2. `docs/tools.md`（解释器固定写法 + 工具脚本清单 + 常见故障）。
+3. 本文 §1 基线 → §2 总表 → 从 P0/P1 起修；§4 是**缺口不是 BUG**，不要当 BUG 改。
+4. 解释器固定 `py -3.12`（numpy 2.1.2 / Pillow 11.0.0）；DSH 自带 python 亦可（numpy 2.3.5 / Pillow 12.3.0）。系统 `python` = 3.15.2 **无 numpy**，`tools/check_palette.py` 会打印提示并 exit 2，这是预期行为。
+5. Godot 引擎路径已配置：`C:\Users\zhangxian\Downloads\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe`（4.7.2 stable mono）。headless 一律用 `godot_run_headless`，**不要**用 pwsh 直接跑 godot（沙箱会 signal 11）。
+6. 不自行 `git commit` / `push`；每条修完按四段汇报（做了什么 / 改了哪些 / 自检日志原文 / 需你验证 + 提交信息）。用户要求**每个大组（A/B/C…）修完停下汇报并给存档点备注**，由用户提交。
+7. 修复只改本 BUG 范围的文件；**不要**顺手改资产像素、不要改 `docs/style-bible.md` 阈值（见 §5 红线）；带日期的历史稿（`docs/audit-*.md`、`docs/rk023_audit.md` 正文、`docs/handoff_*.md`）按用户裁定 `Q6=A` **只加勘误节，不改正文**。
+
+---
+
+## 1. 基线（修 BUG 时不得回退）
+
+| 项目 | 当前值（2026-11-16 A 组重做后实测） | 复跑命令 |
+|---|---|---|
+| 统一自检 | 7 项 PASS，**未验证 1 条（M10 BLOCKED）**，exit 0 | `py -3.12 tools/run_checks.py` |
+| 素材规模 | 126 PNG / 126 `.import` | `py -3.12 tools/check_imports.py` |
+| 调色板 | bad=0，52 张免描边 | `py -3.12 tools/check_palette.py --strict --quiet` |
+| 附录 A | 126 张 0「否」；Q12 126/126；**人工 204 处已签收**（`tools/human_signoff.txt`） | `py -3.12 tools/check_appendix_a.py --quiet` |
+| 附录 B | WARN 0；M1–M9 PASS；**M10 BLOCKED**（运行时未接线）；**M11 PASS**（机器判据）；**M12 PASS**（读签核）；M2 石族 0.9531 / M3 E 0.0000 | `py -3.12 tools/check_art_metrics.py --quiet` |
+| 60 FPS | `samples=33 fps_min=60 fps_max=60 fps_avg=60.0 goal=true frames=2108` | 窗口跑 `scenes/tests/art_full_test.tscn` |
+| headless 回归 | 11 个 `scenes/tests/*.tscn` 全部 exit 0 | `godot_run_headless --scene <scene>` |
+
+> 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表「7 项 PASS」现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
+
+---
+
+## 2. BUG 总表
+
+### 2.1 A 组：门禁可信化（批1，已全部修复）
+
+| ID | 优先级 | 区域 | 一句话 | 状态 |
+|---|---|---|---|---|
+| BUG-001 | P1 | 门禁 | `run_checks.py` 不给 `check_art_metrics.py` 传 `--screenshot`；默认截图指 gitignore 的 `out/`；无图时记 PENDING 却仍 PASS → M2/M3 永不 FAIL | ✅ 已修 |
+| BUG-002 | P1 | 门禁 | M10/M11 的 `status` 硬编码 `NOT_IMPLEMENTED`，M11 其实已实现（检查点亮起 3f@10fps） | ✅ 已修 |
+| BUG-003 | P1 | CI | `.github/workflows/constitution.yml:19` 只跑 `run_checks.py --fast`，附录 B 度量不进 CI | ✅ 已修（重做时补：保留隐藏 `--fast` 只用于给历史命令打印「已删除」说明并 exit 2，不再是静默跳过） |
+| BUG-004 | P1 | 门禁 | 宪法自检没有「gameplay 数值只来自 `data/*.tres`」判据（`player_tuning.tres` 空壳能一路绿灯的根因） | ⏳ 移到批2（与数值落盘同批，避免提交点变红） |
+| BUG-005 | P1 | 门禁 | 4 个检查在**扫描集为空**时一律 exit 0（fail-open）：`check_palette` / `check_asset_names` / `check_imports` / `check_appendix_a` | ✅ 已修 |
+| BUG-006 | P2 | 门禁 | M5「单瓦片 ≤4 色」只按文件名后缀 `_16x16` 认定瓦片，改名即漏检/误检 | ✅ 已修 |
+| BUG-007 | P1 | 门禁 | `run_checks.py` 把子检查 exit 2（环境错误）当 FAIL，且聚合只会返回 1，无法区分「不合规」与「跑不起来」 | ✅ 已修 |
+| BUG-008 | P1 | 门禁 | `scenes/tests/sprite_frames_build.tscn` 实为**生成器**：跑一次改写 4 个 `data/sprite_frames/*.tres` 并剥掉全部 `uid`（实测 35 行 diff） | ✅ 已修 |
+| BUG-009 | P2 | 门禁 | `check_appendix_a.py:432` Q12 打印「len/len」自比，分子分母同源 | ✅ 已修 |
+| BUG-010 | P2 | 门禁 | `check_appendix_a.py:247-249` Q7 的 na 名单硬编码 `"moss_crow" in rel.parts` | ✅ 已修 |
+| BUG-011 | P2 | 门禁 | `check_constitution.py` 日志格式只要求行内含任意 `[...]`，不校验 `key=value`；`FORBIDDEN_PATHS` 是死代码；`:121-122` 空操作 | ✅ 已修 |
+| BUG-012 | P2 | 门禁 | `check_constitution.py` 的 `SCAN_DIRS` 不含 `autoload/` 与 `tools/`；也不检查 autoload 脚本是否注册进 `project.godot` | ✅ 已修 |
+| BUG-013 | P2 | 文档 | `docs/tools.md` 大量 `--fast` 口径过期（命令示例、CI 描述、新克隆自证） | ✅ 已修 |
+
+### 2.2 初版编号 B-01..B-10 与新编号对照
+
+| 初版 | 新编号 | 初版 | 新编号 |
+|---|---|---|---|
+| B-01 | BUG-001 | B-06 | BUG-036（仓库卫生组，批3） |
+| B-02 | BUG-002 | B-07 | BUG-037（`scripts/junk.gd`，批3） |
+| B-03 | BUG-018 + BUG-041（文档组，批3） | B-08 | BUG-038（`.uid` 缺失，批3） |
+| B-04 | BUG-019（文档组，批3） | B-09 | BUG-039（credits 指向 `out/`，批3） |
+| B-05 | BUG-003 | B-10 | BUG-040（新克隆冷色图集未实测，批3） |
+
+### 2.3 其余未修（批2/批3）
+
+| 组 | 编号 | 优先级 | 内容（详见 §3.4–§3.7） | 状态 |
+|---|---|---|---|---|
+| B 数据契约 | BUG-014..022 | P1 | `player_tuning.tres` 14 字段 0 落盘 + 脚本默认值非空；`prop_def.gd` / `level_segment.gd` / `level_zone.gd` 默认值非空；`l1_layout` 缺 4 个灰盒色；`anim_table` 无 boss 条目；`test_room.gd` 硬编码地形；`player_tuning_2026-11-09-*.tres` 残留 | ⏳ 批2 |
+| C 运行时 | BUG-023..030 | P1 | 未过存档点掉落重生到 (0,0)；F1 调参面板空指针；`flip_h` 写在 weapon 分支内；相机缺省=L1 尺寸；区域只连 `body_entered`；`feel_overlay` 同帧仍在树；`_checkpoint_count >= id` 忽略回访；检查点 `light` 逻辑帧率除零风险 | ⏳ 批3 |
+| D 文档 | BUG-031..041 | P1/P2 | 审计/backlog 假话；`credits.md` 28 处指 `out/`；`docs/tools.md` 只列 10 个脚本；`audit-2026-11-12.md` 说「动画参数只写在 anim_table」对 Boss 不成立；`verify_scene.md` 引用 `out/`；`assets/README.md`（已在本批修）；backlog 版本号/计数矛盾；anim_table note 的 GDD 行号漂移 | ⏳ 批3 |
+| F 测试判据 | BUG-076 | P2 | `tests/art_full_test.gd` 的 60FPS 判据取**单次运行的最小采样**（`MIN_FPS=58`），实测出现过 `fps_min=56 … FAIL` 一次、随后两次 `59/60 PASS`——同一提交两次跑结论不同，属采样抖动而非回归 | ⏳ 批3 |
+| E 工具 | BUG-042..052 | P2/P3 | `max_white_block` 返回 side 与 docstring 不符；`sprite_frames_builder` FPS 白名单写死且不校验整除；`build_sprite_frames.gd` 与 runner 口径矛盾；`recolor_tiles` 双槽塌一色；`compose_bg_mid.py` 非幂等；`hand_edits.py` 盲写像素；`recover_ctex.py` 硬编码前缀；`tools/__pycache__` 残留；`level_data_check.gd` docstring 过期 | ⏳ 批3 |
+| 批1 衍生 | BUG-053..060 + 072..075 | P2 | 见 §3.3（人工签核无机器凭据、M10/M11/M12 悄悄变绿、历史稿口径过期等；053/059 经 git 复核为**初判纠错**，非缺陷；060 是 2026-11-16 复查发现的漏修） | ✅ 已处理 |
+
+---
+
+## 3. 逐条详情
+
+### 3.1 批1 已修：门禁类（BUG-001..013 + 053..059）
+
+#### BUG-001 M2/M3 永远 PENDING（已修）
+
+**修前证据**：`tools/run_checks.py:33` 的元组没有 `--screenshot`；`tools/check_art_metrics.py:78` `DEFAULT_SCREENSHOT = "out/verify/rk023_l1_art.png"`（`.gitignore:6` 忽略 `/out/`）；`:254-268` 无图时 `pending=True`；`:399-403` `fails` 空即打印 PASS。故障注入实测：`--screenshot out/does_not_exist.png` → 打印 `[PENDING M2]` `[PENDING M3]`，末行仍是 `PASS`，`EXIT=0`。
+
+**修法**：`DEFAULT_SCREENSHOT` 改为 `docs/evidence/rk023_l1_art_320x180.png`；M2/M3 **缺图或尺寸≠320×180 直接 FAIL**；`run_checks.py` 显式传该路径；`docs/.gdignore`（原本就是已生效的空文件）补 1 行注释说明用途，避免证据图被当资产导入。
+
+**验收实测**：`M2 PASS 石族 0.9531（A+B 0.3230，苔族 0.0322）`、`M3 PASS E 0.0000`；把截图临时改名 → `FAIL: 2 条初值越界`，`EXIT=1`。
+
+#### BUG-002 M10/M11 状态硬编码（已修）
+
+**修法**：M11 改机器判据（读 `data/props/checkpoint_pillar.tres` 的 frames/fps/loop + `scripts/levels/graybox_level.gd` 是否含 `_build_checkpoint_frames` 与 `play("light")`）→ `PASS`；M10 = 数据校验（`data/anim_table.tres` frames=3 / fps=8 / note 含「首帧多停」）+ 运行时扫描，运行时 0 命中 → **BLOCKED**（新增状态，见 BUG-007）。
+
+**验收实测**：`M11 PASS`；`M10 BLOCKED | 数据 frames=3 fps=8.0 loop=false，note 含首帧多停=是；运行时命中 0 处；运行时未接线：苔鸦无场景，talk/telegraph 属 M3 敌人 AI（G-06）`。
+
+#### BUG-003 CI 只跑 --fast（已修）
+
+`--fast` 与 `FAST_SKIP` 整块删除；`.github/workflows/constitution.yml:19` 改全量 `python tools/run_checks.py`；`docs/tools.md` §4 说明 CI 与本地同口径。重做时**保留隐藏的 `--fast` 仅为兼容历史命令**：打印「已于 2026-11-15 删除…请直接全量运行」并 `EXIT_ARGS(2)`（实测 exit 2，不再是被 argparse 拒绝的 unrecognized 报错）；`docs/rk023_audit.md` §7 E2 同步改口径。
+
+#### BUG-005 空集 fail-open（已修）
+
+`check_palette` / `check_asset_names` / `check_imports` / `check_appendix_a` 在扫描集为空时 stderr 打印「空集不算通过」并 `EXIT_ARGS(2)`。实测空目录注入 → 4 项全部 exit 2。
+
+#### BUG-006 M5 靠文件名后缀（已修）
+
+`check_art_metrics.py` 的 M5 改为按 PNG 实际尺寸 `!= (16,16)` 归组，不再看文件名。
+
+#### BUG-007 run_checks 三态（已修）
+
+`STATUS_BY_CODE = {0:"PASS", 1:"FAIL", 2:"ENV"}`；ENV 不算 FAIL，但汇总以 2 退出并打印「ERROR: N 项无法判定（…）」。用户裁定 `Q4=A` 的 **BLOCKED** 同步落地：`check_art_metrics` 的 BLOCKED 不计失败，但 `run_checks` 汇总**首行强制打印「未验证 N 条」**（quiet 也打印）。实测：7 项 PASS + 未验证 1 条 + `EXIT=0`。
+
+#### BUG-008 sprite 生成器剥 uid（已修）
+
+`tools/sprite_frames_builder.gd` 的 `build(table, out_dir, *, write := false)` 默认 **dry-run**；写盘走 `_save_keep_uid()`（先读旧文本，`ResourceSaver.save` 后用 `_restore_uid_line` 把 `gd_resource` 头与每条 `ext_resource` 的 uid 写回，且必须插在 `path=` 之前）；runner 用 `RK_BUILD_WRITE=1` 才写。实测：write 后 diff 只剩 `sub_resource` 随机 id 行；dry-run 后 `data/` 0 改动。
+
+2026-11-16 重做复验（写盘模式，探针 `out/_probe_build_write.gd` → 已删）：6 个 `.tres` 全量重生成，**uid 保留 34/34**（`gd_resource` 头与每条 `ext_resource`），diff 492 行**全部**是 `sub_resource` 的随机 id（`AtlasTexture_xxxx` / `resource = SubResource(...)`），无一行属其它字段；复验后 `git checkout -- data/sprite_frames/` 还原，`git status -- data/` 为空。
+
+#### BUG-009/010/011/012 appendix_a 与 constitution（已修）
+
+- Q12 真分子（不再 len/len 自比）；Q7 na 名单抽成 `tools/appendix_a_na.txt`。
+- 日志格式检查重写：模块名全小写、`]` 后必须跟事件名或 `key=`、key 小写；删 `FORBIDDEN_PATHS` 与引号空操作；新增 autoload 注册检查（按 `res://autoload/<stem>.gd` 路径比对 `project.godot`）；`SCAN_DIRS` 补 `tools`。扫 75 文件 PASS。
+  - 2026-11-16 复查补充口径：`autoload/` 是**明确排除**而非漏项（`autoload/mcp_interaction_server.gd` 是 DSH 插件注入的 Godot 运行时单例，代码风格不属项目宪法管辖）；它的「是否被注册」由上面新增的 autoload 检查单独覆盖。若将来项目自己写 autoload 业务脚本，应改为纳入扫描。
+- 顺手修 6 个文件的违规日志（`jump_meter` → `[jump]`/`[jump_result]`、`hello.gd` → `[hello]`、`movement_test`/`scene_contract_test` → `[test] name=… result=…`、`art_full_test` → `[perf]`、`tile_palette_test` → `[verify] check=… result=…`）。
+
+#### BUG-013 docs/tools.md 口径过期（已修）
+
+脚本表补 M2/M3 缺图即 FAIL、M10 BLOCKED、M11 机器判据、M12 读签核；`--fast` 说明改为「已于 2026-11-15 删除」；退出码改三态；§4 CI 改全量；§5 新克隆自证命令去 `--fast`；新增 `tools/human_signoff.txt`、`tools/appendix_a_na.txt` 用途说明。
+
+### 3.3 批1 衍生新发现（BUG-053..060 + 072..075，均已处理；053/059 经 git 复核为初判纠错，非缺陷）
+
+| ID | 事实 | 修法 |
+|---|---|---|
+| BUG-053 | **初判错误，已撤回**：曾判「文档称入册截图已入库、但仓库里没有 `docs/evidence/` 目录」。git 复核：该文件自 HEAD `5372ca8` 起即为跟踪文件（blob `ab73c87464861dc274e423d393da19563c70b490`，worktree sha256 `6abec0cd…`，`git status --porcelain` 对该路径无输出，工作区与 HEAD 一致）。真 BUG 只是默认截图路径指向被忽略的 `out/`（BUG-001 已覆盖） | 有效部分保留：附录 A 剪影图原先只写到被忽略的 `out/verify/`，本轮新增 `docs/evidence/appendix_a_silhouettes.png`（15 654 B）入库 |
+| BUG-054 | 附录 A 的 204 处人工项没有任何机器凭据，签核与「已通过」无法对账 | 新增 `tools/human_signoff.txt`（`M12|2026-11-15|36` + Q5 59 / Q6 36 / Q9 36 / Q10 73），两个检查按数量对账 |
+| BUG-055 | 附录 B 的 M10/M11/M12 状态可能悄悄变绿（NOT_IMPLEMENTED/HUMAN 都不进 fails） | 按用户裁定新增 BLOCKED + 汇总首行「未验证 N 条」 |
+| BUG-056 | `docs/rk023_audit.md` 正文写「无 checkpoint 亮起美术」「204 处待签」，与代码和签收事实相反 | 按用户裁定 `Q6=A`：正文不动，末尾加 §7「勘误与口径修订」E1–E5 |
+| BUG-057 | `docs/rk023_audit.md` §6.5/§6.6 的复跑命令是 `run_checks.py --fast`，现已失效（argparse exit 2） | 同上 §7 E2 明示 |
+| BUG-058 | `docs/backlog.md:3` 版本记录停在 v1.18，未登记本批口径变化 | 追加 v1.19，并把 5 处「204 处人工签核待签」改为「2026-11-15 已签收」 |
+| BUG-059 | **说明性改动，非缺陷**：`docs/.gdignore` 本就存在（空文件，blob `e69de29`），Godot 早已跳过 `docs/`，证据 PNG 从未被导入 | 仅补 1 行注释说明用途（`e69de29`→`870c4e5`）；「新增 .gdignore」的说法作废 |
+| BUG-060 | **2026-11-16 复查发现的批1 漏修**：`check_art_metrics.py` 的 M12 仍从 `docs/verify/appendix_a_silhouettes.png` 取剪影图（该目录本轮已删），detail 因此打印「盲测图未入库」——门禁又一次输出假话；另有 2 处脚本注释/示例仍是旧路径（`--screenshot docs/verify/l1_art_320x180.png`、注释里的 `docs/verify.md`） | 三处改指真实入库件：`docs/evidence/appendix_a_silhouettes.png`、`docs/evidence/rk023_l1_art_320x180.png`、`docs/verify_scene.md`；实测 M12 detail 已打印 evidence 路径且不再说「未入库」 |
+| BUG-072 | **2026-11-16 A 组复查发现的文档尾巴**：`docs/backlog.md:260-265` 仍写「改了 anim_table 必须先重生成」且只给一条 `godot --headless --path . scenes/tests/sprite_frames_build.tscn`——该场景在批1 已改默认 dry-run，照文档做等于没写盘 | 复跑块拆成 dry-run 与 `RK_BUILD_WRITE=1` 两条命令，并写明「默认不写盘 / 写盘保留 uid / 失败即不落盘 / PowerShell 写法」 |
+| BUG-073 | **A 组重做时的 3 处尾巴**：① 历史文档里的 `run_checks.py --fast` 被 argparse 直接拒绝，用户看不懂；② `check_appendix_a.py` docstring 的示例仍写被忽略的 `out/verify/*`；③ `check_art_metrics.py:86` 注释仍称默认截图在 `out/` | ① 保留隐藏 `--fast`：打印「已于 2026-11-15 删除…请直接全量运行」并 `EXIT_ARGS`(2)；② 改 `--md out/appendix_a_table.md` / `--silhouette docs/evidence/appendix_a_silhouettes.png`；③ 改指 `docs/evidence/rk023_l1_art_320x180.png` 并说明 `out/` 新克隆没有副本 |
+| BUG-074 | **2026-11-16 全盘复查发现**：`check_constitution.py` 新增 autoload 注册检查后，自检项数由 8 变 9，而 `docs/backlog.md:320` 的验证表仍写「8 项全 PASS（§1/§3/§4×2/§5×2/§6/§8）」 | 改为「9 项全 PASS（§1/§3/§4×3/§5×2/§6/§8）」，并把新检查写进 `docs/tools.md` 脚本表的 constitution 行 |
+| BUG-075 | **2026-11-16 全盘复查发现，门禁 fail-open**：`tools/check_imports.py` 的 `collect()` 只取 `assets.rglob("*.png.import")`，只做「.import → PNG」单向配对。注入 `assets/tiles/temple/_probe_noimport_16x16.png`（无同名 .import）实测仍打印 `PASS: 126 个 .import 全部合规` **exit=0** —— 新 PNG 漏配 .import 会静默通过（Godot 首次用编辑器导入才补上，CI/新克隆都看不到） | 新增 `collect_pngs()` 与 `missing_import` 反向判据：每个 PNG 必须有同名 .import，缺失即 `[FAIL] … 缺少同名 .import（用 tools/mkimport.py 生成，勿手写）`；PASS/JSON 增加 PNG 覆盖数（`pngs`/`missing_import`），空集判断改「没有 .import 或没有 PNG」→ EXIT_ARGS(2)。实测：正常 126 .import / 126 PNG PASS exit 0；注入后 `127 个 PNG` → `FAIL: 1 项导入不合规（其中 1 个 PNG 缺 .import）` exit 1，全量门禁随之 `FAIL: 3 项未通过（asset_names, imports, appendix_a）` exit 1；`--root out/_empty` → exit 2 |
+
+### 3.4 B 组：数据契约（批2，未修）
+
+| ID | 事实 |
+|---|---|
+| BUG-014 | `data/player_tuning.tres` 全文只有 `[resource] script = ExtResource("1_tuning")`，14 个字段 0 落盘；数值在 `scripts/resources/player_tuning.gd:9-41` 的默认值（max_speed 90 / acceleration 900 / friction 1200 / air_acceleration 700 / max_fall_speed 420 / jump_height 56 / time_to_apex 0.35 / fall_gravity_multiplier 1.6 / coyote_time 0.10 / jump_buffer_time 0.10 / corner_correction 3.0 / denial_reason_grace 0.08 / block_enter_delay 0.06 / block_move_mult 0.35）→ 违反宪法 §5 两条（数值只来自 data、默认值留空） |
+| BUG-015 | `scripts/resources/prop_def.gd:24-34` 默认值非空（frames=1 / frame_size=16×16 / fps=10.0 / idle_fps=1.0 / debug_color 白），`data/props/goal_gate.tres` 靠默认值才跑 |
+| BUG-016 | `scripts/resources/level_segment.gd:6` `Rect2(0,0,16,16)`、`level_zone.gd:9` `Rect2(0,0,320,0)` 默认值非空 |
+| BUG-017 | `data/levels/l1_layout.tres` 8/12 字段，缺 `debug_ground/debug_step/debug_platform/debug_ceiling`（兜底在 `level_layout.gd:21-24`） |
+| BUG-018 | `data/anim_table.tres` 41 条里**没有 boss**（boss 8 条动画 4/4/5/6/4/4/8/8 = 43 帧内联在 `data/sprite_frames/boss_body_frames.tres:201/218/238/261/278/295/324/353`）→ Boss 的 SpriteFrames 无法由生成器重建，帧尺寸 64×64 / offset.y=-32 无权威记录 |
+| BUG-019 | `scripts/levels/test_room.gd:9-20` 仍 4 个 `COLOR_*` 常量 + 5 块硬编码地形；`data/levels/test_room_layout.tres` 只有 4 个字段 |
+| BUG-020 | `data/player_tuning_2026-11-09-22-00-53.tres`（acceleration=1350.0）是调参面板快照残留，零引用 |
+| BUG-021 | `scripts/levels/graybox_level.gd:482-485`：`light_fps` 若按宪法 §5 留 0，`_build_checkpoint_frames` 会除 0 |
+| BUG-022 | `docs/m1_handoff.md:78` 如实写「数值在 .gd」，与宪法 §5 冲突而未标记——批2 落盘后一并回填 |
+
+### 3.5 C 组：运行时（批3，未修）
+
+| ID | 事实 | 实测 |
+|---|---|---|
+| BUG-023 | `scripts/levels/graybox_level.gd:48` `var _checkpoint_position := Vector2.ZERO`，`:73` 只把玩家放到 `layout.player_spawn`，**从不初始化重生点** | 实机：未过首个存档点掉到 (600,400) → 重生到 **(0, 0.4)** |
+| BUG-024 | `scripts/ui/tuning_panel.gd:81` `_panel.visible = not _panel.visible` 未判空，而 `:50/:54` 提前 return 使 `_panel` 恒 null | F1 必崩（静态判定） |
+| BUG-025 | `scripts/player/player.gd:183-188` `_body_sprite.flip_h = _facing_left` 写在 `weapon_sprite` 非空分支内 → 武器层缺资源时朝向永不翻转 | 静态 |
+| BUG-026 | `scripts/camera/follow_camera.gd:17-19` 缺省 `room_width=3200 / room_height=180` 与 L1 相同 → 忘注入时静默套用 L1 尺寸 | 静态 |
+| BUG-027 | `graybox_level.gd:283` 只连 `body_entered`，无 `body_exited`，`_active_zone` 永不清零 → 回头再进同一区域不重打 `zone_enter` | 实机 E/F |
+| BUG-028 | `scripts/ui/feel_overlay.gd:22-26` 非 debug build 时 `queue_free()` 后当帧仍在树中（可能被访问） | 静态 |
+| BUG-029 | `graybox_level.gd:473-475` `if _checkpoint_count >= id: return` → 先碰 2 号再回头碰 1 号被静默忽略（依赖 id 单调） | 实机 E |
+| BUG-030 | `tests/` 复制第二份设计数值（`jump_height_test.gd:6` DESIGN_HEIGHT=56.0；`movement_test.gd:90/130/131/133`、`l1_traversal_test.gd:45`）+ 物理帧内 `child.free()` | 静态 |
+
+### 3.6 D 组：文档（批3，未修；已修的见 §3.1/§3.3）
+
+- `docs/credits.md` 28 处来源写 `out/rk0*/*.py`（`out/` 被忽略，新克隆不可复跑），而同文件 :55 的 L1 背景写 `tools/bg_gen/bg_l1.py` —— 两种口径。
+- `docs/tools.md` 只列 10 个脚本，实有 32 个（缺 `pixelize.py`、`build_sprite_frames*.gd`、`sprite_frames_builder.gd`、`graybox_dump.gd`、`level_data_check.gd`、`prop_gen/build_props.py`、`ui_gen/build_ui.py`、`bg_gen/` 14 个）。
+- `docs/audit-2026-11-12.md:21-23` 「动画 frames/fps/loop 只写在 anim_table，生成器不得手填」对 Boss 不成立（见 BUG-018）。
+- `docs/verify_scene.md:20-23` 「现成资产先抄后写」列的 `out/verify/{accept_*.gd,preview_*.gd,…}` 全在被忽略的 `out/`。
+- `docs/backlog.md:5` 「全部 57 项 + 1 可选泳道」与 `:211` 「合计 58（P0 51/P1 6/P2 1）」矛盾；版本号 v1.6 未滚动（批1 已补 v1.19，行号会漂）。
+- `data/anim_table.tres` 的 note 引用 GDD 行号漂移（`:532` 写 9.2:649，实际 GDD.md:659）。
+
+### 3.7 E 组：工具（批3，未修）
+
+- `check_art_metrics.py` `max_white_block` 按像素数选 best 却返回 side（与 docstring「最长边」不符）。
+- `sprite_frames_builder.gd` `FPS_ALLOWED=[4,6,8,10,12]` 写死、帧数不校验整除。
+- `build_sprite_frames.gd:5` 教 `--script` 方式，`build_sprite_frames_runner.gd:4` 明写该方式在 4.7 会卡住 —— 互相矛盾。
+- `recolor_tiles.py:37-43` `SLOT_MAP` 把 `0xE8B796` 与 `0xEAD4AA` 都映射到 `0xC0CBDC`（双槽塌一色）；`--check` 用 PIL 重编码比 md5（Pillow 版本敏感）。
+- `tools/bg_gen/compose_bg_mid.py:120` 以已入库成品为底板再叠（非幂等）；`hand_edits.py` 盲写像素无断言；`recover_ctex.py:1,6` 读 `.godot/imported` 且硬编码前缀 `20261114`。
+- `tools/__pycache__/check_background.cpython-312.pyc` 残留（`check_background.py` 已不存在）；`graybox_dump.gd:19` 默认写 `res://out/`；`level_data_check.gd:2` docstring 仍称「与权威表逐行比对」但实现只 load+print。
+
+---
+
+### 3.8 F 组：测试判据（批3，未修）
+
+#### BUG-076 60FPS 判据抗抖动不足
+
+**事实**：`tests/art_full_test.gd:8` docstring 写「取最小采样值 fps_min >= MIN_FPS(58)」，`:15 const MIN_FPS: int = 58`，`:90 var ok: bool = fps_min >= MIN_FPS and goal`。同一提交三次 headless 实跑：`fps_min=56 / FAIL`、`fps_min=59 / PASS`、`fps_min=60 / PASS`——首次 FAIL 时 `goal=true`、`frames=2108` 均正常，属采样抖动（headless 与桌面窗口调度差异）。该条在 2026-11-16 批2 复查中记录过（曾编号 BUG-070），批2 回档后台账丢失，本条为重新登记。
+
+**风险**：判据本身没错，但「单次最小值」把噪声当回归；M3 起战斗帧率更容易打脸，容易误判为代码回归。
+
+**建议修法（待批3 定）**：改为「重试 3 次取最好一次」或「fps_min >= 56 且 fps_avg >= 59.5」，并把采样窗口写进 docstring；`scenes/tests/scene_contract_test.tscn` 一类的快检场景不受影响。
+
+---
+
+## 4. 缺口（不是 BUG，别顺手改）
+
+| ID | 缺口 | 现状 | 归属 |
+|---|---|---|---|
+| G-01 | 敌人关卡场景 | `scenes/enemies/mossguard.tscn`、`boss.tscn` 是**预览场景**（`scripts/debug/anim_preview.gd`，position 160,150，scale 2），`weeping_idol` / `moss_crow` 无场景 | RK-022 二期 |
+| G-02 | L2 不可玩 | `scenes/levels/l2_temple.tscn` 只有 `TileMapLayer`（冷色 TileSet），无玩家/背景/脚本/终点 | M4 关卡任务 |
+| G-03 | 60 FPS 只覆盖 L1 | 证据为 L1 全正式素材窗口实测；L2/Boss 无内容化压测 | 关卡建立后补测 |
+| G-04 | ~~204 处人工签核无逐项签字~~ | **2026-11-15 已整体签收**（用户裁定 `Q5=A`），凭据 `tools/human_signoff.txt`，`docs/rk023_audit.md` §2.3 已填 | 已闭合 |
+| G-05 | 无音频 | `assets/audio/{music,sfx}` 只有 `.gitkeep`；`AudioStreamPlayer` 命中 0 处 | M3 之后 |
+| G-06 | 苔鸦 telegraph 首帧多停 1 tick（M10） | `data/anim_table.tres` 已记 `frames=3 / fps=8.0 / note 首帧多停`；`scripts/` 无落点 → M10 现为 BLOCKED | RK-022 二期 |
+| G-07 | 灰盒模式道具是纯色块 | `art_skin=false` 时 checkpoint/goal/stele 画 Polygon2D；`art_skin=true` 才贴图 | 设计如此 |
+
+---
+
+## 5. 已知裁定与红线（不要推翻）
+
+**裁定（已定，不要重新讨论）**
+
+1. 附录 B M2 判据是**石族占比 ≥70%**（`stone`），字面「A+B ≥70%」只作诊断 —— 见 `docs/style-bible.md` 附录 B 第 2 行括注与 `docs/rk023_audit.md` §1；实测石族 0.9531 / A+B 0.3230 / E 0.0000。
+2. Q7（脚底贴帧底）对 `moss_crow` 强制 `na`（飞行敌人按 center 锚定），名单在 `tools/appendix_a_na.txt`。
+3. L1/L2 用冷色图集、Boss 关保留暖橙：`scripts/resources/level_layout.gd` 的 `@export tile_palette`（缺省 `warm`）；冷色瓦片是 0 gen 派生的 `*_cold_*` 文件，**不覆盖暖色原件**。
+4. L1 贴皮用 `AtlasTexture` 加 `TextureRect` 平铺（`skin_uses_atlas` 断言），不是 `TileMapLayer`；`scenes/levels/l2_temple.tscn` 的 `collision_visibility_mode = 0` 是修过「碰撞多边形盖住美术」的结果。
+5. `docs/credits.md` §3 是历史裁定表，**不得整段删除或重排**（本会话曾误删 30 行，靠 `git checkout` 恢复）。
+6. **`Q4=A`（2026-11-15）**：门禁遇「无法判定」新增 **BLOCKED** 状态——exit 0、CI 绿，但汇总首行必须强制打印「未验证 N 项」，并登记本台账。
+7. **`Q5=A`（2026-11-15）**：204 处附录 A 人工项由用户**整体签收**，不再逐项签字。
+8. **`Q6=A`（2026-11-15）**：带日期的历史稿（审计稿、已入库 prompts 记录）**只加勘误节，正文不动**。
+9. **m00263 三条（2026-11-15）**：`player_tuning` 的 14 个数值写进 `.tres`；M2/M3 截图入库；Boss 补进 `anim_table`。
+10. 检查点重生点 = `(x - trigger_offset.x, floor_y)`（左偏 24px）是**迁移自原字面量、行为未变的有意设计**（`docs/handoff_graybox_tres.md:221` GX-06），不是 bug。
+
+**红线**
+
+- 不改 `assets/` 像素、不改 md5；发现不合规先列清单等用户裁定（宪法 §7 / §8）。
+- 不改 `docs/style-bible.md` 的阈值与 12 问正文（可补注释）。
+- gameplay 数值只来自 `data/*.tres`；脚本里不写魔数（宪法 §5）。
+- 不手改 `.import`；新增 PNG 用 `py -3.12 tools/mkimport.py` 生成配对。
+- 不 `git commit` / `push` / `reset`，除非用户明确要求。
+
+---
+
+## 6. 建议修复顺序
+
+1. **批2（B 组数据契约 + BUG-004 宪法判据）**：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 4 个色、把 Boss 43 帧补进 `anim_table`、重写 `test_room` 读 layout；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
+2. **批3（C 组运行时）**：BUG-023 重生点 → BUG-024 F1 崩溃 → BUG-025 朝向 → BUG-026 相机缺省 → BUG-027 区域退出 → BUG-029 检查点顺序 → BUG-028/030。
+3. **批3 剩余（D 文档 / E 工具）**：文档按 `Q6=A` 能改正文的只有 backlog/tools.md/README 这类活文档，历史稿只加勘误。
+4. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ 11 个 headless 回归 + 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
+
+---
+
+## 7. 一键复跑清单
+
+```powershell
+# 统一自检（全量，含附录 B；M2/M3 读 docs/evidence 入册截图，缺图即 FAIL）
+py -3.12 tools/run_checks.py
+
+# 单项
+py -3.12 tools/check_constitution.py
+py -3.12 tools/check_asset_names.py
+py -3.12 tools/check_imports.py
+py -3.12 tools/check_palette.py --strict --quiet
+py -3.12 tools/check_art_source.py --strict --quiet
+py -3.12 tools/check_appendix_a.py --quiet
+py -3.12 tools/check_appendix_a.py --md out/appendix_a_table.md
+py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x180.png
+
+# sprite_frames 只读校验（默认 dry-run；要写盘才加 RK_BUILD_WRITE=1）
+#   godot_run_headless --scene scenes/tests/sprite_frames_build.tscn
+
+# 60 FPS（需窗口）
+#   godot_run_project --scene scenes/tests/art_full_test.tscn
+# 期望：[perf] summary samples=33 fps_min=60 fps_avg=60.0 goal=true frames=2108
+
+# 11 个 headless 回归（feel_test 必须 --quit-after 120）
+#   scenes/tests/{movement,l1_traversal,scene_contract,jump_height,anim_contract,
+#                 level_data_check,tile_palette,graybox_dump,sprite_frames_build,
+#                 art_full,feel_test}.tscn
+```
+
+---
+
+## 8. 交接备注
+
+- 批1 修完的是**门禁可信度**：门禁说「过」现在意味着「真的量过」；无法判定的项显式记为 BLOCKED 并汇总打印，不再悄悄变绿。
+- `docs/rk023_audit.md` 正文保持原样，偏差集中在其 §7 勘误表（E1–E5）；读旧稿时先看那节。
+- 批2 会改动 `data/*.tres` 的数值落点，**任何依赖脚本默认值的行为都会变**（尤其 `player_tuning` 的 14 个字段）：改完必须重跑 headless 回归并与本文 §1 基线逐项对齐。
+- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；剩余问题集中在门禁、数据契约、运行时逻辑与文档一致性。
+- 若新对话修复了本文任一条，请同步更新对应行（加「已修 + 提交号 + 日期」），避免台账再次变成假话。

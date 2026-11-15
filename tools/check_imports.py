@@ -6,7 +6,9 @@
 1. ctex 文件名里的哈希 = md5("res://" + 素材相对路径)，即 Godot 的导入路径哈希；
 2. source_file 必须等于 "res://" + 素材相对路径；
 3. uid 必须存在，且全局不重复；
-4. 同名 PNG 必须存在（.import 不能是孤儿）；
+4. 配对必须双向 —— 每条 .import 必须有同名 PNG（.import 不能是孤儿），
+   且**每个 PNG 必须有同名 .import**（2026-11-16 修：此前只查单向，新 PNG 漏配
+   .import 会静默通过，Godot 首次导入时才补、门禁看不到）；
 5. 导入参数必须是 compress/mode=0（Lossless）与 mipmaps/generate=false
    （assets/README.md §4 像素素材导入口径）。
 
@@ -105,6 +107,14 @@ def collect(root: Path) -> list[Path]:
     return sorted(assets.rglob("*.png.import"))
 
 
+def collect_pngs(root: Path) -> list[Path]:
+    """assets/ 下全部 PNG；用来补上「PNG → .import」这个方向。"""
+    assets = root / ASSETS
+    if not assets.is_dir():
+        return []
+    return sorted(assets.rglob("*.png"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="check_imports.py",
@@ -123,13 +133,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"[check_imports] 找不到素材目录：{root / ASSETS}", file=sys.stderr)
         return EXIT_ARGS
 
+    imports = collect(root)
+    pngs = collect_pngs(root)
+    if not imports or not pngs:
+        print(f"[check_imports] {root / ASSETS} 下没有 .import 或没有 PNG（空集不算通过）", file=sys.stderr)
+        return EXIT_ARGS
+
     seen_uids: dict[str, list[str]] = {}
     warnings: list[str] = []
     results = []
-    for imp in collect(root):
+    for imp in imports:
         result = check_one(imp, root, seen_uids)
         warnings.extend(result["warnings"])
         results.append(result)
+
+    missing_import = [p for p in pngs if not p.with_suffix(p.suffix + ".import").is_file()]
+    for png in missing_import:
+        rel = png.relative_to(root).as_posix()
+        results.append(
+            {
+                "file": rel,
+                "ok": False,
+                "problems": ["缺少同名 .import（用 tools/mkimport.py 生成，勿手写）"],
+                "warnings": [],
+            }
+        )
 
     duplicates = {uid: files for uid, files in seen_uids.items() if len(files) > 1}
     if duplicates:
@@ -139,12 +167,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
 
     failed = [r for r in results if not r["ok"]]
-    checked = len(results) - (1 if duplicates else 0)
+    checked = len(imports)
     if args.json:
         print(
             json.dumps(
                 {
                     "checked": checked,
+                    "pngs": len(pngs),
+                    "missing_import": [p.relative_to(root).as_posix() for p in missing_import],
                     "failed": len(failed),
                     "dest_missing": len(warnings),
                     "duplicate_uids": duplicates,
@@ -157,7 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_OK if not failed else EXIT_FAIL
 
     if not args.quiet:
-        print(f"检查导入: {checked} 个 .import（{ASSETS}/ 全目录）")
+        print(f"检查导入: {checked} 个 .import / {len(pngs)} 个 PNG（{ASSETS}/ 全目录，双向配对）")
         for r in results:
             if not r["ok"]:
                 print(f"[FAIL] {r['file']}")
@@ -168,10 +198,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"提示: {len(warnings)} 个 ctex 目标暂不存在（首次用编辑器打开会自动导入）")
 
     if failed:
-        print(f"FAIL: {len(failed)} 项导入不合规")
+        tail = f"（其中 {len(missing_import)} 个 PNG 缺 .import）" if missing_import else ""
+        print(f"FAIL: {len(failed)} 项导入不合规{tail}")
         return EXIT_FAIL
 
-    print(f"PASS: {checked} 个 .import 全部合规（哈希 / source_file / uid / 参数）")
+    print(
+        f"PASS: {checked} 个 .import 与 {len(pngs)} 个 PNG 双向配对合规（哈希 / source_file / uid / 参数）"
+    )
     return EXIT_OK
 
 

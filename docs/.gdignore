@@ -1,0 +1,1 @@
+# docs/ 不放 Godot 资源：让 Godot 跳过本目录导入，避免把证据图注册进 .godot/imported。

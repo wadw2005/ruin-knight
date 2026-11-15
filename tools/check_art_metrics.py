@@ -15,20 +15,28 @@
 - 饱和度：chroma/255 = (max(R,G,B) - min(R,G,B)) / 255（RK-020 用户裁定口径，§3.6）。
 - 角色/背景明度差：合成带 y116..147 平均明度 vs 玩家待机 f0 不透明像素平均明度。
 
+状态（2026-11-15 门禁整改，用户裁定 Q4=A「看不见就不能算通过」）
+----------------------------------------------------------------
+    PASS     机器判据满足
+    FAIL     机器判据越界（退出码 1）
+    WARN     FAIL 命中 tools/art_metrics_allow.txt 的已裁定例外
+    BLOCKED  本环境无法验证（缺运行时接线 / 需人工），不影响退出码，
+             但汇总**首行强制**打印「未验证 N 项」，并且必须登记 docs/bugs.md
+
 十二项与判定
 ------------
     M1  敌人帧画布 32x32（Boss 64x64，style-bible §1 裁定）        机器（FAIL）
-    M2  主调石族面积 >=70%（截图口径，石族 = A/B + 三个过渡色）      机器（无截图 PENDING）
-    M3  强调 E 面积 <=5%（截图口径）                               机器（无截图 PENDING）
+    M2  主调石族面积 >=70%（入库截图口径，石族 = A/B + 三个过渡色）  机器（缺图即 FAIL）
+    M3  强调 E 面积 <=5%（入库截图口径）                            机器（缺图即 FAIL）
     M4  单角色用色 <=8（逐文件，另报同主体并集）                    机器（FAIL）
-    M5  单瓦片用色 <=4                                             机器（FAIL）
+    M5  单瓦片用色 <=4（按 PNG 尺寸 16x16 认单瓦片，图集不判）       机器（FAIL）
     M6  白色连续面积 <=4 px（4 邻接连通块）                         机器（FAIL）
     M7  角色/背景明度差 >=20%                                      机器（FAIL）
     M8  背景危险色 32x32 分块 = 0                                  机器（FAIL）
     M9  背景层次「远层平均饱和度最低」（RK-020 裁定替代对比度降 10%） 机器（FAIL）
-    M10 苔鸦 telegraph 首帧多停 1 tick（数据/运行时）               记录（运行时未实现不 FAIL）
-    M11 检查点亮起 3 帧@10fps                                      记录（未实现不 FAIL）
-    M12 剪影识别 2 秒                                              人工（HUMAN）
+    M10 苔鸦 telegraph 首帧多停 1 tick：数据取自 anim_table.telegraph  数据 FAIL / 无运行时 BLOCKED
+    M11 检查点亮起 3 帧@10fps：data/props/checkpoint_pillar.tres + 运行时 play("light")  机器（FAIL）
+    M12 剪影识别 2 秒：读 tools/human_signoff.txt                      已签 PASS / 未签 BLOCKED
 
 白名单：tools/art_metrics_allow.txt，行格式  M4 <路径或通配> 理由，
 命中的 FAIL 降级为 WARN（只用于已裁定的例外，不用于掩盖新问题）。
@@ -36,9 +44,9 @@
 用法:
     python tools/check_art_metrics.py
     python tools/check_art_metrics.py --json
-    python tools/check_art_metrics.py --screenshot out/verify/rk023_l1_art.png
+    python tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x180.png
 
-退出码: 0 = 无 FAIL; 1 = 有 FAIL; 2 = 参数或环境错误。
+退出码: 0 = 无 FAIL（可能含 BLOCKED）; 1 = 有 FAIL; 2 = 参数或环境错误。
 """
 from __future__ import annotations
 
@@ -53,7 +61,7 @@ from typing import Sequence
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from check_asset_names import SHEET, collect, png_size  # noqa: E402
-from pixelize import load_rgba  # noqa: E402
+from pixelize import PixelizeError, load_rgba  # noqa: E402
 
 import numpy as np  # noqa: E402
 
@@ -75,7 +83,12 @@ BG_SETS = (
 )
 PLAYER_IDLE = "assets/sprites/player/player_idle_sheet_4f_32x32.png"
 FRAME_CANVAS = {"boss": (64, 64)}   # 其余敌人 32x32
-DEFAULT_SCREENSHOT = "out/verify/rk023_l1_art.png"
+# 量测口径 = 入库截图 docs/evidence/rk023_l1_art_320x180.png（out/ 被 .gitignore，新克隆里没有副本，不能作为口径）。
+DEFAULT_SCREENSHOT = "docs/evidence/rk023_l1_art_320x180.png"
+SIGN_OFF_FILE = "tools/human_signoff.txt"
+ANIM_TABLE = "data/anim_table.tres"
+CHECKPOINT_PROP = "data/props/checkpoint_pillar.tres"
+SHOT_SIZE = (320, 180)          # M2/M3 量测口径固定 320x180（style-bible §1 基础分辨率）
 
 
 def lum01(rgb: np.ndarray) -> np.ndarray:
@@ -193,15 +206,69 @@ def parse_allow(root: Path) -> list[tuple[str, str, str]]:
     return entries
 
 
+def parse_anim_entries(path: Path) -> dict[tuple[str, str], dict[str, str]]:
+    """读 anim_table.tres 的 sub_resource 条目，键为 (subject, state)。"""
+    entries: dict[tuple[str, str], dict[str, str]] = {}
+    if not path.is_file():
+        return entries
+    text = path.read_text(encoding="utf-8")
+    for block in re.split(r"(?=\[sub_resource )", text):
+        if "subject =" not in block:
+            continue
+        fields = {
+            key: value.strip().strip('"')
+            for key, value in re.findall(
+                r"^(subject|layer|state|frames|fps|loop|anchor|note) = (.+)$", block, re.M
+            )
+        }
+        if "subject" in fields and "state" in fields:
+            entries[(fields["subject"], fields["state"])] = fields
+    return entries
+
+
+def parse_prop_fields(path: Path) -> dict[str, str]:
+    """读 prop_def .tres 的顶层字段与贴图路径。"""
+    fields: dict[str, str] = {}
+    if not path.is_file():
+        return fields
+    text = path.read_text(encoding="utf-8")
+    for key, value in re.findall(
+        r"^(frames|fps|loop|frame_size|texture) = (.+)$", text, re.M
+    ):
+        fields[key] = value.strip()
+    tex = re.search(r'\[ext_resource type="Texture2D" path="res://([^"]+)"', text)
+    if tex:
+        fields["texture_path"] = tex.group(1)
+    return fields
+
+
+def read_signoffs(root: Path) -> dict[str, dict[str, str]]:
+    """读 tools/human_signoff.txt：每行 `键 | 日期 | 说明`（键如 M12 / Q5 / Q6 / Q9 / Q10）。"""
+    path = root / SIGN_OFF_FILE
+    out: dict[str, dict[str, str]] = {}
+    if not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) < 3:
+            continue
+        count = parts[2] if len(parts) >= 4 and parts[2].isdigit() else ""
+        note = parts[3] if len(parts) >= 4 and parts[2].isdigit() else parts[2]
+        out[parts[0]] = {"date": parts[1], "count": count, "note": note}
+    return out
+
+
 def measure(root: Path, screenshot: str) -> dict:
     assets = root / "assets"
     files = collect(assets)
     results: list[dict] = []
 
-    def add(metric: str, path: str, ok: bool, detail: str, pending: bool = False) -> None:
-        if pending:
-            status = "PENDING"
-        else:
+    def add(metric: str, path: str, ok: bool, detail: str, status: str = "") -> None:
+        """ok 只决定 PASS/FAIL；BLOCKED 必须显式传 status 并写清 why。"""
+        if not status:
             status = "PASS" if ok else "FAIL"
         results.append({"metric": metric, "path": path, "status": status, "detail": detail})
 
@@ -236,8 +303,8 @@ def measure(root: Path, screenshot: str) -> dict:
         rel = path.relative_to(root)
         if rel.parts[:2] != ("assets", "tiles"):
             continue
-        if not rel.stem.endswith("_16x16"):
-            continue        # 图集（atlas）是拼合图，不按单瓦片色数判
+        if png_size(path) != (16, 16):
+            continue        # 图集（atlas）是拼合图，按 PNG 实际尺寸认单瓦片，不靠文件名后缀
         img = load_rgba(path)
         opaque = img[:, :, 3] == 255
         rgb = img[:, :, :3][opaque]
@@ -250,10 +317,26 @@ def measure(root: Path, screenshot: str) -> dict:
         side, count = max_white_block(load_rgba(path))
         add("M6", rel.as_posix(), count <= 4, f"最大纯白块 {side}px/{count} px")
 
-    # M2/M3 截图口径
+    # M2/M3 截图口径（RK-023 裁定：截图必须入库；缺图或缺尺寸即 FAIL，不再 PENDING 放行）
     shot_path = Path(screenshot) if screenshot else root / DEFAULT_SCREENSHOT
+    shot = None
     if shot_path.is_file():
         shot = load_rgba(shot_path)
+    shot_why = ""
+    if shot is None:
+        shot_why = (
+            f"缺入库截图 {shot_path.as_posix()}：M2/M3 口径要求 320x180 实机截图入库"
+            "（out/ 被 .gitignore，不能作为量测来源）"
+        )
+    elif (shot.shape[1], shot.shape[0]) != SHOT_SIZE:
+        shot_why = (
+            f"截图尺寸 {shot.shape[1]}x{shot.shape[0]} 不等于量测口径 "
+            f"{SHOT_SIZE[0]}x{SHOT_SIZE[1]}"
+        )
+    if shot_why:
+        add("M2", shot_path.as_posix(), False, shot_why)
+        add("M3", shot_path.as_posix(), False, shot_why)
+    else:
         ab = ratio_of(shot, [A_COLOR, B_COLOR])
         stone = ratio_of(shot, STONE)
         moss = ratio_of(shot, MOSS)
@@ -261,11 +344,8 @@ def measure(root: Path, screenshot: str) -> dict:
         # RK-023 裁定（§2.2 A/B 是石族的两个代表色）：实机截图按石族统计主调面积，
         # 过渡色 #c0cbdc / #5a6988 / #262b44 一并计入；A+B 仍打印为诊断值。
         add("M2", shot_path.as_posix(), stone >= 0.70,
-            f"石族 {stone:.4f}（A+B {ab:.4f}，苔族 {moss:.4f}）")
+            f"石族 {stone:.4f}（A+B {ab:.4f}，苔族 {moss:.4f}，图 {shot_path.name}）")
         add("M3", shot_path.as_posix(), e_ratio <= 0.05, f"E {e_ratio:.4f}")
-    else:
-        add("M2", str(shot_path), True, "无截图，待步骤 5 实测", pending=True)
-        add("M3", str(shot_path), True, "无截图，待步骤 5 实测", pending=True)
 
     # M7 明度差 / M8 危险色 / M9 层次饱和度
     player_l = player_idle_lum(root)
@@ -285,53 +365,96 @@ def measure(root: Path, screenshot: str) -> dict:
         order = " < ".join(f"{layer} {sats[layer]:.4f}" for layer in ("far", "mid", "near"))
         add("M9", f"{directory}（分层）", sats["far"] < sats["mid"] and sats["far"] < sats["near"], f"饱和度 {order}")
 
-    # M10 telegraph 数据 + 运行时
-    table = (root / "data" / "anim_table.tres").read_text(encoding="utf-8")
-    block = re.search(r'\[sub_resource type="Resource" id="Resource_mctelegr"\](.*?)\n\n', table, re.S)
-    body = block.group(1) if block else ""
-    frames = re.search(r"frames = (\d+)", body)
-    fps = re.search(r"fps = ([\d.]+)", body)
-    hold_note = "首帧多停 1 tick" in body
-    runtime_hits = []
+    # M10 苔鸦 telegraph 首帧多停 1 tick（数据取 anim_table，运行时属 M3 敌人 AI）
+    entries = parse_anim_entries(root / ANIM_TABLE)
+    crow = entries.get(("moss_crow", "telegraph"))
     scripts = root / "scripts"
+    runtime_hits = []
     if scripts.is_dir():
-        runtime_hits = [p.as_posix() for p in scripts.rglob("*.gd") if "telegraph" in p.read_text(encoding="utf-8", errors="ignore")]
+        runtime_hits = [
+            hit.as_posix()
+            for hit in scripts.rglob("*.gd")
+            if "telegraph" in hit.read_text(encoding="utf-8", errors="ignore")
+        ]
+    if crow is None:
+        add("M10", "moss_crow/telegraph", False, f"{ANIM_TABLE} 无 moss_crow/telegraph 条目")
+    else:
+        frames_txt = crow.get("frames", "?")
+        fps_txt = crow.get("fps", "?")
+        hold_ok = "首帧多停 1 tick" in crow.get("note", "")
+        try:
+            fps_val = float(fps_txt)
+        except ValueError:
+            fps_val = -1.0
+        data_ok = hold_ok and frames_txt.isdigit() and int(frames_txt) >= 2 and fps_val in (4.0, 6.0, 8.0, 10.0, 12.0)
+        detail = (
+            f"数据 frames={frames_txt} fps={fps_txt} loop={crow.get('loop', '?')}"
+            f"，note 含首帧多停={'是' if hold_ok else '否'}；运行时命中 {len(runtime_hits)} 处"
+        )
+        if not data_ok:
+            add("M10", "moss_crow/telegraph", False, detail + "；数据不满足 telegraph 前提（frames>=2 且 fps 合规且 note 写首帧停）")
+        elif runtime_hits:
+            add("M10", "moss_crow/telegraph", True, detail)
+        else:
+            add(
+                "M10",
+                "moss_crow/telegraph",
+                True,
+                detail + "；运行时未接线：苔鸦无场景，talk/telegraph 属 M3 敌人 AI（G-06）",
+                status="BLOCKED",
+            )
+
+    # M11 检查点亮起 3 帧 @10fps（数据 + 素材几何 + 运行时接线）
+    prop = parse_prop_fields(root / CHECKPOINT_PROP)
+    tex_rel = prop.get("texture_path", "")
+    png_detail = "缺 " + CHECKPOINT_PROP
+    png_ok = False
+    if tex_rel:
+        png_path = root / tex_rel
+        if png_path.is_file():
+            width, height = png_size(png_path)
+            frames_txt = prop.get("frames", "0")
+            match = re.match(r"Vector2i\((\d+), (\d+)\)", prop.get("frame_size", ""))
+            frame_w, frame_h = (int(match.group(1)), int(match.group(2))) if match else (0, 0)
+            png_ok = (
+                frames_txt.isdigit()
+                and int(frames_txt) == 3
+                and frame_w > 0
+                and width == 3 * frame_w
+                and height == frame_h
+            )
+            png_detail = f"{tex_rel} {width}x{height}，frames={frames_txt} frame_size={prop.get('frame_size', '?')}"
+        else:
+            png_detail = f"缺素材 {tex_rel}"
+    fps_ok = prop.get("fps", "") in {"10", "10.0"}
+    loop_ok = prop.get("loop", "") == "false"
+    level_gd = (root / "scripts/levels/graybox_level.gd").read_text(encoding="utf-8")
+    runtime_ok = "_build_checkpoint_frames" in level_gd and 'play("light")' in level_gd
     detail = (
-        f"数据 frames={frames.group(1) if frames else '?'}"
-        f" fps={fps.group(1) if fps else '?'}"
-        f"，note 含首帧多停={'是' if hold_note else '否'}；运行时命中 {len(runtime_hits)} 处"
-        + ("（moss_crow 无场景，RK-022 二期）" if not runtime_hits else "")
+        f"{png_detail}；fps={prop.get('fps', '?')} loop={prop.get('loop', '?')}"
+        f"；运行时 {'已接线' if runtime_ok else '未接线'}（graybox_level.gd play(\"light\")）"
     )
-    results.append({"metric": "M10", "path": "moss_crow/telegraph", "status": "NOT_IMPLEMENTED", "detail": detail})
+    add("M11", "data/props/checkpoint_pillar.tres", png_ok and fps_ok and loop_ok and runtime_ok, detail)
 
-    # M11 检查点亮起帧
-    checkpoint_art = [p.as_posix() for p in files if "checkpoint" in p.stem]
-    results.append(
-        {
-            "metric": "M11",
-            "path": "scripts/levels/graybox_level.gd",
-            "status": "NOT_IMPLEMENTED",
-            "detail": (
-                "检查点为 Polygon2D 变色，assets/ 无 checkpoint 美术帧，3f@10fps 未实现（待素材任务）"
-                if not checkpoint_art
-                else f"已有 checkpoint 素材 {len(checkpoint_art)} 张，需接帧动画并逐帧计时"
-            ),
-        }
-    )
-
-    # M12 人工
-    results.append(
-        {
-            "metric": "M12",
-            "path": "art_source/prompts + out/verify/appendix_a_silhouettes.png",
-            "status": "HUMAN",
-            "detail": "填黑剪影盲测 2 秒，需人工签核",
-        }
-    )
+    # M12 剪影盲测（人工签核，读 tools/human_signoff.txt）
+    signs = read_signoffs(root)
+    sil = root / "docs" / "evidence" / "appendix_a_silhouettes.png"
+    sil_note = f"盲测图 {sil.as_posix()}" if sil.is_file() else f"盲测图未入库（{sil.as_posix()}）"
+    signed = signs.get("M12")
+    if signed:
+        add("M12", sil.as_posix(), True, f"已签收 {signed['date']}：{signed['note']}；{sil_note}")
+    else:
+        add(
+            "M12",
+            sil.as_posix(),
+            True,
+            f"需人工签核 2 秒剪影盲测（Q9 同批 36 处）；{sil_note}；签收后写入 {SIGN_OFF_FILE}",
+            status="BLOCKED",
+        )
 
     allow = parse_allow(root)
     for r in results:
-        if r["status"] != "FAIL":
+        if r["status"] != "FAIL":   # 白名单只能降 FAIL；BLOCKED 必须靠补验证关掉
             continue
         for metric, pattern, reason in allow:
             if r["metric"] == metric and fnmatch.fnmatch(r["path"], pattern):
@@ -344,6 +467,7 @@ def measure(root: Path, screenshot: str) -> dict:
         "player_lum": round(player_l, 4),
         "results": results,
         "union_colors": {k: len(v) for k, v in sorted(unions.items())},
+        "blocked": [r["metric"] for r in results if r["status"] == "BLOCKED"],
     }
 
 
@@ -374,13 +498,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     except FileNotFoundError as exc:
         print(f"[check_art_metrics] 缺文件：{exc}", file=sys.stderr)
         return EXIT_ARGS
+    except (OSError, PixelizeError) as exc:
+        # 素材读不出来是环境问题（exit 2），不能裸抛 Python 栈
+        print(f"[check_art_metrics] 读取素材失败：{exc}", file=sys.stderr)
+        return EXIT_ARGS
 
     fails = [r for r in payload["results"] if r["status"] == "FAIL"]
     warns = [r for r in payload["results"] if r["status"] == "WARN"]
+    blocked = [r for r in payload["results"] if r["status"] == "BLOCKED"]
+    blocked_line = ""
+    if blocked:
+        names = "、".join(sorted({r["metric"] for r in blocked}, key=lambda m: int(m[1:])))
+        blocked_line = (
+            f"未验证 {len(blocked)} 条：{names}"
+            "（BLOCKED：本环境无法判定，退出码不受影响，但必须登记 docs/bugs.md）"
+        )
 
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return EXIT_OK if not fails else EXIT_FAIL
+
+    # 汇总首行强制打印「未验证 N 条」（用户裁定 Q4=A），quiet 模式同样打印
+    if blocked_line:
+        print(blocked_line)
 
     if not args.quiet:
         print(f"检查附录 B（十二项初值）：{payload['checked']} 条量测，玩家待机 L={payload['player_lum']}")
@@ -392,14 +532,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 suffix = f"（白名单：{r.get('allow','')}）" if r["status"] == "WARN" else ""
                 print(f"[{r['status']} {metric}] {r['path']}：{r['detail']}{suffix}")
         for r in payload["results"]:
-            if r["status"] in ("PENDING", "NOT_IMPLEMENTED", "HUMAN"):
-                print(f"[{r['status']} {r['metric']}] {r['path']}：{r['detail']}")
+            if r["status"] == "BLOCKED":
+                print(f"[BLOCKED {r['metric']}] {r['path']}：{r['detail']}")
         print("同主体并集色数：" + "，".join(f"{k} {v}" for k, v in payload["union_colors"].items()))
 
     if fails:
-        print(f"FAIL: {len(fails)} 条初值越界（WARN {len(warns)} 条为已裁定例外）")
+        print(f"FAIL: {len(fails)} 条初值越界（WARN {len(warns)} 条为已裁定例外，BLOCKED {len(blocked)} 条未验证）")
         return EXIT_FAIL
-    print(f"PASS: 附录 B 量化项全部在初值内（WARN {len(warns)}，PENDING/未实现/人工项见上）")
+    print(f"PASS: 附录 B 量化项全部在初值内（WARN {len(warns)}，BLOCKED {len(blocked)}）")
     return EXIT_OK
 
 

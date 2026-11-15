@@ -2,8 +2,13 @@ extends RefCounted
 ## RK-022：把 data/anim_table.tres 生成为 SpriteFrames 资源（data/sprite_frames/*.tres）。
 ## 为什么生成而不是手写：帧数/帧率只有一个来源（anim_table），手写 .tres 会出现
 ## 「表改了、SpriteFrames 没跟上」的静默漂移。生成产物不要手改，改表后重跑本脚本。
-## 用法：godot --headless --path . --script tools/build_sprite_frames.gd
-##       （或从场景调用 build()，见 out/rk016/run_build_sprite_frames.tscn）
+## 用法：godot --headless --path . --script tools/build_sprite_frames.gd（write=true，真落盘）
+##       godot --headless --path . scenes/tests/sprite_frames_build.tscn（默认 dry-run，只校验不写盘）
+## **默认 dry-run**：2026-11-15 实测发现「跑一次生成器就改写 4 个 .tres 并剥掉全部 uid」，
+## 把生成脚本放进门禁/回归会静默污染工作区，所以写盘必须显式 write=true。
+## 写盘时先 load 已存在的 .tres 再原地覆盖，并在保存后把 gd_resource 头与每条 ext_resource 的
+## uid 写回去（ResourceSaver 在无编辑器导入缓存时不写 uid）。**剩下的已知差异**：Godot 为
+## sub_resource 重新生成的随机 id（AtlasTexture_xxxx），语义等价、不被外部引用，属预期噪声。
 
 const AnimTableRes = preload("res://scripts/resources/anim_table.gd")
 const TABLE_PATH := "res://data/anim_table.tres"
@@ -14,7 +19,7 @@ const FPS_ALLOWED: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0]
 ## 生成全部 SpriteFrames。返回 { ok, files: {key: path}, counts: {key: anim数}, errors: [] }
 ## **失败即不落盘**：先全量校验、再统一保存，任一条目非法时一个文件都不写，
 ## 避免「表里有 11 个动画、产物只剩 10 个」这种静默残缺（2026-11-12 负向测试发现）。
-func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR) -> Dictionary:
+func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR, write: bool = false) -> Dictionary:
 	var errors: Array[String] = []
 	var files: Dictionary = {}
 	var counts: Dictionary = {}
@@ -93,10 +98,103 @@ func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR) -> Dictio
 
 	for key: String in order:
 		var path: String = out_dir + key.replace("/", "_") + "_frames.tres"
-		var save_err: int = ResourceSaver.save(frames_by_key[key], path)
+		if not write:
+			files[key] = path
+			continue
+		var frames: SpriteFrames = frames_by_key[key]
+		# 原地覆盖已存在的资源：新建对象直接 save 会让 .tres 丢掉 uid（实测 35 行 diff）
+		if ResourceLoader.exists(path):
+			var existing: SpriteFrames = load(path) as SpriteFrames
+			if existing != null:
+				_overwrite(existing, frames)
+				frames = existing
+		var save_err: int = _save_keep_uid(path, frames)
 		if save_err != OK:
 			errors.append("save_failed %s err=%d" % [path, save_err])
 			continue
 		files[key] = path
 
 	return {"ok": errors.is_empty(), "files": files, "counts": counts, "errors": errors}
+
+
+## 保存并恢复 uid 属性。
+## Godot 的 ResourceSaver.save 在无编辑器导入缓存时不会写 uid（实测 gd_resource 头与
+## 每条 ext_resource 的 uid 全被剥掉），所以先记下旧文件的 uid，落盘后按 path 写回去。
+func _save_keep_uid(path: String, frames: SpriteFrames) -> int:
+	var prev_text: String = FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	var prev_uids: Dictionary = _read_ext_uids(prev_text)
+	var prev_header: String = _read_header_uid(prev_text)
+	var err: int = ResourceSaver.save(frames, path)
+	if err != OK:
+		return err
+	if prev_uids.is_empty() and prev_header.is_empty():
+		return OK
+	var fresh_text: String = FileAccess.get_file_as_string(path)
+	var lines: PackedStringArray = fresh_text.split("\n")
+	for i: int in range(lines.size()):
+		lines[i] = _restore_uid_line(lines[i], prev_uids, prev_header)
+	var out: String = "\n".join(lines)
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_string(out)
+	f.close()
+	return OK
+
+
+func _read_ext_uids(text: String) -> Dictionary:
+	var out: Dictionary = {}
+	var re_path := RegEx.new()
+	re_path.compile("path=\"(?<p>[^\"]+)\"")
+	var re_uid := RegEx.new()
+	re_uid.compile("uid=\"(?<u>uid://[a-z0-9]+)\"")
+	for line: String in text.split("\n"):
+		if not line.begins_with("[ext_resource"):
+			continue
+		var m_path: RegExMatch = re_path.search(line)
+		var m_uid: RegExMatch = re_uid.search(line)
+		if m_path != null and m_uid != null:
+			out[m_path.get_string("p")] = m_uid.get_string("u")
+	return out
+
+
+func _read_header_uid(text: String) -> String:
+	var re := RegEx.new()
+	re.compile("uid=\"(?<u>uid://[a-z0-9]+)\"")
+	for line: String in text.split("\n"):
+		if line.begins_with("[gd_resource"):
+			var m: RegExMatch = re.search(line)
+			return m.get_string("u") if m != null else ""
+	return ""
+
+
+func _restore_uid_line(line: String, ext_uids: Dictionary, header_uid: String) -> String:
+	if not line.ends_with("]") or line.contains("uid=\""):
+		return line
+	if line.begins_with("[gd_resource") and not header_uid.is_empty():
+		return line.substr(0, line.length() - 1) + " uid=\"%s\"]" % header_uid
+	if not line.begins_with("[ext_resource"):
+		return line
+	var re_path := RegEx.new()
+	re_path.compile("path=\"(?<p>[^\"]+)\"")
+	var m: RegExMatch = re_path.search(line)
+	if m == null:
+		return line
+	var uid: String = str(ext_uids.get(m.get_string("p"), ""))
+	if uid.is_empty():
+		return line
+	# Godot 的规范顺序是 type= / uid= / path= / id=，uid 必须插在 path 之前，否则整行都算改动
+	var path_attr: String = "path=\"%s\"" % m.get_string("p")
+	return line.replace(path_attr, "uid=\"%s\" %s" % [uid, path_attr])
+
+
+## 把 src 的全部动画搬进 dst（清空后逐条重建），保持 dst 的资源身份不变。
+func _overwrite(dst: SpriteFrames, src: SpriteFrames) -> void:
+	for anim: StringName in dst.get_animation_names():
+		dst.remove_animation(anim)
+	for anim: StringName in src.get_animation_names():
+		dst.add_animation(anim)
+		dst.set_animation_speed(anim, src.get_animation_speed(anim))
+		dst.set_animation_loop(anim, src.get_animation_loop(anim))
+		for i: int in range(src.get_frame_count(anim)):
+			dst.add_frame(anim, src.get_frame_texture(anim, i))

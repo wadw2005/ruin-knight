@@ -25,8 +25,8 @@
 用法:
     python tools/check_appendix_a.py
     python tools/check_appendix_a.py --json
-    python tools/check_appendix_a.py --md out/verify/appendix_a_table.md
-    python tools/check_appendix_a.py --silhouette out/verify/appendix_a_silhouettes.png
+    python tools/check_appendix_a.py --md out/appendix_a_table.md
+    python tools/check_appendix_a.py --silhouette docs/evidence/appendix_a_silhouettes.png
 
 退出码: 0 = 机器项无「否」; 1 = 有机器项不通过; 2 = 参数或环境错误。
 """
@@ -50,10 +50,12 @@ from check_asset_names import (  # noqa: E402
     png_size,
 )
 from check_palette import check_one as palette_check_one, is_outline_exempt  # noqa: E402
-from pixelize import default_palette_path, load_palette, load_rgba  # noqa: E402
+from pixelize import PixelizeError, default_palette_path, load_palette, load_rgba  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 EXIT_OK, EXIT_FAIL, EXIT_ARGS = 0, 1, 2
+SIGN_OFF_FILE = "tools/human_signoff.txt"
+NA_FILE = "tools/appendix_a_na.txt"
 OUTLINE = (0x18, 0x14, 0x25)
 CREDITS_CHAR = "是"
 CREDITS_PENDING = "否"
@@ -104,6 +106,54 @@ def applicable(kind: str, q: int) -> str:
     if kind == "fx":
         return "human" if q == 10 else "na"
     return "na"
+
+
+def parse_na(root: Path) -> list[tuple[int, str, str]]:
+    """读 tools/appendix_a_na.txt：每行 `<问题号> <路径通配> <理由>`。
+
+    把「不适用」的裁定从脚本硬编码挪到数据文件，新增飞行单位/特殊主体不再改代码。
+    """
+    path = root / NA_FILE
+    rules: list[tuple[int, str, str]] = []
+    if not path.is_file():
+        return rules
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 2)
+        if len(parts) < 3 or not parts[0].startswith("Q") or not parts[0][1:].isdigit():
+            continue
+        rules.append((int(parts[0][1:]), parts[1], parts[2]))
+    return rules
+
+
+def na_reason(rules: list[tuple[int, str, str]], rel: Path, q: int) -> str:
+    """命中裁定表则返回理由，未命中返回空串。"""
+    rel_posix = rel.as_posix()
+    for rule_q, pattern, reason in rules:
+        if rule_q == q and fnmatch.fnmatch(rel_posix, pattern):
+            return reason
+    return ""
+
+
+def read_signoffs(root: Path) -> dict[str, dict[str, str]]:
+    """读 tools/human_signoff.txt：`键 | 日期 | 已签数量 | 说明`。"""
+    path = root / SIGN_OFF_FILE
+    out: dict[str, dict[str, str]] = {}
+    if not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) < 3:
+            continue
+        count = parts[2] if len(parts) >= 4 and parts[2].isdigit() else ""
+        note = parts[3] if len(parts) >= 4 and parts[2].isdigit() else parts[2]
+        out[parts[0]] = {"date": parts[1], "count": count, "note": note}
+    return out
 
 
 def expand_braces(pattern: str) -> list[str]:
@@ -198,6 +248,7 @@ def evaluate(
     root: Path,
     palette,
     sources: Sources,
+    na_rules: list[tuple[int, str, str]] | None = None,
 ) -> dict:
     rel = path.relative_to(root)
     kind = kind_of(rel)
@@ -239,17 +290,17 @@ def evaluate(
         if stats["outline_gaps"]:
             notes[4] = f"外轮廓缺口 {stats['outline_gaps']} px"
 
-    if applicable(kind, 7) == "machine":
+    forced_na = na_reason(na_rules or [], rel, 7)
+    if forced_na:
+        answers[7] = "na"
+        notes[7] = forced_na
+    elif applicable(kind, 7) == "machine":
         frames = int(sheet["n"]) if sheet else 1
         fw = width // frames if frames else width
         bottoms = frame_bottoms(img, fw, frames)
         bad = [b for b in bottoms if b != height - 1]
-        if "moss_crow" in rel.parts:
-            answers[7] = "na"
-            notes[7] = f"飞行敌人 center 锚定，底行 {sorted(set(bottoms))}（不贴帧底）"
-        else:
-            answers[7] = "yes" if not bad else "no"
-            notes[7] = f"底行 {sorted(set(bottoms))}，帧高 {height}"
+        answers[7] = "yes" if not bad else "no"
+        notes[7] = f"底行 {sorted(set(bottoms))}，帧高 {height}"
     else:
         answers[7] = "na"
 
@@ -368,13 +419,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         palette = load_palette(default_palette_path())
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, PixelizeError) as exc:
         print(f"[check_appendix_a] 无法加载色板：{exc}", file=sys.stderr)
         return EXIT_ARGS
 
     sources = Sources(root)
     files = collect(assets)
-    results = [evaluate(path, root, palette, sources) for path in files]
+    if not files:
+        print(f"[check_appendix_a] {assets} 下没有 PNG：空集不算通过", file=sys.stderr)
+        return EXIT_ARGS
+    na_rules = parse_na(root)
+    results = [evaluate(path, root, palette, sources, na_rules) for path in files]
 
     machine_fail = [
         r for r in results
@@ -385,6 +440,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         for q in QUESTIONS:
             if r["answers"][str(q)] == "no":
                 by_question[q] = by_question.get(q, 0) + 1
+
+    # 人工项按「问题号」计数，再与 tools/human_signoff.txt 的已签数量对账：
+    # 签核当时的条目数被冻结，素材增加后新增条目自动重新变成待签，旧签核不被放大。
+    signs = read_signoffs(root)
+    human_by_q: dict[int, int] = {}
+    for r in results:
+        for q in (5, 6, 9, 10):
+            if r["answers"][str(q)] == "human":
+                human_by_q[q] = human_by_q.get(q, 0) + 1
+    human_total = sum(human_by_q.values())
+    human_left = 0
+    unsigned: list[str] = []
+    for q in (5, 6, 9, 10):
+        current = human_by_q.get(q, 0)
+        signed = signs.get(f"Q{q}")
+        done = int(signed["count"]) if signed and signed["count"] else 0
+        if done < current:
+            human_left += current - done
+            unsigned.append(f"Q{q} {current - done} 处")
+    pending_line = ""
+    if human_left:
+        pending_line = (
+            f"未验证 {len(unsigned)} 类人工项：{'、'.join(unsigned)}"
+            f"（合计 {human_left} 处待签，签收后写入 {SIGN_OFF_FILE}）"
+        )
 
     if args.md:
         out = Path(args.md)
@@ -403,6 +483,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "checked": len(results),
                     "machine_failed": len(machine_fail),
                     "by_question": by_question,
+                    "human_total": human_total,
+                    "human_left": human_left,
+                    "sign_offs": signs,
                     "results": results,
                 },
                 ensure_ascii=False,
@@ -410,6 +493,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         )
         return EXIT_OK if not machine_fail else EXIT_FAIL
+
+    # 汇总首行强制打印「未验证」（用户裁定 Q4=A），quiet 模式同样打印
+    if pending_line:
+        print(pending_line)
 
     if not args.quiet:
         print(f"检查附录 A（十二问）：{len(results)} 张资产")
@@ -421,16 +508,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if r["answers"][str(q)] == "no" and q != 12:
                     print(f"[FAIL Q{q}] {r['file']}：{r['notes'].get(str(q), '')}")
 
-    human_left = sum(
-        1 for r in results for v in r["answers"].values() if v == "human"
-    )
     if machine_fail:
         detail = "，".join(f"Q{q} {by_question[q]} 张" for q in sorted(by_question))
         print(f"FAIL: {len(machine_fail)}/{len(results)} 张有机器项不通过（{detail}）")
         return EXIT_FAIL
+    q12_recorded = sum(1 for r in results if r["answers"]["12"] == "yes")
+    if human_left:
+        human_tail = f"人工签核 {human_left}/{human_total} 处待签（Q5/Q6/Q9/Q10）"
+    else:
+        dates = "、".join(
+            f"Q{q} {signs[f'Q{q}']['date']}" for q in (5, 6, 9, 10) if f"Q{q}" in signs
+        )
+        human_tail = f"人工签核 {human_total}/{human_total} 处已签收（{dates}，见 {SIGN_OFF_FILE}）"
     print(
-        f"PASS: {len(results)} 张机器项无「否」（Q12 来源已记录 {len(results)}/{len(results)}）；"
-        f"人工签核项 {human_left} 处待签（Q5/Q6/Q9/Q10）"
+        f"PASS: {len(results)} 张机器项无「否」"
+        f"（Q12 来源已记录 {q12_recorded}/{len(results)}）；{human_tail}"
     )
     return EXIT_OK
 

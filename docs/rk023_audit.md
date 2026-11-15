@@ -26,8 +26,9 @@
 
 入册截图身份：`docs/evidence/rk023_l1_art_320x180.png`，10 811 字节，
 sha256 `6abec0cd57ca0970d23bbc2a8c25db719c770c41c8e430657939c7bd7fb8f9bf`
-（与运行时副本 `out/verify/rk023_l1_art.png` 逐字节相同）。量测脚本默认读 `out/verify/rk023_l1_art.png`，
-两者同源，任取其一都能复现下表数值。
+（与运行时副本 `out/verify/rk023_l1_art.png` 逐字节相同）。量测脚本**默认读入册件本身**
+`docs/evidence/rk023_l1_art_320x180.png`（2026-11-15 修订：此前默认读被 gitignore 的
+`out/verify/rk023_l1_art.png`，新克隆必然缺图），两者同源，任取其一都能复现下表数值。
 
 画面主色构成（320×180 口径，逐色占比）：
 
@@ -92,7 +93,7 @@ Get-FileHash docs/evidence/rk023_l1_art_320x180.png, out/verify/rk023_l1_art.png
 
 - 受检 PNG：**126 张**（`assets/` 全目录：player 13、weapon 23、敌人 23、props 9、fx 14、瓦片 29、背景 9、UI 5、字模 1）。
 - 机器可判项（Q1 / Q2 / Q3 / Q4 / Q7 / Q8 / Q11 / Q12）：**0 个「否」**。
-- 人工签核项：**204 处**（Q5 59 处、Q6 36 处、Q9 36 处、Q10 73 处），签核栏见 §2.3，**尚未签核**。
+- 人工签核项：**204 处**（Q5 59 处、Q6 36 处、Q9 36 处、Q10 73 处），签核栏见 §2.3，**2026-11-15 全部签收**（用户整体通过，脚本对账凭据 `tools/human_signoff.txt`）。
 - 复跑：`py -3.12 tools/check_appendix_a.py`（exit 0 = 机器项全通过；`--md` 出逐图表，`--silhouette` 出 Q9 盲测图）。
 
 ### 2.2 十二问的判定口径与结果
@@ -103,12 +104,12 @@ Get-FileHash docs/evidence/rk023_l1_art_320x180.png, out/verify/rk023_l1_art.png
 | 2 | 只用 Endesga 32 色板内的颜色 | 机器：逐像素比 `docs/palette/endesga-32.hex` | 126 是 |
 | 3 | alpha 只有 0 / 255 | 机器：无中间 alpha | 126 是 |
 | 4 | 外轮廓 1 px `#181425` 且闭合 | 机器：轮廓环缺口计数（FX / 瓦片 / 背景免描边） | 74 是 / 52 不适用 |
-| 5 | 高光在左上、暗部在右下 | **人工**（看图判断走势） | 59 待签核 |
-| 6 | 无地面投影 | **人工**（角色类才有投影风险） | 36 待签核 |
+| 5 | 高光在左上、暗部在右下 | **人工**（看图判断走势） | 59 已签核 |
+| 6 | 无地面投影 | **人工**（角色类才有投影风险） | 36 已签核 |
 | 7 | 脚底贴帧底且同行 | 机器：逐帧最低不透明行 == h-1（仅角色；飞行敌人 moss_crow 5 张按中心锚定强制不适用） | 31 是 / 95 不适用 |
 | 8 | 条带等宽无间隔 | 机器：W % n == 0 | 63 是 / 63 不适用 |
-| 9 | 填黑缩小后剪影可辨 | **人工**（2 秒盲测，材料 §2.5） | 36 待签核 |
-| 10 | 危险 / 蓄力 / 可收集颜色用对 | **人工**（规则见 style-bible §2.5 / §5.12） | 73 待签核 |
+| 9 | 填黑缩小后剪影可辨 | **人工**（2 秒盲测，材料 §2.5） | 36 已签核 |
+| 10 | 危险 / 蓄力 / 可收集颜色用对 | **人工**（规则见 style-bible §2.5 / §5.12） | 73 已签核 |
 | 11 | 文件名符合第 7 节正则 | 机器：与 `tools/check_asset_names.py` 同一套规则 | 126 是 |
 | 12 | 来源已记录 | 机器：`docs/credits.md` §1 或 `art_source/prompts/` 命中 | 126 是（credits 106 张 + prompts 记录 20 张） |
 
@@ -118,10 +119,10 @@ Get-FileHash docs/evidence/rk023_l1_art_320x180.png, out/verify/rk023_l1_art.png
 
 | 类别 | 张数 | 待签核项 | 签核人 | 日期 | 结论 |
 |---|---|---|---|---|---|
-| character（player / 敌人） | 36 | Q5 高光方向、Q6 无地面投影、Q9 剪影可辨、Q10 危险色语义 | （待填） | （待填） | （待填） |
-| weapon | 23 | Q5 高光方向、Q10 危险色语义 | （待填） | （待填） | （待填） |
-| fx | 14 | Q10 危险色语义 | （待填） | （待填） | （待填） |
-| 合计 | 73 张 / 204 处 | — | — | — | 未签核则 M2 记「机器项通过、人工项待签核」 |
+| character（player / 敌人） | 36 | Q5 高光方向、Q6 无地面投影、Q9 剪影可辨、Q10 危险色语义 | 用户（项目所有者） | 2026-11-15 | 通过（Q5 36 / Q6 36 / Q9 36 / Q10 36） |
+| weapon | 23 | Q5 高光方向、Q10 危险色语义 | 用户（项目所有者） | 2026-11-15 | 通过（Q5 23 / Q10 23） |
+| fx | 14 | Q10 危险色语义 | 用户（项目所有者） | 2026-11-15 | 通过（Q10 14） |
+| 合计 | 73 张 / 204 处 | — | — | 2026-11-15 | **全部签收**；机器对账凭据 `tools/human_signoff.txt`（M12 与 Q5/Q6/Q9/Q10 共用，脚本按张数核对） |
 
 ### 2.4 逐图明细（自动生成，勿手改）
 
@@ -258,7 +259,8 @@ Get-FileHash docs/evidence/rk023_l1_art_320x180.png, out/verify/rk023_l1_art.png
 
 ### 2.5 Q9 剪影盲测材料
 
-- 生成命令：`py -3.12 tools/check_appendix_a.py --silhouette out/verify/appendix_a_silhouettes.png`（五角色待机首帧填黑，6× / 3× / 2× 三档同屏，背景 `#3a4466`，2040×1224）。
+- 生成命令：`py -3.12 tools/check_appendix_a.py --silhouette docs/evidence/appendix_a_silhouettes.png`（五角色待机首帧填黑，6× / 3× / 2× 三档同屏，背景 `#3a4466`，2040×1224）。
+- 入库副本：`docs/evidence/appendix_a_silhouettes.png`（15 654 字节，2026-11-15 入库；此前只写在被忽略的 `out/` 下，新克隆看不到）。
 - 已知观察：2× 小档位下 player / mossguard / weeping_idol 三个轮廓偏接近（都是「头 + 躯干 + 宽底」），签核以 3× 以上档位为准；moss_crow 是飞行剪影、boss 体型明显，两端都无歧义。
 
 ## 3. 附录 B：第 07 课十二项初值校准
@@ -372,7 +374,7 @@ py -3.12 tools/run_checks.py --fast   # 跳过 art_metrics，CI 与快速关卡�
 # 附录 A 逐图表（复制进 §2.4）
 py -3.12 tools/check_appendix_a.py --md out/verify/rk023_appendix_a_table.md
 # 附录 A 的 Q9 剪影盲测图
-py -3.12 tools/check_appendix_a.py --silhouette out/verify/appendix_a_silhouettes.png
+py -3.12 tools/check_appendix_a.py --silhouette docs/evidence/appendix_a_silhouettes.png
 # 附录 B 十二项（读数 + 270 条明细）
 py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x180.png --json
 ```
@@ -433,3 +435,20 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 ```
 
 结论：archive 版与快照版结论一致（616 文件、7 项 exit 0），**R4 关闭**。
+
+---
+
+## 7. 勘误与口径修订（2026-11-15 二次修订，正文不动）
+
+本节按「历史稿加勘误节、正文不整段改」的口径，登记与当前实现不一致的陈述；读正文时以本节为准。
+
+| # | 正文位置 | 原陈述 | 现况（2026-11-15） |
+|---|---|---|---|
+| E1 | §5 第 1 条、§3 相关行 | 「checkpoint 亮起美术未做 / 无素材」 | **不成立**：`assets/sprites/props/props_checkpoint_pillar_light_sheet_3f_16x40.png`（48×40，3 帧）已入库；`data/props/checkpoint_pillar.tres` frames=3 / frame_size=(16,40) / fps=10.0 / loop=false；`scripts/levels/graybox_level.gd:387` 建帧、`:481` `play("light")`，实机实测两座柱子在 `(1072,108)`、`(2192,108)` 各播 0.30 s 后停住 |
+| E2 | §6.5 / §6.6 复跑命令 | `py -3.12 tools/run_checks.py --fast` | **`--fast` 已删除**（BUG-03）：现在传该参数会打印「已删除，请直接全量运行」说明并以退出码 2 结束（不再是 argparse 的 unrecognized 报错）。改用 `py -3.12 tools/run_checks.py` 全量，`art_metrics` 行不再显示 `SKIP`，而是真实 PASS/FAIL |
+| E3 | §3 / §5 M10、M11 行 | 「M10/M11 未实现的留待 RK-022 二期」 | M11 已实现为**机器判据**（读 `data/props/checkpoint_pillar.tres` 的 frames/fps/loop + `graybox_level.gd` 是否含 `_build_checkpoint_frames` 与 `play("light")`）；M10 现在状态是 **BLOCKED**（苔鸦 telegraph 运行时未接线，属 M3 敌人 AI），不计 FAIL 但会在汇总首行打印「未验证 N 条」 |
+| E4 | §2.1 / §2.3 | 204 处人工项「尚未签核」 | 已于 2026-11-15 **全部签收**（用户整体通过），凭据 `tools/human_signoff.txt`，`check_appendix_a.py` 按问题号与张数对账 |
+| E5 | §6 结论 / 风险 R2 | 「CI 只跑 --fast，M2/M3 不在 CI 内」 | 已修：`.github/workflows/constitution.yml:19` 改为全量 `python tools/run_checks.py`；M2/M3 读入库截图 `docs/evidence/rk023_l1_art_320x180.png`，CI 无需游戏进程 |
+
+另：`check_appendix_a.py` 的 Q7「强制不适用」名单已从代码里硬编码的 `"moss_crow" in rel.parts` 抽成 `tools/appendix_a_na.txt`；`tools/check_constitution.py` 新增「autoload 脚本必须注册在 project.godot」检查，扫描目录补上 `tools/`。
+

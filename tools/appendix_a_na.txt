@@ -1,0 +1,4 @@
+# 附录 A 十二问的「不适用」裁定表（把硬编码在脚本里的判定挪到数据文件）。
+# 格式：<问题号> <路径通配> <理由>
+# 匹配对象是相对仓库根的 posix 路径，用 fnmatch 通配；未命中的项仍按机器判据走。
+Q7 assets/sprites/enemies/moss_crow/* Q7 只对「脚底」有意义；苔鸦为飞行单位，@export 锚点是 center（anim_table: anchor="center"），无脚底，强制 na

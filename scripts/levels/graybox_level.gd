@@ -47,6 +47,8 @@ func _ready() -> void:
 	if layout == null:
 		push_error("[level] missing_layout id=%s" % level_id)
 		return
+	if not _config_ok():
+		return
 	_build_segments()
 	_build_markers()
 	_build_zones()
@@ -60,6 +62,24 @@ func _ready() -> void:
 	print("[level] ready id=%s width=%.0f segments=%d checkpoints=%d art_skin=%s"
 		% [level_id, layout.level_width, layout.segments.size(), _checkpoint_total(),
 			"on" if art_skin else "off"])
+
+
+## 关卡级配置校验（GX-04）：.tres 的默认值全是 0 / 零向量，忘写就报错，
+## 而不是静默沿用 L1 的 3200x180 / (24,148) / 260 —— 那样新关卡看着能跑、其实是 L1 的骨架。
+func _config_ok() -> bool:
+	var problems: PackedStringArray = PackedStringArray()
+	if layout.level_width <= 0.0:
+		problems.append("level_width")
+	if layout.room_height <= 0.0:
+		problems.append("room_height")
+	if layout.fall_limit <= 0.0:
+		problems.append("fall_limit")
+	if layout.player_spawn == Vector2.ZERO:
+		problems.append("player_spawn")
+	if not problems.is_empty():
+		push_error("[level] bad_layout id=%s missing=%s" % [level_id, ",".join(problems)])
+		return false
+	return true
 
 
 ## 相机初始位置的横向基线：逻辑视口宽度的一半（320 / 2 = 160），让开场镜头贴住关卡左边界。
@@ -184,13 +204,17 @@ func _build_zones() -> void:
 
 
 func _add_zone(zone_name: String, area_rect: Rect2) -> void:
+	# 高度 <= 0 表示“满高”：区域垂直方向铺满房间，改 room_height 时不必逐条回改数据。
+	var size: Vector2 = area_rect.size
+	if size.y <= 0.0:
+		size = Vector2(size.x, layout.room_height)
 	var area: Area2D = Area2D.new()
 	area.collision_layer = 64
 	area.collision_mask = 2
-	area.position = area_rect.position + area_rect.size * 0.5
+	area.position = area_rect.position + size * 0.5
 	var shape_node: CollisionShape2D = CollisionShape2D.new()
 	var rect: RectangleShape2D = RectangleShape2D.new()
-	rect.size = area_rect.size
+	rect.size = size
 	shape_node.shape = rect
 	area.add_child(shape_node)
 	area.body_entered.connect(_on_zone_body_entered.bind(zone_name))
@@ -223,6 +247,7 @@ func _build_markers() -> void:
 
 ## 单条 marker 摆放：character 走角色动画节点，其余走通用道具精灵（灰盒时走纯色块）。
 func _add_marker_prop(placement: PropPlacementRes, prop: PropDefRes) -> void:
+	_check_prop_data(prop, "x=%.0f" % placement.x)
 	if prop.behavior == "character":
 		_add_character_marker(prop.node_name, placement.x, placement.y,
 			prop.sprite_frames, prop.default_anim, prop.anim_offset)
@@ -294,14 +319,14 @@ func _strip_frame(texture: Texture2D, index: int, frame_w: int, frame_h: int) ->
 	return frame
 
 
-## 检查点柱双动画：off（单帧、speed 1.0、不循环）与 light（亮起 prop.frames 帧 @ prop.fps，不循环、停在末帧）。
-## off 的 speed 固定 1.0 而不是用数据里的 fps：单帧动画的 speed 会进 dump，改了就漂（GX-02）。
+## 检查点柱双动画：off（单帧、speed 取 prop.idle_fps、不循环）与 light（亮起 prop.frames 帧 @ prop.fps，不循环、停在末帧）。
+## off 的 speed 走数据而不是 fps：单帧动画的 speed 会进 dump，它与亮起帧率是两件事（GX-02）。
 func _build_checkpoint_frames(prop: PropDefRes) -> SpriteFrames:
 	var frames: SpriteFrames = SpriteFrames.new()
 	frames.remove_animation("default")
 	frames.add_animation("off")
 	frames.set_animation_loop("off", false)
-	frames.set_animation_speed("off", 1.0)
+	frames.set_animation_speed("off", prop.idle_fps)
 	frames.add_frame("off", _strip_frame(prop.texture, 0, prop.frame_size.x, prop.frame_size.y))
 	frames.add_animation("light")
 	frames.set_animation_loop("light", false)
@@ -338,6 +363,7 @@ func _build_checkpoints() -> void:
 ## 检查点：判定盒比视觉宽（数据里 trigger 48x64 vs 视觉 16x40），是手感口径，不要「改齐」。
 ## 视觉两种表现都在同一位序：换皮时 AnimatedSprite2D，灰盒时 Polygon2D（几何由 visual_size 推导）。
 func _add_checkpoint(id: int, x: float, floor_y: float, prop: PropDefRes) -> void:
+	_check_prop_data(prop, "id=%d" % id)
 	var offset: Vector2 = prop.trigger_offset
 	var visual: Vector2 = prop.visual_size()
 	var area: Area2D = Area2D.new()
@@ -407,6 +433,7 @@ func _build_goal() -> void:
 
 ## 终点门：触发盒由 trigger_size / trigger_offset 推导，视觉按 visual_size 帧底贴地。
 func _add_goal(x: float, floor_y: float, prop: PropDefRes) -> void:
+	_check_prop_data(prop, "x=%.0f" % x)
 	_goal_center = Vector2(x, floor_y)
 	if prop.node_name != "":
 		_goal_node_name = prop.node_name
@@ -453,3 +480,34 @@ func _on_goal_body_entered(body: Node2D) -> void:
 	elif door is Polygon2D:
 		print("[level] prop name=goal_gate state=open")
 	print("[level] goal_reached x=%.0f" % _goal_center.x)
+
+
+# --- 数据体检 ---------------------------------------------------------------
+
+## 一次性告警的 key 集合：同一处配置问题只报一次，避免每实例刷屏。
+var _warn_keys: PackedStringArray = PackedStringArray()
+
+
+## 摆放项的数据体检（GX-15）：只在数据真正被用到时才告警——
+## 检查点缺触发盒 → push_error（永远点不亮，属配置错误）；
+## 灰盒模式下颜色仍是默认白 → push_warning（灰盒块一片白，看不出是什么）。
+## 角色不画色块，所以不查 debug_color，避免误报（R3）。
+func _check_prop_data(prop: PropDefRes, where: String) -> void:
+	if prop.behavior == "checkpoint" and prop.trigger_size == Vector2.ZERO:
+		_warn_once("checkpoint_trigger:%s" % where,
+			"[level] checkpoint_missing_trigger prop=%s at=%s" % [prop.prop_id, where], true)
+	if art_skin or prop.behavior == "character":
+		return
+	if prop.debug_color == Color.WHITE:
+		_warn_once("debug_color:%s" % where,
+			"[level] prop_debug_color_default prop=%s at=%s" % [prop.prop_id, where], false)
+
+
+func _warn_once(key: String, message: String, is_error: bool) -> void:
+	if _warn_keys.has(key):
+		return
+	_warn_keys.append(key)
+	if is_error:
+		push_error(message)
+	else:
+		push_warning(message)

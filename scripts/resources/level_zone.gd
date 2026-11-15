@@ -4,5 +4,6 @@ extends Resource
 
 ## 区域名（日志与状态用，如 "S0_start"）。
 @export var zone_name: String = ""
-## 区域矩形：position.x + size.x 是水平范围；垂直方向由关卡铺满房间高度。
-@export var rect: Rect2 = Rect2(0.0, 0.0, 320.0, 180.0)
+## 区域矩形：position.x + size.x 是水平范围；size.y <= 0 表示满高（由关卡的 room_height 补齐），
+## 避免把房间高度逐条抄进数据、改房间高度时两者脱节。
+@export var rect: Rect2 = Rect2(0.0, 0.0, 320.0, 0.0)

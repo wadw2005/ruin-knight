@@ -67,10 +67,10 @@ func _dump_layout(target: String, layout: LevelLayoutRes) -> int:
 
 
 func _print_prop(prefix: String, prop: PropDefRes) -> void:
-	print("[data] prop %sbehavior=%s prop_id=%s node=%s tex=%s open=%s frames=%d frame=(%d,%d) fps=%.1f loop=%s anim=%s offset=(%.1f,%.1f) solid=(%.1f,%.1f) trigger=(%.1f,%.1f)+ (%.1f,%.1f) color=%s visual=(%.0f,%.0f)"
+	print("[data] prop %sbehavior=%s prop_id=%s node=%s tex=%s open=%s frames=%d frame=(%d,%d) fps=%.1f idle_fps=%.1f loop=%s anim=%s offset=(%.1f,%.1f) solid=(%.1f,%.1f) trigger=(%.1f,%.1f)+ (%.1f,%.1f) color=%s visual=(%.0f,%.0f)"
 		% [prefix, prop.behavior, prop.prop_id, prop.node_name, _path_of(prop.texture),
 			_path_of(prop.open_texture), prop.frames, prop.frame_size.x, prop.frame_size.y,
-			prop.fps, str(prop.loop), prop.default_anim, prop.anim_offset.x, prop.anim_offset.y,
+			prop.fps, prop.idle_fps, str(prop.loop), prop.default_anim, prop.anim_offset.x, prop.anim_offset.y,
 			prop.collision_size.x, prop.collision_size.y, prop.trigger_size.x, prop.trigger_size.y,
 			prop.trigger_offset.x, prop.trigger_offset.y, prop.debug_color.to_html(true),
 			prop.visual_size().x, prop.visual_size().y])

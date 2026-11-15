@@ -79,47 +79,47 @@ kind = "platform"
 [sub_resource type="Resource" id="Resource_zone_00"]
 script = ExtResource("3_zone")
 zone_name = "S0_start"
-rect = Rect2(0, 0, 320, 180)
+rect = Rect2(0, 0, 320, 0)
 
 [sub_resource type="Resource" id="Resource_zone_01"]
 script = ExtResource("3_zone")
 zone_name = "S1_traverse"
-rect = Rect2(320, 0, 440, 180)
+rect = Rect2(320, 0, 440, 0)
 
 [sub_resource type="Resource" id="Resource_zone_02"]
 script = ExtResource("3_zone")
 zone_name = "S2_combat_a"
-rect = Rect2(760, 0, 320, 180)
+rect = Rect2(760, 0, 320, 0)
 
 [sub_resource type="Resource" id="Resource_zone_03"]
 script = ExtResource("3_zone")
 zone_name = "S3_checkpoint_a"
-rect = Rect2(1080, 0, 320, 180)
+rect = Rect2(1080, 0, 320, 0)
 
 [sub_resource type="Resource" id="Resource_zone_04"]
 script = ExtResource("3_zone")
 zone_name = "S4_high_platform"
-rect = Rect2(1400, 0, 400, 180)
+rect = Rect2(1400, 0, 400, 0)
 
 [sub_resource type="Resource" id="Resource_zone_05"]
 script = ExtResource("3_zone")
 zone_name = "S5_low_ceiling"
-rect = Rect2(1800, 0, 400, 180)
+rect = Rect2(1800, 0, 400, 0)
 
 [sub_resource type="Resource" id="Resource_zone_06"]
 script = ExtResource("3_zone")
 zone_name = "S6_combat_b"
-rect = Rect2(2200, 0, 400, 180)
+rect = Rect2(2200, 0, 400, 0)
 
 [sub_resource type="Resource" id="Resource_zone_07"]
 script = ExtResource("3_zone")
 zone_name = "S7_combat_c"
-rect = Rect2(2600, 0, 400, 180)
+rect = Rect2(2600, 0, 400, 0)
 
 [sub_resource type="Resource" id="Resource_zone_08"]
 script = ExtResource("3_zone")
 zone_name = "S8_goal"
-rect = Rect2(3000, 0, 200, 180)
+rect = Rect2(3000, 0, 200, 0)
 
 [sub_resource type="Resource" id="Resource_place_00"]
 script = ExtResource("4_placement")

@@ -7,14 +7,14 @@ const LevelZoneRes := preload("res://scripts/resources/level_zone.gd")
 const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 
 @export_group("关卡")
-## 房间宽度（像素），相机横向限制跟着走。
-@export var level_width: float = 3200.0
-## 房间高度（像素）。
-@export var room_height: float = 180.0
-## 出生点（像素）。
-@export var player_spawn: Vector2 = Vector2(24.0, 148.0)
-## 坠落判定线（像素）：玩家 y 超过它算掉坑。
-@export var fall_limit: float = 260.0
+## 房间宽度（像素），相机横向限制跟着走。0 = 未配置，加载时报错（不静默套用别关的数值）。
+@export var level_width: float = 0.0
+## 房间高度（像素）。0 = 未配置，加载时报错。
+@export var room_height: float = 0.0
+## 出生点（像素）。零向量 = 未配置，加载时报错。
+@export var player_spawn: Vector2 = Vector2.ZERO
+## 坠落判定线（像素）：玩家 y 超过它算掉坑。0 = 未配置，加载时报错。
+@export var fall_limit: float = 0.0
 
 @export_group("灰盒配色")
 ## art_skin = false 时的地形段纯色，按 kind 取用（地面 / 台阶 / 平台 / 天花板）。
@@ -32,9 +32,14 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 @export var props: Array[PropPlacementRes] = []
 
 
-## 灰盒纯色：按地形段 kind 取用，未知 kind 回退到地面色。
+## 灰盒纯色：按地形段 kind 取用，未知 kind 回退到地面色并告警一次（GX-15：静默降级会藏住拼写错误）。
+var _warned_kinds: PackedStringArray = PackedStringArray()
+
+
 func debug_color_for(kind: String) -> Color:
 	match kind:
+		"ground":
+			return debug_ground
 		"step":
 			return debug_step
 		"platform":
@@ -42,4 +47,7 @@ func debug_color_for(kind: String) -> Color:
 		"ceiling":
 			return debug_ceiling
 		_:
+			if not _warned_kinds.has(kind):
+				_warned_kinds.append(kind)
+				push_warning("[level] unknown_segment_kind kind=%s fallback=ground" % kind)
 			return debug_ground

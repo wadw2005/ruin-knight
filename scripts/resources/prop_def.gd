@@ -26,6 +26,8 @@ extends Resource
 @export var frame_size: Vector2i = Vector2i(16, 16)
 ## 播放帧率（fps）。
 @export var fps: float = 10.0
+## 单帧待机动画的播放速度（检查点的 off 用；GX-02：不再在脚本里写死 1.0）。
+@export var idle_fps: float = 1.0
 ## 是否循环播放（检查点点亮停在末帧，不循环）。
 @export var loop: bool = false
 ## art_skin = false 时的占位颜色。

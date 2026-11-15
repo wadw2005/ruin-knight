@@ -1,3 +1,5 @@
+> ⚠ **与计划偏差：GX-02** 计划（§9.1）是加脚本常量 `CHECKPOINT_OFF_SPEED = 1.0`，实际改用数据字段 `prop.idle_fps`——理由与实测见 §9.1「A 组 GX-02 · 实施结果」。读到 GX-02 相关内容时先看这条。
+
 # 交接参考：灰盒硬编码 → 实例化 .tres（关卡布局数据化）
 
 > 本文件写给**新对话**接手的人（含下一位 AI）。目标只有一个：把 `scripts/levels/graybox_level.gd` 里写死的坐标/尺寸/颜色，搬到 `data/levels/*.tres`，让关卡由「资源 + 实例化」驱动，而不是由脚本常量驱动。
@@ -209,9 +211,9 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 | 编号 | 位置 | 问题 | 处理建议 | 状态 |
 |---|---|---|---|---|
 | GX-01 | `graybox_level.gd` 原 `:18`（已删的 `COLOR_CHECKPOINT_ON`） | 灰盒模式（`art_skin=false`）下点亮检查点变黄，`checkpoint_pillar.tres` 只有灭态 `debug_color` | `prop_def` 加亮态色字段 | **S6 已处理**：`prop_def` 新增 `debug_color_on`，`checkpoint_pillar.tres` 填 `ffcd75`，灰盒分支点亮时改用它 |
-| GX-02 | `graybox_level.gd` 原 `:274-286` | 检查点是**双动画**：`off`（单帧、speed 1.0、不循环）+ `light`（3 帧、fps 10、不循环）；`prop_def` 只有一组 `frames/fps/loop` 表达不了 | 按 behavior 硬编码 `off` 的 speed=1.0，不可合并成单动画 | **S6 已实现**：`off` 仍 `set_animation_speed("off", 1.0)`，dump `off[loop=false speed=1.00 n=1 …]` 未变（diff=0） |
+| GX-02 | `graybox_level.gd` 原 `:274-286` | 检查点是**双动画**：`off`（单帧、speed 1.0、不循环）+ `light`（3 帧、fps 10、不循环）；`prop_def` 只有一组 `frames/fps/loop` 表达不了 | 按 behavior 硬编码 `off` 的 speed=1.0，不可合并成单动画 | **已处理（A 组）**：`off` 的 speed 改读数据字段 `prop.idle_fps`（`checkpoint_pillar.tres` 写 1.0），脚本内不再有 1.0 字面量；dump `off[loop=false speed=1.00 n=1 …]` 与 atlas 区域逐字未变（diff=0）。偏差见 §9.1 GX-02 实施结果 |
 | GX-03 | `prop_placement.gd:11` | 注释写「地面线…视觉图帧底贴地」，对**角色不成立**（角色是节点位置 + `anim_offset`） | 注释区分两类锚点 | **S6 已处理** |
-| GX-04 | `level_layout.gd:14-20`、`prop_placement.gd:13` | 默认值全是 L1 实际值（3200 / 180 / (24,148) / 260 / y=148），新建 L2、Boss 场地 layout 忘改会**静默沿用** | 默认改 0 + 脚本侧缺失即报错 | 待处理 |
+| GX-04 | `level_layout.gd:14-20`、`prop_placement.gd:13` | 默认值全是 L1 实际值（3200 / 180 / (24,148) / 260 / y=148），新建 L2、Boss 场地 layout 忘改会**静默沿用** | 默认改 0 + 脚本侧缺失即报错 | **已处理（A 组）**：`level_width/room_height/fall_limit` 默认 0、`player_spawn` 默认 ZERO，`_config_ok()` 缺项 `push_error` + return；`prop_placement.y` 默认改 0（顶部，明显错位） |
 | GX-05 | `graybox_level.gd` 原 `:366` `:369` | 灰盒柱 polygon 用字面量 `8.0` / `40.0` | 由 `prop.visual_size()` 推导（宽/2、高） | **S6 已处理**：`half_w = visual.x * 0.5`、`floor_y - visual.y` |
 | GX-06 | `graybox_level.gd` 原 `:380` | `Vector2(x - 24.0, floor_y)` 的 `24` 是 `trigger_offset.x` 的副本 | 改读 `prop.trigger_offset.x` | **S6 已处理**：`_checkpoint_position = Vector2(x - offset.x, floor_y)` |
 | GX-07 | `graybox_level.gd` 原 `:397` `:413-416` | 门 Area `(3150.0,116.0)`、门 polygon `3134/84/3166/148` 全是字面量 | 由「摆放点 + `trigger_offset` + `visual_size`」推导 | **S6 已处理**：Area 用 `trigger_size`/`trigger_offset`，polygon 用 `size.x * 0.5` 与 `floor_y - size.y` |
@@ -222,8 +224,8 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 | GX-12 | `tools/level_data_check.gd` 原 `:93-102` | `_compare()` 用 `get_script_constant_map()` 读 `SEGMENTS`/`ZONES`：S6 删常量后 `code_segments` 为空 → 打印 `error=count` → diff>0 → **退出码 1，自检链自己变红** | 与删常量同一改动内移除对拍机制 | **S6 已处理**：`tscn` 删 `compare_script` 行；工具删 `RECT_EPSILON`、`compare_script`、`_compare/_segment_eq/_zone_eq/_close/_rect_text`，`_dump_layout` 末尾 `return 0`，尾注写明数据正确性由 dump 对拍 + traversal 兜住 |
 | GX-13 | `scripts/resources/tile_skin.gd` 的 4 个 color 字段 vs `level_layout.gd:26-29` 的 `debug_*` | 同 4 个地形色存在两份，改一处忘另一处会漂移 | 随 GX-08 一起处理（删 `tile_skin` 即消失） | **已处理（B 组）**：随 `tile_skin.gd` 删除，四色只剩 `level_layout.debug_*` 一份 |
 | GX-14 | `graybox_level.gd:59` 原 `Vector2(160.0, …)` | `160.0` 是「逻辑视口宽 320 的一半」硬编码，改基础分辨率就错 | 由逻辑视口宽推导 | **已处理**：新增 `_half_view_width()` 读 `ProjectSettings` 的 `display/window/size/viewport_width` |
-| GX-15 | `level_layout.gd:49-50`、`prop_def.gd:32,34,48` | 未知 kind 静默回退地面色；检查点缺 `trigger_size` 就永不触发；`debug_color` 默认白块 | 加 `push_warning`；检查点缺触发盒 `push_error` | 待处理（A 组） |
-| GX-16 | `data/levels/l1_layout.tres` 9 条 zone（全 `Rect2(x,0,w,180)`）vs `level_layout.gd:14` | 区域高度逐条写死 180，改 `room_height` 后两者脱节 | `size.y <= 0` 视为满高，用 `room_height` 补 | 待处理（A 组） |
+| GX-15 | `level_layout.gd:49-50`、`prop_def.gd:32,34,48` | 未知 kind 静默回退地面色；检查点缺 `trigger_size` 就永不触发；`debug_color` 默认白块 | 加 `push_warning`；检查点缺触发盒 `push_error` | **已处理（A 组）**：`debug_color_for()` 未知 kind 告警一次；`_check_prop_data()` 检查点缺触发盒 `push_error`、灰盒白块 `push_warning`，均按 key 去重 |
+| GX-16 | `data/levels/l1_layout.tres` 9 条 zone（全 `Rect2(x,0,w,180)`）vs `level_layout.gd:14` | 区域高度逐条写死 180，改 `room_height` 后两者脱节 | `size.y <= 0` 视为满高，用 `room_height` 补 | **已处理（A 组）**：9 条 zone 高度改 0，`_add_zone()` 补 `room_height`；G1 zone pos 仍 90 |
 
 ### 9.1 修复方案与风险预判（按建议顺序执行，2026-11-15）
 
@@ -259,6 +261,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 - **R2 失去局部高度能力（中）**：不要改成"完全由 room_height 决定"，用 `<= 0 兜底` 语义，保留字段。
 - **R3 9 行手改漏改（低）**：漏改那条高度仍 180，数值恰好相同 → G1 不变，静默不一致。改完 `grep` 校验 9 条全为 0。
 - **修完必跑**：G1（zone pos 仍 90）+ G3（`zone_enter S0..S8` 全序列）+ G4 + G5。
+- **实施结果（2026-11-15，已做）**：9 条 zone 高度改 0（`grep 'Rect2(\d+, 0, \d+, 0)'` 命中 9 行，R3 已核）；`_add_zone()` 在算中心**之前**补 `room_height`（R1 的派生顺序已按计划规避）。G1 md5 不变 diff=0（zone Area2D pos 仍 90、size 仍 180）、G3 九条 `zone_enter` 全在、G4 7 PASS、G5 `count=7 failed=0`（打印的 zone 高度已是 0，属预期数据变化）。
 
 #### A 组 GX-15 · 静默降级加告警
 
@@ -268,6 +271,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 - **R3 判据漏限定 behavior（中）**：`stele` / `save_marker` 的 `trigger_size` 天生为 0，不加 `behavior == "checkpoint"` 限定会每关开头两条 ERROR。
 - **R4 assert 化（低）**：保持 `push_error`（不改退出码）；改 `assert` 会让 headless 直接崩。
 - **修完必跑**：G3 + G4，并核对 stderr 只出现白名单文本。
+- **实施结果（2026-11-15，已做）**：三条告警都用 `out/graybox_tres/warn_probe.tscn`（一次性探针，不入库）实测会响且只响一次——`unknown_segment_kind kind=bogus`（连调两次只报 1 次，R2 去重生效）、`checkpoint_missing_trigger prop=probe_checkpoint`、`prop_debug_color_default`；限定 `behavior == "checkpoint"` 后 `stele`/`save_marker` 无 ERROR（R3 已避）。**白名单（正常运行允许出现的 stderr 文本，仅此三条前缀）**：`[level] unknown_segment_kind`、`[level] checkpoint_missing_trigger`、`[level] prop_debug_color_default`。L1 实跑 stderr 仍为空（三条都不触发），G3 PASS、G4 7 PASS。
 
 #### A 组 GX-04 · 默认值改 0 + 缺失即报错
 
@@ -277,6 +281,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 - **R3 `out/graybox_tres/fallback_check.tscn` 失效（中）**：S5 的"layout=null 能否跑"探针从此是预期失败 → 探针头部注释写清"S6 之后 layout 必需"。
 - **R4 新摆放点 y=0（低）**：编辑器新建摆放落在画面上方，UX 变化不是 bug。
 - **修完必跑**：G5 + G1 + G3 + G4。
+- **实施结果（2026-11-15，已做）**：动手前先逐字段确认 `l1_layout.tres:176-179` **显式写了** `level_width = 3200.0` / `room_height = 180.0` / `player_spawn = Vector2(24, 148)` / `fall_limit = 260.0`（R1 已证伪：改 0 不影响 L1）；8 条摆放也都显式写了 `x`/`y`，故 `prop_placement.y` 默认改 0 安全。`_config_ok()` 对四项都做校验（`player_spawn` 用 `== Vector2.ZERO` 判未配置，不是 `<= 0`），失败时 `push_error("[level] bad_layout …")` + return，不建任何节点。G5 + G1（diff=0）+ G3 PASS + G4 7 PASS 全过。
 
 #### A 组 GX-02 · 检查点双动画
 
@@ -286,6 +291,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 - **R3 常量与数据脱同步（低）**：常量 1.0 与 `prop.fps` 无关，改 `fps` 不影响灭态正是要的语义，注释写明。
 - **R4 `loop` 误用（低）**：若把灭态 loop 接到 `prop.loop`，将来 `loop=true` 会让灭态循环闪烁 → 保持灭态 `loop=false` 硬编码并注释。
 - **修完必跑**：G1（`off[loop=false speed=1.00 n=1 …]` 不变）+ G3 + G4。
+- **实施结果（2026-11-15，已做，★与本节计划有偏差）**：**没有**采用计划里的 `const CHECKPOINT_OFF_SPEED: float = 1.0`，改为给 `prop_def` 加数据字段 `idle_fps: float = 1.0`，`_build_checkpoint_frames()` 用 `prop.idle_fps`，`checkpoint_pillar.tres` 写 `idle_fps = 1.0`。**偏差理由**：常量 1.0 仍是脚本内字面量，与宪法 §5「gameplay 数值只来自 data」冲突；而 R1 的机理是「灭态另有一套**帧尺寸**才会让 `AtlasTexture.region` 漂」，本改动只换 speed 来源、region 仍取自 `prop.frame_size`，与该字段无关。**实测**：G1 md5 仍 `D8CF02B1FFB6F96FAE4C7229BBE0190E`、diff=0，dump 里 `off[loop=false speed=1.00 n=1 (atlas(…)@0.000,0.000+16.000,40.000)]` 逐字未变（R1 未发生）；R2/R4 因未合并动画、灭态仍 `loop=false` 而未引入；G3 PASS、G4 7 PASS。`level_data_check` 新增打印 `idle_fps=` 以便自检覆盖。
 
 #### D 组 GX-10 · 测试脚本的房间常量
 

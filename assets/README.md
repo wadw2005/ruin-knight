@@ -50,6 +50,26 @@
 
 `sprites/props/` 的物件不走 `offset.y`：一律 `centered = false`，节点 `position` 就是物件左上角、帧底行贴地（style-bible §1.3）。
 
+已交付的场景道具与 FX（RK-059，全程序化 0 gen；1 px `#181425` 闭合描边，尖刺按 §4.10 无描边）：
+
+| 文件 | 尺寸 | 说明 |
+| --- | --- | --- |
+| `props/props_checkpoint_pillar_light_sheet_3f_16x40.png` | 48×40（3 帧 16×40） | 检查点柱：灭 / 亮一档 / 亮两档，亮起 3f@10fps = 0.30s |
+| `props/props_save_marker_8x16.png` | 8×16 | SAVE 标记（存档点标识） |
+| `props/props_stele_12x28.png` | 12×28 | 石碑（教学提示，实体障碍） |
+| `props/props_gate_closed_32x64.png` | 32×64 | 终点门·关 |
+| `props/props_gate_open_32x64.png` | 32×64 | 终点门·开（暖光锥 + 地面光斑） |
+| `props/props_boss_pillar_24x64.png` | 24×64 | Boss 场地石柱（左右各一） |
+| `props/props_rubble_platform_48x8.png` | 48×8 | Boss 阶段二碎石平台 |
+| `props/props_heal_fountain_24x24.png` | 24×24 | 回血泉（一次性回满） |
+| `props/props_slab_crumble_sheet_3f_16x8.png` | 48×8（3 帧 16×8） | L2 崩塌石台：完整 → 开裂 → 已断（0.60s 塌，位移归代码） |
+| `../tiles/temple/temple_spikes_16x16.png` | 16×16 | L2 尖刺坑瓦片（184 px，无描边） |
+| `fx/fx_telegraph_mark_48x48.png` | 48×48 | Boss 跃击落点虚影 |
+| `fx/fx_telegraph_mark_24x24.png` | 24×24 | 碎冠投掷落点虚影 |
+| `fx/fx_shockwave_16x10.png` | 16×10 | 践踏双向震波 |
+| `fx/fx_stomp_crack_48x8.png` | 48×8 | 践踏地面裂纹 |
+| `fx/fx_crown_shard_8x8.png` | 8×8 | 碎冠投掷碎片 |
+
 ## 4. 导入设置（style-bible §1.9）
 
 - 格式：PNG RGBA；素材 alpha 只有 0/255。
@@ -64,4 +84,4 @@
 
 ## 6. 对应待办
 
-素材制作进度见 `docs/backlog.md`：RK-013 管线、RK-014~RK-021（玩家/敌人/Boss/瓦片/FX/UI）、RK-022 接入、RK-023 入库检查、RK-059 场景道具 props 全套。
+素材制作进度见 `docs/backlog.md`：RK-013 管线、RK-014~RK-021（玩家/敌人/Boss/瓦片/FX/UI）、RK-022 接入、RK-023 入库检查、RK-059 场景道具 props 全套（S1–S6 已入库 15 个文件，剩 S7 总验收与接入）。

@@ -1,0 +1,4 @@
+# 附录 B 初值越界白名单（tools/check_art_metrics.py）
+# 格式：<指标> <路径通配> <理由>
+# 只登记已由用户/文档裁定的例外；新出现的 FAIL 应先修资产，不要加白名单。
+# 例：M4 assets/sprites/fx/fx_slash_1_sheet_3f_48x32.png 特效免描边且允许 9 色（裁定：RK-023）

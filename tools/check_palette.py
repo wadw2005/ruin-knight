@@ -26,7 +26,15 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # 环境问题：给出一句能照做的话，而不是裸 ModuleNotFoundError
+    print(
+        "[check_palette] 缺少 numpy：请用 py -3.12 运行，"
+        "或 pip install -r tools/requirements.txt",
+        file=sys.stderr,
+    )
+    raise SystemExit(2) from None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 

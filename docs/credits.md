@@ -51,8 +51,13 @@
 | `assets/sprites/weapon/weapon_enemy_boss_{idle,walk,sweep,stomp,leap,throw}_sheet_{4,4,5,6,4,4}f_192x64.png`（6 条，27 帧） | Boss 剑层条带（程序化绘制，非 AI；阶段一剑长 62 px，碎冠投掷物同层） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/boss_sword.py` + `boss_anim.py` + `export.py`（工作区临时目录，可重放），记录同上 |
 | `assets/sprites/enemies/boss/boss_{phase_shift,death}_sheet_8f_64x64.png`（2 条，16 帧） | Boss 身体像素动画条带（程序化绘制，非 AI；阶段二跪地拔剑 + 死亡塌陷） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/p1_anim.py` + `export_p1.py`（复用 `boss_art.py` / `boss_body.py`，工作区临时目录，可重放），记录见 `art_source/prompts/boss_aldric_p1.md` |
 | `assets/sprites/weapon/weapon_enemy_boss_{phase_shift,death}_sheet_8f_192x64.png`（2 条，16 帧） | Boss 剑层条带（程序化绘制，非 AI；阶段二剑长 74 px，death f5 起为落地断剑） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/p1_anim.py` + `boss_sword.py` + `export_p1.py`（工作区临时目录，可重放），记录同上 |
+| `assets/backgrounds/l1_temple/bg_l1_{far,mid,near}_320x180.png`（3 张） | 视差背景三层（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/bg_gen/bg_l1.py` + `build_bg_far.py` / `build_bg_mid.py`，记录见 `art_source/prompts/bg_l1_temple_parallax.md` |
+| `assets/backgrounds/l2_ruin/bg_l2_{far,mid,near}_320x180.png`（3 张） | 视差背景三层（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/bg_gen/bg_l2.py` + `build_bg_far.py` / `build_bg_mid.py`，记录见 `art_source/prompts/bg_l2_ruin_parallax.md` |
+| `assets/backgrounds/boss/bg_boss_{far,mid,near}_320x180.png`（3 张） | 视差背景三层（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/bg_gen/bg_boss.py` + `build_bg_far.py` / `build_bg_mid.py`，记录见 `art_source/prompts/bg_boss_parallax.md` |
+| `assets/ui/ui_{player,boss}_hp_bar_*_{60x4,200x5}.png`（5 张：玩家满/槽 60x4、Boss 阶段一/二满 + 槽 200x5） | HUD 血条（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/ui_gen/build_ui.py`，记录见 `art_source/prompts/rk021_ui.md` |
+| `assets/fonts/ui_font_8x8_atlas_128x32.png` | 8×8 位图字模图集（16×4 格 64 字符，程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/ui_gen/build_ui.py` 的 `build_font_atlas()`，记录见 `art_source/prompts/rk021_ui.md` |
 
-**待登记项（尚未入库，将来用到时补进上表）**：像素字体（§10.5，须 OFL/CC0 或自绘）、音效/BGM（GDD §9.3/§9.4）、任何第三方瓦片或参考图。
+**待登记项（尚未入库，将来用到时补进上表）**：音效/BGM（GDD §9.3/§9.4）、任何第三方瓦片或参考图。像素字体已于 RK-021 自绘入库并登记（`ui_font_8x8_atlas_128x32.png`，§10.5 自绘路径）。
 
 ## 2. AI 生成披露（style-bible §10.3）
 

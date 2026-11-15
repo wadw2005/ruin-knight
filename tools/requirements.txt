@@ -1,0 +1,5 @@
+# RK-023 入库检查依赖（Python 3.12；见 docs/tools.md）
+# 系统 python 3.15 可能没有 numpy，务必用固定解释器：
+#   py -3.12 -m pip install -r tools/requirements.txt
+numpy>=1.26
+pillow>=10.0

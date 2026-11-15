@@ -18,7 +18,7 @@
 十二项与判定
 ------------
     M1  敌人帧画布 32x32（Boss 64x64，style-bible §1 裁定）        机器（FAIL）
-    M2  主调 A+B 面积 >=70%（截图口径）                            机器（无截图 PENDING）
+    M2  主调石族面积 >=70%（截图口径，石族 = A/B + 三个过渡色）      机器（无截图 PENDING）
     M3  强调 E 面积 <=5%（截图口径）                               机器（无截图 PENDING）
     M4  单角色用色 <=8（逐文件，另报同主体并集）                    机器（FAIL）
     M5  单瓦片用色 <=4                                             机器（FAIL）
@@ -258,7 +258,10 @@ def measure(root: Path, screenshot: str) -> dict:
         stone = ratio_of(shot, STONE)
         moss = ratio_of(shot, MOSS)
         e_ratio = ratio_of(shot, [E_COLOR])
-        add("M2", shot_path.as_posix(), ab >= 0.70, f"A+B {ab:.4f}（石族 {stone:.4f}，苔族 {moss:.4f}）")
+        # RK-023 裁定（§2.2 A/B 是石族的两个代表色）：实机截图按石族统计主调面积，
+        # 过渡色 #c0cbdc / #5a6988 / #262b44 一并计入；A+B 仍打印为诊断值。
+        add("M2", shot_path.as_posix(), stone >= 0.70,
+            f"石族 {stone:.4f}（A+B {ab:.4f}，苔族 {moss:.4f}）")
         add("M3", shot_path.as_posix(), e_ratio <= 0.05, f"E {e_ratio:.4f}")
     else:
         add("M2", str(shot_path), True, "无截图，待步骤 5 实测", pending=True)

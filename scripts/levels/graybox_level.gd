@@ -56,10 +56,17 @@ func _ready() -> void:
 	_camera.set("target", _player)
 	_camera.set("room_width", layout.level_width)
 	_camera.set("room_height", layout.room_height)
-	_camera.global_position = Vector2(160.0, layout.room_height * 0.5)
+	_camera.global_position = Vector2(_half_view_width(), layout.room_height * 0.5)
 	print("[level] ready id=%s width=%.0f segments=%d checkpoints=%d art_skin=%s"
 		% [level_id, layout.level_width, layout.segments.size(), _checkpoint_total(),
 			"on" if art_skin else "off"])
+
+
+## 相机初始位置的横向基线：逻辑视口宽度的一半（320 / 2 = 160），让开场镜头贴住关卡左边界。
+## 取 ProjectSettings 而不是运行时视口：窗口物理尺寸（1280x720）与逻辑宽度（320x180）是两回事。
+func _half_view_width() -> float:
+	var w: float = float(ProjectSettings.get_setting("display/window/size/viewport_width", 320))
+	return w * 0.5
 
 
 func _physics_process(_delta: float) -> void:

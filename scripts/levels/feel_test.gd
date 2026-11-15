@@ -4,10 +4,14 @@ extends Node2D
 
 const TILE: float = 16.0
 const ROOM_WIDTH: float = 1456.0
-const ROOM_HEIGHT: float = 180.0
 const GROUND_TOP: float = 160.0
 const SPAWN: Vector2 = Vector2(24.0, 160.0)
-const FALL_LIMIT: float = 260.0
+
+const LayoutRes := preload("res://scripts/resources/level_layout.gd")
+
+## 房间高度与坠落线不在这里写第二份：手感场要和 L1 用同一组房间度量（GX-10）。
+## 横向宽度仍是本场景自己的几何（40 格 + 刻度柱 + 3 个坑），不从 L1 借。
+@export var layout: LayoutRes = preload("res://data/levels/l1_layout.tres")
 
 const COLOR_BACKDROP: Color = Color("1a1c2c")
 const COLOR_GROUND: Color = Color("4e5b6e")
@@ -53,13 +57,13 @@ func _ready() -> void:
 	_player.global_position = SPAWN
 	_camera.set("target", _player)
 	_camera.set("room_width", ROOM_WIDTH)
-	_camera.set("room_height", ROOM_HEIGHT)
-	_camera.global_position = Vector2(160.0, ROOM_HEIGHT * 0.5)
+	_camera.set("room_height", layout.room_height)
+	_camera.global_position = Vector2(160.0, layout.room_height * 0.5)
 	print("[level] ready name=feel_test width=%.0f pillars=5 pits=3 stairs=3 ceiling=3" % ROOM_WIDTH)
 
 
 func _physics_process(_delta: float) -> void:
-	if _player.global_position.y > FALL_LIMIT:
+	if _player.global_position.y > layout.fall_limit:
 		print("[player] fell respawn x=%.1f" % SPAWN.x)
 		_player.global_position = SPAWN
 		_player.velocity = Vector2.ZERO
@@ -67,24 +71,26 @@ func _physics_process(_delta: float) -> void:
 
 
 func _build_backdrop() -> void:
+	var room_h: float = layout.room_height
 	var backdrop: Polygon2D = Polygon2D.new()
 	backdrop.color = COLOR_BACKDROP
 	backdrop.polygon = PackedVector2Array([
 		Vector2(0.0, 0.0),
 		Vector2(ROOM_WIDTH, 0.0),
-		Vector2(ROOM_WIDTH, ROOM_HEIGHT),
-		Vector2(0.0, ROOM_HEIGHT)
+		Vector2(ROOM_WIDTH, room_h),
+		Vector2(0.0, room_h)
 	])
 	backdrop.z_index = -20
 	add_child(backdrop)
 
 
 func _build_grid() -> void:
+	var room_h: float = layout.room_height
 	var columns: int = int(ceilf(ROOM_WIDTH / TILE))
 	for i: int in range(columns + 1):
 		var x: float = float(i) * TILE
-		_add_grid_line(Vector2(x, 0.0), Vector2(x, ROOM_HEIGHT))
-	var rows: int = int(ceilf(ROOM_HEIGHT / TILE))
+		_add_grid_line(Vector2(x, 0.0), Vector2(x, room_h))
+	var rows: int = int(ceilf(room_h / TILE))
 	for i: int in range(rows + 1):
 		var y: float = float(i) * TILE
 		_add_grid_line(Vector2(0.0, y), Vector2(ROOM_WIDTH, y))

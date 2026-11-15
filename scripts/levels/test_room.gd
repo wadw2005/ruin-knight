@@ -1,10 +1,10 @@
 extends Node2D
 ## RK-010 灰盒测试房：16x16 色块、3 格坑、台阶、帧率自检。
 
-const ROOM_WIDTH: float = 640.0
-const ROOM_HEIGHT: float = 180.0
-const SPAWN: Vector2 = Vector2(24.0, 148.0)
-const FALL_LIMIT: float = 300.0
+const LayoutRes := preload("res://scripts/resources/level_layout.gd")
+
+## 房间尺寸、出生点与坠落线读自己的数据（GX-10）：测试房不是 L1，不能借 L1 的数值。
+@export var layout: LayoutRes = preload("res://data/levels/test_room_layout.tres")
 
 const COLOR_BACKDROP: Color = Color("1a1c2c")
 const COLOR_GROUND: Color = Color("4e5b6e")
@@ -27,30 +27,32 @@ func _ready() -> void:
 	_build_backdrop()
 	for block: Dictionary in BLOCKS:
 		_build_block(block)
-	_player.global_position = SPAWN
+	_player.global_position = layout.player_spawn
 	_camera.set("target", _player)
-	_camera.set("room_width", ROOM_WIDTH)
-	_camera.set("room_height", ROOM_HEIGHT)
-	_camera.global_position = Vector2(160.0, ROOM_HEIGHT * 0.5)
-	print("[level] ready name=test_room width=640 pit=48")
+	_camera.set("room_width", layout.level_width)
+	_camera.set("room_height", layout.room_height)
+	_camera.global_position = Vector2(160.0, layout.room_height * 0.5)
+	print("[level] ready name=test_room width=%.0f pit=48" % layout.level_width)
 
 
 func _physics_process(_delta: float) -> void:
-	if _player.global_position.y > FALL_LIMIT:
-		print("[player] fell respawn x=%.1f" % SPAWN.x)
-		_player.global_position = SPAWN
+	if _player.global_position.y > layout.fall_limit:
+		print("[player] fell respawn x=%.1f" % layout.player_spawn.x)
+		_player.global_position = layout.player_spawn
 		_player.velocity = Vector2.ZERO
 		_camera.call("reset_look_ahead")
 
 
 func _build_backdrop() -> void:
+	var room_w: float = layout.level_width
+	var room_h: float = layout.room_height
 	var backdrop: Polygon2D = Polygon2D.new()
 	backdrop.color = COLOR_BACKDROP
 	backdrop.polygon = PackedVector2Array([
 		Vector2(0.0, 0.0),
-		Vector2(ROOM_WIDTH, 0.0),
-		Vector2(ROOM_WIDTH, ROOM_HEIGHT),
-		Vector2(0.0, ROOM_HEIGHT)
+		Vector2(room_w, 0.0),
+		Vector2(room_w, room_h),
+		Vector2(0.0, room_h)
 	])
 	backdrop.z_index = -10
 	add_child(backdrop)

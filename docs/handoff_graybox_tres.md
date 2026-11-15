@@ -219,7 +219,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 | GX-07 | `graybox_level.gd` 原 `:397` `:413-416` | 门 Area `(3150.0,116.0)`、门 polygon `3134/84/3166/148` 全是字面量 | 由「摆放点 + `trigger_offset` + `visual_size`」推导 | **S6 已处理**：Area 用 `trigger_size`/`trigger_offset`，polygon 用 `size.x * 0.5` 与 `floor_y - size.y` |
 | GX-08 | `scripts/resources/tile_skin.gd` | 全仓库无人调用的资源方法（`top_for`/`color_for`），按用户裁定不接 layout → 零运行时验证 | 接 layout 或改走 `TileMapLayer` 时一并处理；确定不走瓦片路子就直接删 | **已处理（B 组）**：删 `tile_skin.gd` + `.uid`、`level_layout` 的 preload 与字段、`level_data_check` 的 `skin=` 打印；地形贴图仍在 `graybox_level.gd` 的 `SKIN_TOP`/`SKIN_FILL` |
 | GX-09 | `scripts/resources/prop_def.gd` `visual_top_left()` | 对 character 返回 `(x, y)`（`visual_size()` = 0），误用于角色会静默错位 | 只在非角色分支用；或方法内加断言 | **已处理（B 组）**：方法整体删除（零调用点），`prop_def.gd:7` 注释改写算式本身 |
-| GX-10 | `feel_test.gd:7,10`、`test_room.gd:5,7` | `ROOM_HEIGHT=180`、`FALL_LIMIT` 在 3 个文件各存一份（既有技术债） | 登记备查，本次不动 | 本轮不动 |
+| GX-10 | `feel_test.gd:7,10`、`test_room.gd:5,7` | `ROOM_HEIGHT=180`、`FALL_LIMIT` 在 3 个文件各存一份（既有技术债） | **已处理（D 组）**：`feel_test` 读 `l1_layout.tres` 的 `room_height`/`fall_limit`；`test_room` 读自带 `data/levels/test_room_layout.tres`（640/180/(24,148)/300），四个常量全删 | D 组 |
 | GX-11 | `scenes/tests/level_data_check.tscn` | `paths` 里含临时 `data/levels/probe_layout.tres` | 改指 `l1_layout.tres` | **S3 已处理**（S6 已删 `compare_script`，见 GX-12） |
 | GX-12 | `tools/level_data_check.gd` 原 `:93-102` | `_compare()` 用 `get_script_constant_map()` 读 `SEGMENTS`/`ZONES`：S6 删常量后 `code_segments` 为空 → 打印 `error=count` → diff>0 → **退出码 1，自检链自己变红** | 与删常量同一改动内移除对拍机制 | **S6 已处理**：`tscn` 删 `compare_script` 行；工具删 `RECT_EPSILON`、`compare_script`、`_compare/_segment_eq/_zone_eq/_close/_rect_text`，`_dump_layout` 末尾 `return 0`，尾注写明数据正确性由 dump 对拍 + traversal 兜住 |
 | GX-13 | `scripts/resources/tile_skin.gd` 的 4 个 color 字段 vs `level_layout.gd:26-29` 的 `debug_*` | 同 4 个地形色存在两份，改一处忘另一处会漂移 | 随 GX-08 一起处理（删 `tile_skin` 即消失） | **已处理（B 组）**：随 `tile_skin.gd` 删除，四色只剩 `level_layout.debug_*` 一份 |
@@ -300,3 +300,10 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 - **R2 测试耦合数据（中）**：改 `.tres` 会波及测试，可接受，记录在案。
 - **R3 历史基线失去可比性（中）**：`feel_test` 的跳跃/滞空数字基于 180/260；来源改了数值应完全一致，不一致即说明"原常量与数据本来不同"，需人判断。
 - **R4 无闸门覆盖（低）**：`tests/*.gd` 不在 G1–G4 内 → 改完手跑 `feel_test` 与 `test_room`，输出贴进 commit 正文。
+- **实施结果（2026-11-15，已做，按本节计划，无偏差）**：
+  - `scripts/levels/feel_test.gd`：删 `ROOM_HEIGHT` / `FALL_LIMIT`，加 `const LayoutRes := preload("res://scripts/resources/level_layout.gd")` 与 `@export var layout: LayoutRes = preload("res://data/levels/l1_layout.tres")`；`_camera.set("room_height", layout.room_height)`、`_camera.global_position = Vector2(160.0, layout.room_height * 0.5)`、`_build_backdrop()` / `_build_grid()` 的局部变量 `room_h = layout.room_height`、坠亡判定 `_player.global_position.y > layout.fall_limit`。`ROOM_WIDTH=1456` 与 `SPAWN=(24,160)` **保留为本场景自己的几何**（手感场不是 L1 的横向布局）。
+  - `scripts/levels/test_room.gd`：删 `ROOM_WIDTH` / `ROOM_HEIGHT` / `SPAWN` / `FALL_LIMIT` 四个常量，改读新增的 `data/levels/test_room_layout.tres`（`level_width=640`、`room_height=180`、`player_spawn=(24,148)`、`fall_limit=300`）；日志 `width=%.0f` 也改读数据（打印结果仍是 `width=640`）。
+  - **R1 已守住**：`test_room` 读自己的 `.tres`（300），不碰 L1（260）。
+  - **R3 逐字比对**：一次性探针 `out/graybox_tres/room_consts_probe.{gd,tscn}`（不入库）把玩家依次放到 y=240/259/261/290/299/301，改前改后输出**逐字相同**——`feel_test room=1456x180 spawn=(24.0,160.0)`，y=259 不重生、y=261 重生（阈值 260）；`test_room room=640x180 spawn=(24.0,148.0)`，y=299 不重生、y=301 重生（阈值 300）。
+  - 两个场景直跑输出与改前一致（`[level] ready name=feel_test …`、`[level] ready name=test_room width=640 pit=48`），stderr 均空。
+  - 附注：测试房那行 `[debug] fps=… frames=…` 是帧率监视器的逐帧抖动（54/61/61/61 vs 54/60/60/60），非结构差异。

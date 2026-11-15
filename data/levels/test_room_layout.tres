@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/level_layout.gd" id="1_layout"]
+
+[resource]
+script = ExtResource("1_layout")
+level_width = 640.0
+room_height = 180.0
+player_spawn = Vector2(24, 148)
+fall_limit = 300.0

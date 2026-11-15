@@ -76,6 +76,7 @@ OUTLINE = (24, 20, 37)          # #181425
 WHITE = (255, 255, 255)         # Endesga 32 的白 #ffffff（§2.5 只做 ≤4 px 高光）
 WHITE_MAX_RUN = 4               # §2.5
 MAX_COLORS = 8                  # 单件道具用色上限
+FX_MAX_COLORS = 4               # §2.9 单特效用色上限
 TILE_MAX_COLORS = 4             # §2.9 单瓦片
 PREVIEW_SCALE = 8
 
@@ -144,11 +145,11 @@ SPECS: tuple[Spec, ...] = (
     spec("temple_spikes_16x16", OUT_TILES, outline=False,
          max_colors=TILE_MAX_COLORS, note="瓦片类，无描边（§4.10）"),
     # S5 残留 FX
-    spec("fx_telegraph_mark_48x48", OUT_FX, outline=False, note="Boss 跃击落点"),
-    spec("fx_telegraph_mark_24x24", OUT_FX, outline=False, note="碎冠投掷落点"),
-    spec("fx_shockwave_16x10", OUT_FX, outline=False, note="践踏双向震波，另一侧 flip_h"),
-    spec("fx_stomp_crack_48x8", OUT_FX, outline=False, note="践踏落地裂纹"),
-    spec("fx_crown_shard_8x8", OUT_FX, outline=False, note="碎冠投掷物"),
+    spec("fx_telegraph_mark_48x48", OUT_FX, outline=False, max_colors=FX_MAX_COLORS, note="Boss 跃击落点"),
+    spec("fx_telegraph_mark_24x24", OUT_FX, outline=False, max_colors=FX_MAX_COLORS, note="碎冠投掷落点"),
+    spec("fx_shockwave_16x10", OUT_FX, outline=False, max_colors=FX_MAX_COLORS, note="践踏双向震波，另一侧 flip_h"),
+    spec("fx_stomp_crack_48x8", OUT_FX, outline=False, max_colors=FX_MAX_COLORS, note="践踏落地裂纹"),
+    spec("fx_crown_shard_8x8", OUT_FX, outline=False, max_colors=FX_MAX_COLORS, note="碎冠投掷物"),
 )
 
 SPEC_BY_NAME: dict[str, Spec] = {s.name: s for s in SPECS}
@@ -538,6 +539,141 @@ def build_heal_fountain() -> list[np.ndarray]:
     return [outline_frame(f)]
 
 
+# ---------------------------------------------------------------------------
+# S5 残留 FX：落点虚影 / 践踏震波 / 践踏裂纹 / 碎冠碎片
+#     §4.5 特效无描边；§2.9 单个特效 ≤4 色；§1.7 alpha 只有 0/255（发光靠抖动，不用半透明）
+# ---------------------------------------------------------------------------
+
+FX_HOT = (0xEA, 0xD4, 0xAA)        # 亮芯
+FX_FIRE = (0xF7, 0x76, 0x22)       # 火橙
+FX_BLOOD = (0xE4, 0x3B, 0x44)      # 危险红（§5.3）
+FX_DEEP_RED = (0xA2, 0x26, 0x33)   # 危险暗红（尾焰）
+GOLD = (0xFE, 0xAE, 0x34)          # 碎冠主色
+GOLD_LIGHT = (0xFE, 0xE7, 0x61)    # 碎冠高光
+BRONZE = (0xB8, 0x6F, 0x50)        # 碎冠暗缘
+
+
+def _telegraph(w: int, h: int, thick: float) -> list[np.ndarray]:
+    """椭圆环：径向带宽 thick（占半径比例），2x2 棋盘交替青亮/青，与既有 16/26 px 虚影同语言。"""
+    f = new_frame(w, h)
+    cx = (w - 1) / 2.0
+    cy = (h - 1) / 2.0
+    rx = (w - 1) / 2.0
+    ry = (h - 1) / 2.0
+    inner = 1.0 - thick
+    for y in range(h):
+        for x in range(w):
+            dx = (x - cx) / rx
+            dy = (y - cy) / ry
+            d = dx * dx + dy * dy
+            if inner <= d <= 1.0:
+                color = CYAN_LIGHT if ((x // 2 + y // 2) % 2 == 0) else CYAN
+                f[y, x, :3] = color
+                f[y, x, 3] = 255
+    return [f]
+
+
+def build_telegraph_48() -> list[np.ndarray]:
+    """48x48：Boss 跃击落点（直径 48，GDD §5.2）。环带比 16/26 px 厚一档，避免远看像细线。"""
+    return _telegraph(48, 48, 0.22)
+
+
+def build_telegraph_24() -> list[np.ndarray]:
+    """24x24：碎冠投掷落点（爆炸半径 24 px，GDD §5.2）。"""
+    return _telegraph(24, 24, 0.20)
+
+
+def build_shockwave() -> list[np.ndarray]:
+    """16x10：践踏双向震波（高 10 px，90 px/s），向右飞；向左由 flip_h。
+
+    画成向右凸的弧形冲击面（中段最靠右、上下两端收成尖），左侧只留点状拖尾，
+    避免上版「实心红色透镜」读成一团。
+    """
+    f = new_frame(16, 10)
+    # 每行「接触面」的右端 x（中段最凸），带宽 2..3 px
+    rows = ((0, 7, 8), (1, 9, 11), (2, 11, 13), (3, 13, 15), (4, 14, 15),
+            (5, 14, 15), (6, 13, 15), (7, 11, 13), (8, 9, 11), (9, 7, 8))
+    for y, x0, x1 in rows:
+        rect(f, x0, y, x1, y, FX_BLOOD)
+        rect(f, x1, y, x1, y, FX_FIRE)            # 接触面火橙
+        rect(f, x1 - 1, y, x1 - 1, y, FX_HOT)     # 接触面亮芯
+        rect(f, x0, y, x0, y, FX_DEEP_RED)        # 内缘暗红
+    # 拖尾：内缘左侧 2 px 点状（隔格），alpha 只有 0/255
+    for y, x0, x1 in rows:
+        for x in range(max(0, x0 - 2), x0):
+            if (x + y) % 2 == 0:
+                rect(f, x, y, x, y, FX_DEEP_RED)
+    return [f]
+
+
+def _line(img: np.ndarray, pts: list[tuple[int, int]], color: Sequence[int]) -> None:
+    """把点列连成 4 连通 1 px 折线。"""
+    for i in range(len(pts) - 1):
+        x0, y0 = pts[i]
+        x1, y1 = pts[i + 1]
+        steps = max(abs(x1 - x0), abs(y1 - y0))
+        for s in range(steps + 1):
+            x = x0 + (x1 - x0) * s // steps if steps else x0
+            y = y0 + (y1 - y0) * s // steps if steps else y0
+            rect(img, x, y, x, y, color)
+
+
+def build_stomp_crack() -> list[np.ndarray]:
+    """48x8：践踏落地裂纹贴图（地面 decal，无描边）：中心小凹坑 + 左右镜像主裂缝 + 分支。
+
+    主裂缝全程 1 px（上版中段加粗读成一块石砖），靠分支与碎屑提供体量。
+    """
+    f = new_frame(48, 8)
+    main_left = [(22, 2), (20, 2), (18, 3), (15, 3), (13, 4), (10, 4),
+                 (7, 5), (4, 5), (2, 6), (0, 6)]
+    main_right = [(47 - x, y) for x, y in main_left]
+    _line(f, main_left, STONE_DEEP)
+    _line(f, main_right, STONE_DEEP)
+    # 上缘零散提亮（只在折点附近，避免连成一条亮带）
+    for x, y in ((20, 2), (15, 3), (10, 4), (4, 5), (27, 2), (32, 3), (37, 4), (43, 5)):
+        if f[y - 1, x, 3] == 0:
+            rect(f, x, y - 1, x, y - 1, STONE_DARK)
+    # 落地凹坑：中心 3x2，只比主缝略厚
+    rect(f, 22, 3, 24, 3, STONE_DEEP)
+    rect(f, 23, 4, 23, 4, STONE_DEEP)
+    # 分支裂缝（左右对称）
+    _line(f, [(15, 3), (15, 5), (16, 6)], STONE_DEEP)
+    _line(f, [(32, 3), (32, 5), (31, 6)], STONE_DEEP)
+    _line(f, [(10, 4), (9, 6)], STONE_DEEP)
+    _line(f, [(37, 4), (38, 6)], STONE_DEEP)
+    # 飞溅碎屑（1 px，散点）
+    for x, y in ((5, 3), (12, 6), (29, 6), (34, 3), (41, 5), (19, 6)):
+        rect(f, x, y, x, y, STONE_MID)
+    return [f]
+
+
+def build_crown_shard() -> list[np.ndarray]:
+    """8x8：碎冠投掷物（向右飞的冠片：左端两道断齿，右端收成尖端）。"""
+    f = new_frame(8, 8)
+    # 剪影：显式像素图，避免 1 px 单点突出（上版右侧那根「刺」）
+    rows = (
+        (0, ((2, GOLD), (4, GOLD))),
+        (1, ((2, GOLD), (3, GOLD), (4, GOLD), (5, GOLD))),
+        (2, ((1, GOLD), (2, GOLD), (3, GOLD), (4, GOLD), (5, GOLD), (6, GOLD))),
+        (3, ((1, GOLD), (2, GOLD), (3, GOLD), (4, GOLD), (5, GOLD), (6, GOLD), (7, GOLD))),
+        (4, ((1, GOLD), (2, GOLD), (3, GOLD), (4, GOLD), (5, GOLD), (6, GOLD))),
+        (5, ((2, GOLD), (3, GOLD), (4, GOLD), (5, GOLD), (6, GOLD))),
+        (6, ((3, GOLD), (4, GOLD), (5, GOLD))),
+        (7, ((4, GOLD),)),
+    )
+    for y, cells in rows:
+        for x, color in cells:
+            rect(f, x, y, x, y, color)
+    # 高光：左上受光（沿断齿口）
+    rect(f, 2, 1, 4, 1, GOLD_LIGHT)
+    rect(f, 1, 2, 3, 2, GOLD_LIGHT)
+    # 暗缘：右下（冠的厚度）
+    rect(f, 6, 3, 6, 4, BRONZE)
+    rect(f, 5, 5, 6, 5, BRONZE)
+    rect(f, 4, 6, 4, 6, BRONZE)
+    return [f]
+
+
 BUILDERS.update({
     "props_checkpoint_pillar_light_sheet_3f_16x40.png": build_checkpoint_pillar,
     "props_save_marker_8x16.png": build_save_marker,
@@ -547,6 +683,11 @@ BUILDERS.update({
     "props_boss_pillar_24x64.png": build_boss_pillar,
     "props_rubble_platform_48x8.png": build_rubble_platform,
     "props_heal_fountain_24x24.png": build_heal_fountain,
+    "fx_telegraph_mark_48x48.png": build_telegraph_48,
+    "fx_telegraph_mark_24x24.png": build_telegraph_24,
+    "fx_shockwave_16x10.png": build_shockwave,
+    "fx_stomp_crack_48x8.png": build_stomp_crack,
+    "fx_crown_shard_8x8.png": build_crown_shard,
 })
 
 

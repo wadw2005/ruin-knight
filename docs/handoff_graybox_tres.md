@@ -215,12 +215,12 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 | GX-05 | `graybox_level.gd` 原 `:366` `:369` | 灰盒柱 polygon 用字面量 `8.0` / `40.0` | 由 `prop.visual_size()` 推导（宽/2、高） | **S6 已处理**：`half_w = visual.x * 0.5`、`floor_y - visual.y` |
 | GX-06 | `graybox_level.gd` 原 `:380` | `Vector2(x - 24.0, floor_y)` 的 `24` 是 `trigger_offset.x` 的副本 | 改读 `prop.trigger_offset.x` | **S6 已处理**：`_checkpoint_position = Vector2(x - offset.x, floor_y)` |
 | GX-07 | `graybox_level.gd` 原 `:397` `:413-416` | 门 Area `(3150.0,116.0)`、门 polygon `3134/84/3166/148` 全是字面量 | 由「摆放点 + `trigger_offset` + `visual_size`」推导 | **S6 已处理**：Area 用 `trigger_size`/`trigger_offset`，polygon 用 `size.x * 0.5` 与 `floor_y - size.y` |
-| GX-08 | `scripts/resources/tile_skin.gd` | 全仓库无人调用的资源方法（`top_for`/`color_for`），按用户裁定不接 layout → 零运行时验证 | 接 layout 或改走 `TileMapLayer` 时一并处理；确定不走瓦片路子就直接删 | 待处理 |
-| GX-09 | `scripts/resources/prop_def.gd` `visual_top_left()` | 对 character 返回 `(x, y)`（`visual_size()` = 0），误用于角色会静默错位 | 只在非角色分支用；或方法内加断言 | 待处理（S6 未触发） |
+| GX-08 | `scripts/resources/tile_skin.gd` | 全仓库无人调用的资源方法（`top_for`/`color_for`），按用户裁定不接 layout → 零运行时验证 | 接 layout 或改走 `TileMapLayer` 时一并处理；确定不走瓦片路子就直接删 | **已处理（B 组）**：删 `tile_skin.gd` + `.uid`、`level_layout` 的 preload 与字段、`level_data_check` 的 `skin=` 打印；地形贴图仍在 `graybox_level.gd` 的 `SKIN_TOP`/`SKIN_FILL` |
+| GX-09 | `scripts/resources/prop_def.gd` `visual_top_left()` | 对 character 返回 `(x, y)`（`visual_size()` = 0），误用于角色会静默错位 | 只在非角色分支用；或方法内加断言 | **已处理（B 组）**：方法整体删除（零调用点），`prop_def.gd:7` 注释改写算式本身 |
 | GX-10 | `feel_test.gd:7,10`、`test_room.gd:5,7` | `ROOM_HEIGHT=180`、`FALL_LIMIT` 在 3 个文件各存一份（既有技术债） | 登记备查，本次不动 | 本轮不动 |
 | GX-11 | `scenes/tests/level_data_check.tscn` | `paths` 里含临时 `data/levels/probe_layout.tres` | 改指 `l1_layout.tres` | **S3 已处理**（S6 已删 `compare_script`，见 GX-12） |
 | GX-12 | `tools/level_data_check.gd` 原 `:93-102` | `_compare()` 用 `get_script_constant_map()` 读 `SEGMENTS`/`ZONES`：S6 删常量后 `code_segments` 为空 → 打印 `error=count` → diff>0 → **退出码 1，自检链自己变红** | 与删常量同一改动内移除对拍机制 | **S6 已处理**：`tscn` 删 `compare_script` 行；工具删 `RECT_EPSILON`、`compare_script`、`_compare/_segment_eq/_zone_eq/_close/_rect_text`，`_dump_layout` 末尾 `return 0`，尾注写明数据正确性由 dump 对拍 + traversal 兜住 |
-| GX-13 | `scripts/resources/tile_skin.gd` 的 4 个 color 字段 vs `level_layout.gd:26-29` 的 `debug_*` | 同 4 个地形色存在两份，改一处忘另一处会漂移 | 随 GX-08 一起处理（删 `tile_skin` 即消失） | 待处理（B 组） |
+| GX-13 | `scripts/resources/tile_skin.gd` 的 4 个 color 字段 vs `level_layout.gd:26-29` 的 `debug_*` | 同 4 个地形色存在两份，改一处忘另一处会漂移 | 随 GX-08 一起处理（删 `tile_skin` 即消失） | **已处理（B 组）**：随 `tile_skin.gd` 删除，四色只剩 `level_layout.debug_*` 一份 |
 | GX-14 | `graybox_level.gd:59` 原 `Vector2(160.0, …)` | `160.0` 是「逻辑视口宽 320 的一半」硬编码，改基础分辨率就错 | 由逻辑视口宽推导 | **已处理**：新增 `_half_view_width()` 读 `ProjectSettings` 的 `display/window/size/viewport_width` |
 | GX-15 | `level_layout.gd:49-50`、`prop_def.gd:32,34,48` | 未知 kind 静默回退地面色；检查点缺 `trigger_size` 就永不触发；`debug_color` 默认白块 | 加 `push_warning`；检查点缺触发盒 `push_error` | 待处理（A 组） |
 | GX-16 | `data/levels/l1_layout.tres` 9 条 zone（全 `Rect2(x,0,w,180)`）vs `level_layout.gd:14` | 区域高度逐条写死 180，改 `room_height` 后两者脱节 | `size.y <= 0` 视为满高，用 `room_height` 补 | 待处理（A 组） |
@@ -250,6 +250,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 - **R4 灰盒配色不受影响（低）**：四色已迁到 `level_layout.debug_*`；但 **G2 必跑**（G1 只覆盖换皮模式）。
 - **R5 换皮贴图仍是脚本内 `SKIN_TOP`（中）**：删除后"贴图来自数据"不成立，须在脚本注释与本文 §5 写明「地形贴图仍在脚本内，tile_skin 未接线、已删」。
 - **修完必跑**：G5 + G1 + **G2** + G3 + G4。
+- **实施结果（2026-11-15，已做）**：`l1_layout.tres` 实际从未存 `tile_skin`（ext_resource 仅 `1_layout`…`10_moss_crow`，无 `tile_skin.gd`）→ **R1/R2 的前提不成立**，无悬空引用；删除顺序仍按「读取方 → 字段 → 文件」执行（`level_data_check` 的 `skin=` 打印 → `level_layout` 的 preload/字段 → `.tres`（无需改）→ `tile_skin.gd` + `.uid`）。G5 `done count=7 failed=0`（`skin=` 已消失）、G1 md5 不变 diff=0、G2 `polygons=19` PASS、G3 PASS frames=2108、G4 7 项 PASS。残留检查：`grep -i "tile_skin|top_for|color_for|visual_top_left"` 只命中本文台账，代码内零命中。
 
 #### A 组 GX-16 · 区域高度与 `room_height` 脱节
 

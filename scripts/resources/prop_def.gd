@@ -4,7 +4,7 @@ extends Resource
 ##
 ## 坐标系约定：摆放点的 y 是锚点，含义随 behavior 不同——
 ## 道具 / 检查点 / 门：y = 地面线，视觉按帧底贴地上排（左缘 = x - 宽/2，顶 = y - 高），
-## 即 visual_top_left() 的算法；角色：y = 节点位置，动画偏移交给 anim_offset
+## 即「左缘 = x - 宽/2，顶 = y - 高」；角色：y = 节点位置，动画偏移交给 anim_offset
 ## （与原 _add_character_marker 一致），所以同一份资产在任何高度都摆得正。
 
 ## 行为分支：none = 纯装饰 / 实体道具，character = 播动画，checkpoint = 可点亮存档点，goal = 终点门。
@@ -57,8 +57,3 @@ func visual_size() -> Vector2:
 	if texture != null:
 		return texture.get_size()
 	return Vector2.ZERO
-
-
-## 视觉左上角：以摆放点（x = 水平中心，y = 地面线）为基准，帧底贴地。
-func visual_top_left(anchor: Vector2) -> Vector2:
-	return Vector2(anchor.x - visual_size().x * 0.5, anchor.y - visual_size().y)

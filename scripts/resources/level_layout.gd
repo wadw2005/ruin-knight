@@ -5,7 +5,6 @@ extends Resource
 const LevelSegmentRes := preload("res://scripts/resources/level_segment.gd")
 const LevelZoneRes := preload("res://scripts/resources/level_zone.gd")
 const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
-const TileSkinRes := preload("res://scripts/resources/tile_skin.gd")
 
 @export_group("关卡")
 ## 房间宽度（像素），相机横向限制跟着走。
@@ -16,10 +15,6 @@ const TileSkinRes := preload("res://scripts/resources/tile_skin.gd")
 @export var player_spawn: Vector2 = Vector2(24.0, 148.0)
 ## 坠落判定线（像素）：玩家 y 超过它算掉坑。
 @export var fall_limit: float = 260.0
-
-@export_group("外观")
-## 地形皮肤；为空则只画灰盒色块。
-@export var tile_skin: TileSkinRes
 
 @export_group("灰盒配色")
 ## art_skin = false 时的地形段纯色，按 kind 取用（地面 / 台阶 / 平台 / 天花板）。

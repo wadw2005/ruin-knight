@@ -12,7 +12,7 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 
 ## 换皮（RK-023）：true 时用瓦片铺地形视觉 + 贴图道具，碰撞仍由 StaticBody2D 提供；
 ## false 时画纯色灰盒块（地形色取 layout.debug_color_for()，道具色取 prop.debug_color），
-## 用于排查历史遗留 / 未换皮关卡。瓦片表暂留在脚本里（layout 的 tile_skin 字段未接线，见 GX-08）。
+## 用于排查历史遗留 / 未换皮关卡。瓦片表仍在脚本里（tile_skin 资源类未接线，已按 GX-08 删除）。
 @export var art_skin: bool = false
 
 @export var layout: LevelLayoutRes = null

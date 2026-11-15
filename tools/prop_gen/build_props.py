@@ -432,12 +432,121 @@ def build_gate_open() -> list[np.ndarray]:
     return [_gate_frame(True)]
 
 
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# S4 Boss 场地：石柱 / 碎石平台 / 回血泉
+# ---------------------------------------------------------------------------
+
+RUST = (0xD7, 0x76, 0x43)   # 主调 D 锈橙（§2.1：只做锈迹点缀，5~10%）
+
+
+def build_boss_pillar() -> list[np.ndarray]:
+    """24x64 单帧：Boss 场地石柱（右柱实例 flip_h）。
+
+    柱础 + 柱身凹槽 + 柱头 + 锈迹 + 基部苔；脚底贴 y=63。
+    """
+    f = new_frame(24, 64)
+    # 柱础（三段，越往下越暗）
+    rect(f, 1, 56, 22, 56, STONE_LIGHT)
+    rect(f, 1, 57, 22, 59, STONE_MID)
+    rect(f, 1, 60, 22, 61, STONE_DARK)
+    rect(f, 1, 56, 1, 61, STONE_LIGHT)
+    rect(f, 22, 57, 22, 61, STONE_DARK)
+    # 柱身（左窄条受光 / 中调主体 / 右条背光）
+    rect(f, 5, 10, 18, 55, STONE_MID)
+    rect(f, 5, 10, 6, 55, STONE_LIGHT)
+    rect(f, 17, 10, 18, 55, STONE_DARK)
+    # 竖向凹槽：暗调且打断成两段，避免读成三条竖杠
+    for x in (9, 13):
+        rect(f, x, 14, x, 33, STONE_DARK)
+        rect(f, x, 35, x, 52, STONE_DARK)
+    rect(f, 9, 24, 9, 26, STONE_DEEP)      # 局部崩缝
+    rect(f, 13, 42, 13, 45, STONE_DEEP)
+    # 柱头
+    rect(f, 2, 2, 21, 9, STONE_MID)
+    rect(f, 2, 2, 21, 2, STONE_LIGHT)
+    rect(f, 2, 8, 21, 9, STONE_DARK)
+    rect(f, 2, 2, 2, 9, STONE_LIGHT)
+    rect(f, 21, 3, 21, 9, STONE_DARK)
+    rect(f, 4, 5, 19, 5, STONE_DARK)
+    # 锈迹：自柱头下缘往下淌，1 px 细流（不成片）
+    for x, y0, y1 in ((7, 10, 17), (8, 10, 13), (16, 10, 27), (15, 10, 14)):
+        rect(f, x, y0, x, y1, RUST)
+    rect(f, 18, 57, 19, 57, RUST)          # 础面锈斑
+    # 基部苔（贴住柱础，1 px 亮边点缀）
+    rect(f, 2, 53, 4, 55, MOSS_DARK)
+    rect(f, 3, 54, 3, 54, MOSS_LIGHT)
+    rect(f, 2, 55, 2, 55, MOSS_LIGHT)
+    rect(f, 19, 54, 21, 55, MOSS_DARK)
+    rect(f, 20, 54, 20, 54, MOSS_LIGHT)
+    return [outline_frame(f)]
+
+
+def build_rubble_platform() -> list[np.ndarray]:
+    """48x8 单帧：阶段二可站碎石平台（单向碰撞）。顶面受光 + 竖向崩缝 + 两端崩口 + 垂苔。"""
+    f = new_frame(48, 8)
+    rect(f, 1, 1, 46, 6, STONE_MID)
+    rect(f, 1, 1, 46, 1, STONE_LIGHT)
+    rect(f, 1, 5, 46, 6, STONE_DARK)
+    rect(f, 1, 2, 1, 6, STONE_LIGHT)
+    rect(f, 46, 1, 46, 6, STONE_DARK)
+    # 崩缝：长短不一，别排成等距竖杠
+    for x, y0, y1 in ((9, 2, 5), (18, 2, 4), (27, 2, 5), (36, 2, 3)):
+        rect(f, x, y0, x, y1, STONE_DEEP)
+    # 两端崩口（剪影不规则）
+    clear(f, 1, 1, 3, 1)
+    clear(f, 46, 1, 46, 1)
+    clear(f, 45, 5, 46, 6)
+    clear(f, 1, 6, 2, 6)
+    # 底部垂苔：贴住下缘，不做孤立方块
+    rect(f, 6, 5, 7, 6, MOSS_DARK)
+    rect(f, 6, 5, 6, 5, MOSS_LIGHT)
+    rect(f, 25, 6, 26, 6, MOSS_DARK)
+    rect(f, 39, 5, 40, 6, MOSS_DARK)
+    rect(f, 40, 6, 40, 6, MOSS_LIGHT)
+    return [outline_frame(f)]
+
+
+def build_heal_fountain() -> list[np.ndarray]:
+    """24x24 单帧：Boss 门外回血泉（一次性回满）。
+
+    矩形石池（§5.8 机关 = 矩形 + 高亮边）+ 青色水面 + 升起的水光；
+    脚底贴 y=22，y=23 留给描边。
+    """
+    f = new_frame(24, 24)
+    # 后沿（池背壁顶面受光）
+    rect(f, 4, 12, 19, 12, STONE_LIGHT)
+    # 水面：可见两层，后缘高光，两侧 1 px 内壁
+    rect(f, 4, 13, 19, 15, CYAN)
+    rect(f, 4, 13, 19, 13, CYAN_LIGHT)
+    rect(f, 3, 12, 3, 15, STONE_DEEP)
+    rect(f, 20, 12, 20, 15, STONE_DEEP)
+    # 前壁（池沿顶面受光 + 三段砌石 + 竖向接缝）
+    rect(f, 2, 16, 21, 16, STONE_LIGHT)
+    rect(f, 2, 17, 21, 20, STONE_MID)
+    rect(f, 2, 17, 2, 20, STONE_LIGHT)
+    rect(f, 21, 17, 21, 20, STONE_DARK)
+    rect(f, 2, 21, 21, 21, STONE_DARK)
+    rect(f, 8, 17, 8, 19, STONE_DARK)
+    rect(f, 15, 17, 15, 19, STONE_DARK)
+    # 底座（略窄，收进一档）
+    rect(f, 3, 22, 20, 22, STONE_DARK)
+    # 泉光交给代码（使用时的粒子），静帧只保留水面高光，避免悬空光点读成天线
+    # 池底苔（贴住下缘的一薄条）
+    rect(f, 3, 21, 5, 21, MOSS_DARK)
+    rect(f, 18, 21, 20, 21, MOSS_DARK)
+    return [outline_frame(f)]
+
+
 BUILDERS.update({
     "props_checkpoint_pillar_light_sheet_3f_16x40.png": build_checkpoint_pillar,
     "props_save_marker_8x16.png": build_save_marker,
     "props_stele_12x28.png": build_stele,
     "props_gate_closed_32x64.png": build_gate_closed,
     "props_gate_open_32x64.png": build_gate_open,
+    "props_boss_pillar_24x64.png": build_boss_pillar,
+    "props_rubble_platform_48x8.png": build_rubble_platform,
+    "props_heal_fountain_24x24.png": build_heal_fountain,
 })
 
 

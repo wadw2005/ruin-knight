@@ -674,6 +674,112 @@ def build_crown_shard() -> list[np.ndarray]:
     return [f]
 
 
+# ---------------------------------------------------------------------------
+# S6 L2 机关：崩塌石台（3 帧）+ 尖刺瓦片
+#     石台走 props 规则（§4.9 1 px 闭合描边）；尖刺是瓦片类（§4.10 无描边、≤4 色、顶行高光）
+# ---------------------------------------------------------------------------
+
+# 神庙暖石瓦片色（与 assets/tiles/temple/*_16x16.png 同一套）
+TILE_STONE_DEEP = (0x73, 0x3E, 0x39)   # #733e39
+TILE_STONE_MID = (0xB8, 0x6F, 0x50)    # #b86f50
+TILE_STONE_LIGHT = (0xC2, 0x85, 0x69)  # #c28569
+TILE_STONE_HI = (0xE8, 0xB7, 0x96)     # #e8b796
+
+
+def build_slab_crumble() -> list[np.ndarray]:
+    """16x8 x 3 帧：完整 -> 开裂 -> 已断成三片并下沉（GDD §6.2 踩上 0.60 s 塌，间隔 56 px）。
+
+    三帧共用同一占位（x1..14 / y2..6 一带），坠落交给代码下移整数像素，图里只表现「断开」。
+    """
+    frames: list[np.ndarray] = []
+
+    def base(top: int) -> np.ndarray:
+        """一块 16x8 的石台：顶行受光、底行压暗、左缘亮右缘暗。"""
+        f = new_frame(16, 8)
+        rect(f, 1, top, 14, 6, STONE_MID)
+        rect(f, 1, top, 14, top, STONE_LIGHT)
+        rect(f, 1, 6, 14, 6, STONE_DARK)
+        rect(f, 1, top + 1, 1, 5, STONE_LIGHT)
+        rect(f, 14, top + 1, 14, 5, STONE_DARK)
+        return f
+
+    # f0 完整：中线接缝 + 顶面一处薄苔 + 底缘一点垂苔
+    f = base(2)
+    rect(f, 8, 2, 8, 5, STONE_DARK)
+    rect(f, 2, 2, 4, 2, MOSS_DARK)
+    rect(f, 3, 2, 3, 2, MOSS_LIGHT)
+    rect(f, 12, 6, 14, 6, MOSS_DARK)
+    clear(f, 6, 2, 6, 2)                     # 顶缘小崩口
+    frames.append(f)
+
+    # f1 开裂：两条贯穿裂纹 + 顶缘两处崩口 + 右缘崩口，苔被撑开
+    f = base(2)
+    _line(f, [(4, 2), (3, 4), (4, 6)], STONE_DEEP)
+    _line(f, [(11, 2), (12, 4), (11, 6)], STONE_DEEP)
+    _line(f, [(8, 2), (8, 3)], STONE_DEEP)
+    _line(f, [(7, 4), (6, 5)], STONE_DEEP)
+    clear(f, 6, 2, 6, 2)
+    clear(f, 13, 2, 13, 2)
+    clear(f, 0, 3, 0, 3)
+    clear(f, 15, 4, 15, 5)
+    rect(f, 2, 2, 3, 2, MOSS_DARK)
+    rect(f, 2, 2, 2, 2, MOSS_LIGHT)
+    rect(f, 12, 6, 14, 6, MOSS_DARK)
+    frames.append(f)
+
+    # f2 已断：三片错位下沉（左片最高、中片最低），缝里露出深色断面，苔只剩左片一角
+    f = new_frame(16, 8)
+    # 左片 x1..5，顶 y2
+    rect(f, 1, 2, 5, 6, STONE_MID)
+    rect(f, 1, 2, 5, 2, STONE_LIGHT)
+    rect(f, 1, 6, 5, 6, STONE_DARK)
+    rect(f, 1, 3, 1, 5, STONE_LIGHT)
+    rect(f, 5, 3, 5, 6, STONE_DEEP)          # 左片断面
+    # 中片 x6..10，顶 y4（沉下去 2 px）
+    rect(f, 6, 4, 10, 6, STONE_MID)
+    rect(f, 6, 4, 10, 4, STONE_LIGHT)
+    rect(f, 6, 6, 10, 6, STONE_DARK)
+    rect(f, 10, 5, 10, 6, STONE_DEEP)        # 中片断面
+    # 右片 x11..14，顶 y3
+    rect(f, 11, 3, 14, 6, STONE_MID)
+    rect(f, 11, 3, 14, 3, STONE_LIGHT)
+    rect(f, 11, 6, 14, 6, STONE_DARK)
+    rect(f, 14, 4, 14, 5, STONE_DARK)
+    # 断面之间的暗槽（读作已裂开）
+    rect(f, 6, 2, 6, 3, STONE_DEEP)
+    rect(f, 11, 2, 11, 2, STONE_DEEP)
+    rect(f, 1, 2, 2, 2, MOSS_DARK)           # 残苔
+    rect(f, 8, 2, 9, 2, STONE_DARK)          # 飞起的碎渣
+    frames.append(f)
+
+    return [outline_frame(fr) for fr in frames]
+
+
+def build_temple_spikes() -> list[np.ndarray]:
+    """16x16：尖刺瓦片（L2 184 px 尖刺坑）。瓦片类：无描边、4 色（§4.3/§4.10）。
+
+    4 根尖刺、4 px 一个周期，峰高 9 px、谷高 3 px；受光面统一亮色，只有尖端与右侧暗棱上色差，
+    避免上版「每列一色」读成栅栏。
+    """
+    f = new_frame(16, 16)
+    heights = (3, 6, 9, 6)                   # 周期内 4 列的地面以上高度（峰在第 3 列）
+    base_top = 13                            # 底座从 y=13 起
+    for x in range(16):
+        off = x % 4
+        top = base_top - heights[off]
+        rect(f, x, top, x, base_top - 1, TILE_STONE_LIGHT)
+        if off == 3:                         # 右侧暗棱
+            rect(f, x, top, x, base_top - 1, TILE_STONE_MID)
+    # 尖端 2 px 高光（峰列及其左侧一列）
+    for tip in (2, 6, 10, 14):
+        rect(f, tip, base_top - heights[2], tip, base_top - heights[2] + 1, TILE_STONE_HI)
+        rect(f, tip - 1, base_top - heights[1], tip - 1, base_top - heights[1], TILE_STONE_HI)
+    # 底座：顶行亮、下两行暗
+    rect(f, 0, base_top, 15, base_top, TILE_STONE_MID)
+    rect(f, 0, base_top + 1, 15, 15, TILE_STONE_DEEP)
+    return [f]
+
+
 BUILDERS.update({
     "props_checkpoint_pillar_light_sheet_3f_16x40.png": build_checkpoint_pillar,
     "props_save_marker_8x16.png": build_save_marker,
@@ -688,6 +794,8 @@ BUILDERS.update({
     "fx_shockwave_16x10.png": build_shockwave,
     "fx_stomp_crack_48x8.png": build_stomp_crack,
     "fx_crown_shard_8x8.png": build_crown_shard,
+    "props_slab_crumble_sheet_3f_16x8.png": build_slab_crumble,
+    "temple_spikes_16x16.png": build_temple_spikes,
 })
 
 

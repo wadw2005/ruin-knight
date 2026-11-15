@@ -186,7 +186,7 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 
 ## 7. 交接状态（截至 2026-11-15，S0–S7 完成）
 
-- **本任务存档序列**（`git log --oneline`，旧→新）：`18616e9` 结构快照工具（S0）→ `f9a0713` 资源类 + `.tres` 自检工具（S1）→ `2ddea84` 六份道具 + 13 段 9 区（S2–S3）→ `4b2723b` 删 `level_name` + 八项摆放（S3.1–S4）→ `5764eea` 关卡脚本纯数据化（S5–S6）→ `55c5927` 相机基线（GX-14）→ `137060f` 删 `tile_skin`/`visual_top_left`（GX-08/09/13）→ `c200cde` 区域高度派生 + 体检告警（GX-16/15/04/02）→ `fc7cd5d` 测试脚本读数据（GX-10）。
+- **本任务存档序列**（`git log --oneline`，旧→新）：`18616e9` 结构快照工具（S0）→ `f9a0713` 资源类 + `.tres` 自检工具（S1）→ `2ddea84` 六份道具 + 13 段 9 区（S2–S3）→ `4b2723b` 删 `level_name` + 八项摆放（S3.1–S4）→ `5764eea` 关卡脚本纯数据化（S5–S6）→ `55c5927` 相机基线（GX-14）→ `137060f` 删 `tile_skin`/`visual_top_left`（GX-08/09/13）→ `c200cde` 区域高度派生 + 体检告警（GX-16/15/04/02）→ `fc7cd5d` 测试脚本读数据（GX-10）→ `ec0260b` S7 收官验收 + 改关卡手册（本文 §10）。
 - **工作区**：干净。`data/props/checkpoint_pillar.tres` 在 `git status` 里偶现 `M` 但 `git diff` 为空——`core.autocrlf=true` + `* text=auto eol=lf` 的索引 stat 缓存，无内容差异。
 - **已决**：①10 个 `.import` uid 变动已在 `42169c8` 提交；②layout 按关卡拆（`l1_layout.tres` + `test_room_layout.tres`，boss/l2 待建）；③检查点/门保持脚本构建，不改成 `prop_animated.tscn` 实例；④`level_name` 字段删除，关卡身份由场景 `level_id` 承载。
 - **仍待做（不在本任务内）**：`boss_arena_layout.tres`、`l2_layout.tres` 尚未产出；机关逻辑未数据化。

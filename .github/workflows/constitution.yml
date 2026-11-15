@@ -18,3 +18,7 @@ jobs:
       - name: 机械自检（宪法 + 命名 + 导入 + 调色板 + art_source + 附录 A + 初值度量）
         # 全量跑，不跳 art_metrics：CI 与本地同一套判据，否则度量类红线只有本地看得到。
         run: python tools/run_checks.py
+      - name: 文档引用自检（docs 里的脚本 / 参数 / 路径是否仍然成立）
+        # 单独一步：run_checks 的 7 项口径已有历史记录在案，不把它算作第 8 项。
+        # 拦的是「改代码忘了同步文档」这类尾巴（删掉的 --flag 仍写在文档里、证据图指旧目录）。
+        run: python tools/check_doc_refs.py --quiet

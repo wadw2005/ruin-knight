@@ -205,6 +205,33 @@
 
 ---
 
+## 3.9 修复纪律（2026-11-16 立，修任何 BUG 前先读）
+
+上一轮 A 组修完 13 条，又冒出 5 条尾巴（BUG-060/072/073/074/075）。它们**没有一条是运行时回归**，
+全是「改了 A、忘了同步引用 A 的 B」。所以纪律围绕两件事：**先钉基准**、**改完自证**。
+
+1. **先登记，再动手**。新发现一律先写进本文件（编号 + 复现命令 + 证据），不许边发现边顺手改。
+2. **判是否阻断**。会挡住当前批次验收的才插队；否则并入下一批，不打断正在做的事。
+3. **探针先红后绿**。每条 BUG 先写一个能复现的探针/命令（改前必须失败），改完同一探针必须通过；
+   没有探针的条目不许改。
+4. **改路径 / 删参数 / 改默认值 → 全仓 grep 旧写法**。这三类最容易留尾巴。
+5. **两道护栏都要过**：
+   - `py -3.12 tools/run_checks.py`（7 项，含阈值）→ 必须 exit 0；
+   - `py -3.12 tools/check_doc_refs.py`（脚本/参数/路径引用）→ 必须 exit 0；
+   - 数值回归：重采日志后 `py -3.12 tools/compare_golden.py` → 必须与 `tests/golden/scene_metrics.json` 一致
+     （19 场景 / 504 指标；采集流程见 `docs/tools.md` §2.1）。
+6. **一批一存档点**。一批改动 → 汇报 + commit message → 用户提交；出问题整批 `git revert`，
+   不带病继续修下一条。
+7. **不顺手重构**。修 A 组不动 B 组文件；发现别的 BUG 只登记，不改。
+
+护栏本身的三条约束：
+
+- `tools/check_doc_refs.py` 的豁免必须写进 `tools/doc_refs_allow.txt` 并注明理由（历史稿 Q6=A 正文不改 /
+  M3 才建 / 故障注入示例），不许为了变绿而改检查逻辑。
+- golden 基线只在**全绿状态**下重建（先门禁 exit 0、再 11 场景 exit 0），重建后必须复核 diff 无「意外新增指标」。
+- 门禁项数以 `tools/run_checks.py` 为准（当前 7 项）；`check_doc_refs.py` 是 CI 第二步，**不计入 7 项**，
+  历史记录（`docs/rk023_audit.md` 的「7 项 PASS」）不回改。
+
 ## 4. 缺口（不是 BUG，别顺手改）
 
 | ID | 缺口 | 现状 | 归属 |
@@ -258,6 +285,10 @@
 ```powershell
 # 统一自检（全量，含附录 B；M2/M3 读 docs/evidence 入册截图，缺图即 FAIL）
 py -3.12 tools/run_checks.py
+
+# 护栏（与 run_checks 同跑）
+py -3.12 tools/check_doc_refs.py                       # 文档引用：脚本/参数/路径
+py -3.12 tools/compare_golden.py                       # 数值回归（先按 docs/tools.md §2.1 采集 out/logs）
 
 # 单项
 py -3.12 tools/check_constitution.py

@@ -195,3 +195,24 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'; py -3.12 tools/run_checks.py
 3. S-A1 迁移 L1（`l1_layout.tres` + 脚本改造 + 回退开关）；
 4. S-A2 截图比对；
 5. 再决定 S-B1/S-B2 是否继续，以及是否顺手把 10 个 `.import` uid 提交掉。
+
+---
+
+## 9. 遗留问题登记（S0–S7 全完成后单独处理）
+
+> 口径：用户 2026-11-15 裁定——**本轮只登记、不修**，等 S0–S7 全部走完再单独开一轮处理。
+> 例外：GX-11 必须在 S3 内做；GX-02 / GX-05 / GX-06 / GX-07 是 S5/S6 实现「必须照做」的约束，做到了才算迁移正确。
+
+| 编号 | 位置 | 问题 | 处理建议 |
+|---|---|---|---|
+| GX-01 | `graybox_level.gd:18` `:389` | `COLOR_CHECKPOINT_ON = ffcd75` 无数据落点：灰盒模式（`art_skin=false`）下检查点点亮变黄，`checkpoint_pillar.tres` 只有灭态 `debug_color`，**S6 删常量后亮态反馈丢失** | `prop_def.gd` 加 `debug_color_on: Color`，`checkpoint_pillar.tres` 填 `ffcd75`；L1 是 `art_skin=true` 所以现在测不出来，需显式补 |
+| GX-02 | `graybox_level.gd:274-286` | 检查点是**双动画**：`off`（单帧、speed 1.0、不循环）+ `light`（3 帧、fps 10、不循环）；`prop_def` 只有一组 `frames/fps/loop` 表达不了 | S5 实现必须**按 behavior 硬编码** `off` 的 speed=1.0，不可合并成单动画，否则 dump 的 `off[loop=false speed=1.00 n=1 …]` 变化 → 闸门挂 |
+| GX-03 | `prop_placement.gd:11` | 注释仍写「地面线…视觉图帧底贴地」，对**角色不成立**（角色是节点位置 + `anim_offset`），与 `prop_def.gd` 已修口径矛盾 | 注释改为「锚点：道具/检查点/门 = 地面线；角色 = 节点位置」 |
+| GX-04 | `level_layout.gd:14-20`、`prop_placement.gd:12` | 默认值全是 L1 实际值（3200 / 180 / (24,148) / 260 / y=148），新建 L2、Boss 场地 layout 时若忘改会**静默沿用 L1 数值**不报错 | 默认改 0，并在脚本侧做「缺失即报错」（配 S5 的 layout 校验） |
+| GX-05 | `graybox_level.gd:366` `:369` | 灰盒柱 polygon 用字面量 `8.0` / `40.0`，没走 `CHECKPOINT_W`/`CHECKPOINT_H` | S6 改由 `prop.frame_size` 推导（宽/2、高） |
+| GX-06 | `graybox_level.gd:380` | `Vector2(x - 24.0, floor_y)` 的 `24` 是 `trigger_offset.x` 的字面量副本 | S6 改读 `prop.trigger_offset.x` |
+| GX-07 | `graybox_level.gd:397` `:413-416` | 门 Area `(3150.0, 116.0)`、门 polygon `3134/84/3166/148` 全是字面量 | S6 由「摆放点 + `trigger_offset` + 贴图尺寸」推导：x−w/2、y−h |
+| GX-08 | `scripts/resources/tile_skin.gd` | 全仓库**唯一无人调用**的资源方法（`top_for`/`color_for`），按用户裁定不接 layout → 零运行时验证；逻辑已人工核对（4 色与 `COLOR_*` 逐位一致、未知 kind 回退 ground） | 接 layout 或改走 `TileMapLayer` 时一并处理；若确定不走瓦片路子，直接删而不是扩 |
+| GX-09 | `scripts/resources/prop_def.gd` `visual_top_left()` | 对 character 返回 `(x, y)`（`visual_size()` = 0），S5 若误用于角色会静默错位 | S5 只在非角色分支用它；或方法内加断言 |
+| GX-10 | `feel_test.gd:7,10`、`test_room.gd:5,7` | `ROOM_HEIGHT=180`、`FALL_LIMIT` 在 3 个文件各存一份（既有技术债，不属本任务） | 登记备查，本次不动 |
+| GX-11 | `scenes/tests/level_data_check.tscn` | `paths` 里含临时 `data/levels/probe_layout.tres` | **S3 已处理**：`paths` 改指 `l1_layout.tres`、新增 `compare_script` 对拍；`probe_layout.tres` 已删 |

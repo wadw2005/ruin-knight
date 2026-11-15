@@ -2,14 +2,17 @@ extends Resource
 ## 场景道具 / 敌人的静态资产定义：画什么、多大、挡不挡人、触不触发。
 ## 行为（检查点点亮、门打开、角色播动画）由关卡脚本按 behavior 分支，数据只管形状与素材。
 ##
-## 坐标系约定：摆放点的 y 一律是「地面线」，视觉图按帧底贴地向上排
-## （左缘 = x - 宽/2，顶 = y - 高），所以同一份资产在任何高度都摆得正。
+## 坐标系约定：摆放点的 y 是锚点，含义随 behavior 不同——
+## 道具 / 检查点 / 门：y = 地面线，视觉按帧底贴地上排（左缘 = x - 宽/2，顶 = y - 高），
+## 即 visual_top_left() 的算法；角色：y = 节点位置，动画偏移交给 anim_offset
+## （与原 _add_character_marker 一致），所以同一份资产在任何高度都摆得正。
 
 ## 行为分支：none = 纯装饰 / 实体道具，character = 播动画，checkpoint = 可点亮存档点，goal = 终点门。
 @export_enum("none", "character", "checkpoint", "goal") var behavior: String = "none"
 ## 资产 id：静态道具节点名由 "Prop_<prop_id>_<x>" 生成，也用于日志。
 @export var prop_id: String = ""
-## 固定节点名（角色与门用；空则按 prop_id 推导）。
+## 固定节点名（角色 WeepingIdol / MossCrow、门 GoalDoor 用）；
+## 空则按 behavior 生成：none = "Prop_<贴图文件名>_<x>"，checkpoint = "CheckpointPillar<id>"。
 @export var node_name: String = ""
 
 @export_group("视觉")

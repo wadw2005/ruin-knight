@@ -4,4 +4,5 @@
 
 [node name="LevelDataCheck" type="Node"]
 script = ExtResource("1_check")
-path = "res://data/levels/probe_layout.tres"
+paths = PackedStringArray("res://data/levels/l1_layout.tres", "res://data/props/stele.tres", "res://data/props/save_marker.tres", "res://data/props/checkpoint_pillar.tres", "res://data/props/goal_gate.tres", "res://data/props/weeping_idol.tres", "res://data/props/moss_crow.tres")
+compare_script = "res://scripts/levels/graybox_level.gd"

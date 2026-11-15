@@ -1,0 +1,11 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/prop_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/props_save_marker_8x16.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_def")
+behavior = "none"
+prop_id = "save_marker"
+texture = ExtResource("2_tex")
+debug_color = Color(0.45098, 0.937255, 0.968627, 1)

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/prop_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/props_stele_12x28.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_def")
+behavior = "none"
+prop_id = "stele"
+texture = ExtResource("2_tex")
+collision_size = Vector2(12, 28)
+debug_color = Color(0.580392, 0.690196, 0.760784, 1)

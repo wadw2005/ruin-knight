@@ -1,0 +1,125 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/level_layout.gd" id="1_layout"]
+[ext_resource type="Script" path="res://scripts/resources/level_segment.gd" id="2_segment"]
+[ext_resource type="Script" path="res://scripts/resources/level_zone.gd" id="3_zone"]
+
+[sub_resource type="Resource" id="Resource_segment_00"]
+script = ExtResource("2_segment")
+rect = Rect2(0, 148, 336, 16)
+kind = "ground"
+
+[sub_resource type="Resource" id="Resource_segment_01"]
+script = ExtResource("2_segment")
+rect = Rect2(336, 132, 64, 16)
+kind = "step"
+
+[sub_resource type="Resource" id="Resource_segment_02"]
+script = ExtResource("2_segment")
+rect = Rect2(400, 116, 64, 32)
+kind = "step"
+
+[sub_resource type="Resource" id="Resource_segment_03"]
+script = ExtResource("2_segment")
+rect = Rect2(512, 116, 88, 32)
+kind = "step"
+
+[sub_resource type="Resource" id="Resource_segment_04"]
+script = ExtResource("2_segment")
+rect = Rect2(600, 148, 480, 16)
+kind = "ground"
+
+[sub_resource type="Resource" id="Resource_segment_05"]
+script = ExtResource("2_segment")
+rect = Rect2(1080, 148, 720, 16)
+kind = "ground"
+
+[sub_resource type="Resource" id="Resource_segment_06"]
+script = ExtResource("2_segment")
+rect = Rect2(1400, 116, 120, 16)
+kind = "platform"
+
+[sub_resource type="Resource" id="Resource_segment_07"]
+script = ExtResource("2_segment")
+rect = Rect2(1520, 84, 120, 16)
+kind = "platform"
+
+[sub_resource type="Resource" id="Resource_segment_08"]
+script = ExtResource("2_segment")
+rect = Rect2(1800, 148, 40, 16)
+kind = "ground"
+
+[sub_resource type="Resource" id="Resource_segment_09"]
+script = ExtResource("2_segment")
+rect = Rect2(1840, 116, 360, 32)
+kind = "step"
+
+[sub_resource type="Resource" id="Resource_segment_10"]
+script = ExtResource("2_segment")
+rect = Rect2(1840, 52, 360, 16)
+kind = "ceiling"
+
+[sub_resource type="Resource" id="Resource_segment_11"]
+script = ExtResource("2_segment")
+rect = Rect2(2200, 148, 1000, 16)
+kind = "ground"
+
+[sub_resource type="Resource" id="Resource_segment_12"]
+script = ExtResource("2_segment")
+rect = Rect2(2740, 116, 160, 16)
+kind = "platform"
+
+[sub_resource type="Resource" id="Resource_zone_00"]
+script = ExtResource("3_zone")
+zone_name = "S0_start"
+rect = Rect2(0, 0, 320, 180)
+
+[sub_resource type="Resource" id="Resource_zone_01"]
+script = ExtResource("3_zone")
+zone_name = "S1_traverse"
+rect = Rect2(320, 0, 440, 180)
+
+[sub_resource type="Resource" id="Resource_zone_02"]
+script = ExtResource("3_zone")
+zone_name = "S2_combat_a"
+rect = Rect2(760, 0, 320, 180)
+
+[sub_resource type="Resource" id="Resource_zone_03"]
+script = ExtResource("3_zone")
+zone_name = "S3_checkpoint_a"
+rect = Rect2(1080, 0, 320, 180)
+
+[sub_resource type="Resource" id="Resource_zone_04"]
+script = ExtResource("3_zone")
+zone_name = "S4_high_platform"
+rect = Rect2(1400, 0, 400, 180)
+
+[sub_resource type="Resource" id="Resource_zone_05"]
+script = ExtResource("3_zone")
+zone_name = "S5_low_ceiling"
+rect = Rect2(1800, 0, 400, 180)
+
+[sub_resource type="Resource" id="Resource_zone_06"]
+script = ExtResource("3_zone")
+zone_name = "S6_combat_b"
+rect = Rect2(2200, 0, 400, 180)
+
+[sub_resource type="Resource" id="Resource_zone_07"]
+script = ExtResource("3_zone")
+zone_name = "S7_combat_c"
+rect = Rect2(2600, 0, 400, 180)
+
+[sub_resource type="Resource" id="Resource_zone_08"]
+script = ExtResource("3_zone")
+zone_name = "S8_goal"
+rect = Rect2(3000, 0, 200, 180)
+
+[resource]
+script = ExtResource("1_layout")
+level_name = "l1_graybox"
+level_width = 3200.0
+room_height = 180.0
+player_spawn = Vector2(24, 148)
+fall_limit = 260.0
+segments = Array[ExtResource("2_segment")]([SubResource("Resource_segment_00"), SubResource("Resource_segment_01"), SubResource("Resource_segment_02"), SubResource("Resource_segment_03"), SubResource("Resource_segment_04"), SubResource("Resource_segment_05"), SubResource("Resource_segment_06"), SubResource("Resource_segment_07"), SubResource("Resource_segment_08"), SubResource("Resource_segment_09"), SubResource("Resource_segment_10"), SubResource("Resource_segment_11"), SubResource("Resource_segment_12")])
+zones = Array[ExtResource("3_zone")]([SubResource("Resource_zone_00"), SubResource("Resource_zone_01"), SubResource("Resource_zone_02"), SubResource("Resource_zone_03"), SubResource("Resource_zone_04"), SubResource("Resource_zone_05"), SubResource("Resource_zone_06"), SubResource("Resource_zone_07"), SubResource("Resource_zone_08")])

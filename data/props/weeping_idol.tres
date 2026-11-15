@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/prop_def.gd" id="1_def"]
+[ext_resource type="SpriteFrames" path="res://data/sprite_frames/weeping_idol_body_frames.tres" id="2_frames"]
+
+[resource]
+script = ExtResource("1_def")
+behavior = "character"
+prop_id = "weeping_idol"
+node_name = "WeepingIdol"
+sprite_frames = ExtResource("2_frames")
+default_anim = "idle"
+anim_offset = Vector2(0, -16)

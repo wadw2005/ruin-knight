@@ -1,0 +1,626 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""RK-059 场景道具确定性生成器（0 gen / 全程序化）。
+
+产出（assets/sprites/props/ 与 assets/sprites/fx/、assets/tiles/temple/）：
+    props_checkpoint_pillar_light_sheet_3f_16x40.png
+    props_save_marker_8x16.png
+    props_stele_12x28.png
+    props_gate_closed_32x64.png / props_gate_open_32x64.png
+    props_boss_pillar_24x64.png
+    props_rubble_platform_48x8.png
+    props_heal_fountain_24x24.png
+    props_slab_crumble_sheet_3f_16x8.png
+    temple_spikes_16x16.png
+    fx_telegraph_mark_48x48.png / fx_telegraph_mark_24x24.png
+    fx_shockwave_16x10.png / fx_stomp_crack_48x8.png / fx_crown_shard_8x8.png
+
+两段式流程（用户裁定，2026-11-15）：
+    ① `--stage`（默认）：成品帧写进 art_source/ 的「原始生成区」，文件名按 art_source/README.md
+       `<日期>_proc_<对象>_<动作>_v1.png`，**不碰 assets/**；
+    ② 人工验收通过后 `--promote`：把 art_source 里的原图按 §7.2 入库名复制进 assets/；
+    ③ 再跑 `py -3.12 tools/mkimport.py` 生成 .import。
+
+用法：
+    py -3.12 tools/prop_gen/build_props.py            # 生成全部到 art_source/（待验收）
+    py -3.12 tools/prop_gen/build_props.py --promote  # 验收通过后：art_source -> assets 入库名
+    py -3.12 tools/prop_gen/build_props.py --check    # 只断言 assets/ 里已入库的 PNG，不写盘
+    py -3.12 tools/prop_gen/build_props.py --check --strict   # 缺文件也算失败
+    py -3.12 tools/prop_gen/build_props.py --list     # 列出规格表
+    py -3.12 tools/prop_gen/build_props.py --only checkpoint   # 只处理名字含该串的项
+    py -3.12 tools/prop_gen/build_props.py --preview  # 额外输出 8x 预览到 out/rk059/preview/
+    py -3.12 tools/prop_gen/build_props.py --day 20261115        # 指定原图文件名里的日期
+
+约束（docs/style-bible.md）：
+    - 颜色必须来自 docs/palette/endesga-32.hex（§2.1），alpha 只有 0/255（§1.7 / §2.2），禁纯黑（§2.4）；
+    - props 1 px #181425 闭合外轮廓（§4.9）；尖刺属瓦片，无描边（§4.10）；FX 无描边（§4.5）；
+    - 白色连通块 ≤ 4 px（§2.5）；单件道具用色 ≤ MAX_COLORS；
+    - 条带等宽、帧宽/帧高必须与文件名里的 _{w}x{h} 一致（§7 命名）。
+
+本文件只做「规格表 + 断言 + 落盘」，具体像素绘制函数随 RK-059 的 S2–S6 分批加进 BUILDERS。
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Sequence
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import pixelize as px  # noqa: E402  共用色板 / 读图 / 描边环
+
+PALETTE_FILE = ROOT / "docs" / "palette" / "endesga-32.hex"
+OUT_PROPS = ROOT / "assets" / "sprites" / "props"
+OUT_FX = ROOT / "assets" / "sprites" / "fx"
+OUT_TILES = ROOT / "assets" / "tiles" / "temple"
+PREVIEW_DIR = ROOT / "out" / "rk059" / "preview"
+STAGE_ROOT = ROOT / "art_source"
+# assets 目录 -> art_source 原始生成区（<对象> 段 = 目录名，check_art_source 要求与所在目录一致）
+STAGE_MAP = {
+    OUT_PROPS: STAGE_ROOT / "sprites" / "props",
+    OUT_FX: STAGE_ROOT / "sprites" / "fx",
+    OUT_TILES: STAGE_ROOT / "tiles" / "temple",
+}
+RAW_PREFIX = "proc"             # <工具> 段：程序化生成，非 AI 模型
+
+OUTLINE = (24, 20, 37)          # #181425
+WHITE = (255, 255, 255)         # Endesga 32 的白 #ffffff（§2.5 只做 ≤4 px 高光）
+WHITE_MAX_RUN = 4               # §2.5
+MAX_COLORS = 8                  # 单件道具用色上限
+TILE_MAX_COLORS = 4             # §2.9 单瓦片
+PREVIEW_SCALE = 8
+
+PALETTE = px.load_palette(PALETTE_FILE)
+PALETTE_SET = {tuple(int(v) for v in c) for c in PALETTE.tolist()}
+
+SHEET_RE = re.compile(r"^(?P<base>.+?)_sheet_(?P<n>\d+)f_(?P<w>\d+)x(?P<h>\d+)$")
+SINGLE_RE = re.compile(r"^(?P<base>.+)_(?P<w>\d+)x(?P<h>\d+)$")
+
+EXIT_OK, EXIT_FAIL, EXIT_ARGS = 0, 1, 2
+NL = chr(10)
+
+
+# ---------------------------------------------------------------------------
+# 规格表
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Spec:
+    """一个入库文件的硬规格，尺寸/帧数直接从文件名解析，避免两处写两遍。"""
+
+    name: str
+    out_dir: Path
+    w: int
+    h: int
+    frames: int
+    outline: bool
+    max_colors: int
+    note: str = ""
+
+    @property
+    def path(self) -> Path:
+        return self.out_dir / self.name
+
+
+def spec(name: str, out_dir: Path, *, outline: bool = True,
+         max_colors: int = MAX_COLORS, note: str = "") -> Spec:
+    stem = name[: -len(".png")] if name.endswith(".png") else name
+    sheet = SHEET_RE.match(stem)
+    if sheet is not None:
+        return Spec(name + ".png", out_dir, int(sheet.group("w")), int(sheet.group("h")),
+                    int(sheet.group("n")), outline, max_colors, note)
+    single = SINGLE_RE.match(stem)
+    if single is None:
+        raise SystemExit(f"[build_props] 文件名缺少 _{{w}}x{{h}}：{name}")
+    return Spec(name + ".png", out_dir, int(single.group("w")), int(single.group("h")),
+                1, outline, max_colors, note)
+
+
+SPECS: tuple[Spec, ...] = (
+    # S2 机关
+    spec("props_checkpoint_pillar_light_sheet_3f_16x40", OUT_PROPS,
+         note="f0 未激活；0.30 s 亮起由代码停在末帧"),
+    spec("props_save_marker_8x16", OUT_PROPS, note="纯装饰，不参与碰撞"),
+    spec("props_stele_12x28", OUT_PROPS, note="实体障碍，教学文字走 8x8 字模"),
+    spec("props_gate_closed_32x64", OUT_PROPS, note="终点门关态"),
+    spec("props_gate_open_32x64", OUT_PROPS, note="终点门开态"),
+    # S4 Boss 场地
+    spec("props_boss_pillar_24x64", OUT_PROPS, note="Boss 场地左右各一根"),
+    spec("props_rubble_platform_48x8", OUT_PROPS, note="阶段二可站平台，单向碰撞"),
+    spec("props_heal_fountain_24x24", OUT_PROPS, note="一次性回满"),
+    # S6 L2
+    spec("props_slab_crumble_sheet_3f_16x8", OUT_PROPS,
+         note="完整 -> 开裂 -> 坠落"),
+    spec("temple_spikes_16x16", OUT_TILES, outline=False,
+         max_colors=TILE_MAX_COLORS, note="瓦片类，无描边（§4.10）"),
+    # S5 残留 FX
+    spec("fx_telegraph_mark_48x48", OUT_FX, outline=False, note="Boss 跃击落点"),
+    spec("fx_telegraph_mark_24x24", OUT_FX, outline=False, note="碎冠投掷落点"),
+    spec("fx_shockwave_16x10", OUT_FX, outline=False, note="践踏双向震波，另一侧 flip_h"),
+    spec("fx_stomp_crack_48x8", OUT_FX, outline=False, note="践踏落地裂纹"),
+    spec("fx_crown_shard_8x8", OUT_FX, outline=False, note="碎冠投掷物"),
+)
+
+SPEC_BY_NAME: dict[str, Spec] = {s.name: s for s in SPECS}
+
+# 绘制函数在 S2–S6 分批加入：name -> () -> list[np.ndarray]（每帧一张 RGBA）
+BUILDERS: dict[str, Callable[[], list[np.ndarray]]] = {}
+
+
+# ---------------------------------------------------------------------------
+# 断言
+# ---------------------------------------------------------------------------
+
+
+def _components(mask: np.ndarray) -> int:
+    """4 连通白色像素的最大连通块大小。"""
+    seen = np.zeros_like(mask, dtype=bool)
+    best = 0
+    h, w = mask.shape
+    for y in range(h):
+        for x in range(w):
+            if not mask[y, x] or seen[y, x]:
+                continue
+            stack = [(y, x)]
+            seen[y, x] = True
+            size = 0
+            while stack:
+                cy, cx = stack.pop()
+                size += 1
+                for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                    if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            best = max(best, size)
+    return best
+
+
+def validate_frame(frame: np.ndarray, spec: Spec, index: int) -> list[str]:
+    """单帧断言：尺寸 / alpha / 色板 / 禁色 / 白块 / 描边。"""
+    problems: list[str] = []
+    tag = f"{spec.name} f{index}"
+    if frame.shape[0] != spec.h or frame.shape[1] != spec.w:
+        return [f"{tag}: 帧尺寸 {frame.shape[1]}x{frame.shape[0]} != {spec.w}x{spec.h}"]
+
+    alpha = frame[:, :, 3]
+    if not (alpha > 0).any():
+        problems.append(f"{tag}: 整帧全透明")
+        return problems
+    semi = int(((alpha > 0) & (alpha < 255)).sum())
+    if semi:
+        problems.append(f"{tag}: 半透明像素 {semi}（alpha 只能 0/255）")
+
+    opaque = alpha == 255
+    rgb = frame[:, :, :3]
+    colors = {tuple(int(v) for v in c) for c in rgb[opaque].tolist()}
+    outside = sorted(c for c in colors if c not in PALETTE_SET)
+    if outside:
+        problems.append(f"{tag}: 色板外颜色 {len(outside)} 种 {outside[:3]}")
+    if (0, 0, 0) in colors:
+        problems.append(f"{tag}: 出现纯黑 #000000（§2.4 禁止）")
+    if len(colors) > spec.max_colors:
+        problems.append(f"{tag}: 用色 {len(colors)} > 上限 {spec.max_colors}")
+
+    white_mask = np.all(rgb == np.array(WHITE, dtype=np.uint8), axis=2) & opaque
+    run = _components(white_mask)
+    if run > WHITE_MAX_RUN:
+        problems.append(f"{tag}: 白色连通块 {run} px > {WHITE_MAX_RUN}（§2.5）")
+
+    if spec.outline:
+        ring = px.silhouette_ring(alpha > 0)
+        if ring.any():
+            target = np.array(OUTLINE, dtype=np.uint8)
+            gaps = int((rgb[ring] != target).any(axis=1).sum())
+            if gaps:
+                problems.append(f"{tag}: 外轮廓缺口 {gaps} px（应为 1 px #181425）")
+    return problems
+
+
+def validate_array(frames: list[np.ndarray], spec: Spec) -> list[str]:
+    if len(frames) != spec.frames:
+        return [f"{spec.name}: 帧数 {len(frames)} != {spec.frames}"]
+    problems: list[str] = []
+    for i, frame in enumerate(frames):
+        problems.extend(validate_frame(frame, spec, i))
+    return problems
+
+
+def validate_file(spec: Spec) -> list[str]:
+    if not spec.path.is_file():
+        return []
+    img = px.load_rgba(spec.path)
+    want_w = spec.w * spec.frames
+    if img.shape[:2] != (spec.h, want_w):
+        return [f"{spec.name}: 条带 {img.shape[1]}x{img.shape[0]} != {want_w}x{spec.h}"]
+    frames = [img[:, i * spec.w:(i + 1) * spec.w] for i in range(spec.frames)]
+    return validate_array(frames, spec)
+
+
+# ---------------------------------------------------------------------------
+# 绘制工具（§2.1 只取 Endesga 32；§3 光源左上 45°）
+# ---------------------------------------------------------------------------
+
+STONE_LIGHT = (0x8B, 0x9B, 0xB4)   # A 石亮
+STONE_MID = (0x5A, 0x69, 0x88)     # A/B 之间
+STONE_DARK = (0x3A, 0x44, 0x66)    # B 石暗
+STONE_DEEP = (0x26, 0x2B, 0x44)    # 凹槽 / 门洞
+MOSS_DARK = (0x3E, 0x89, 0x48)     # C 苔绿
+MOSS_LIGHT = (0x63, 0xC7, 0x4D)
+AMBER = (0xFE, 0xAE, 0x34)         # §5.12 状态灯
+AMBER_LIGHT = (0xFE, 0xE7, 0x61)
+BONE = (0xEA, 0xD4, 0xAA)          # 门内暖光
+CYAN = (0x00, 0x99, 0xDB)          # SAVE 灯（§5.3 青）
+CYAN_LIGHT = (0x2C, 0xE8, 0xF5)
+
+
+def new_frame(w: int, h: int) -> np.ndarray:
+    return np.zeros((h, w, 4), dtype=np.uint8)
+
+
+def rect(img: np.ndarray, x0: int, y0: int, x1: int, y1: int,
+         color: Sequence[int]) -> None:
+    """含端点画实心矩形；自动裁到画布内。"""
+    h, w = img.shape[:2]
+    xa, xb = sorted((max(0, min(w - 1, x0)), max(0, min(w - 1, x1))))
+    ya, yb = sorted((max(0, min(h - 1, y0)), max(0, min(h - 1, y1))))
+    img[ya:yb + 1, xa:xb + 1, :3] = np.array(color, dtype=np.uint8)
+    img[ya:yb + 1, xa:xb + 1, 3] = 255
+
+
+def clear(img: np.ndarray, x0: int, y0: int, x1: int, y1: int) -> None:
+    """把矩形清成透明（用来做崩口 / 凹形）。"""
+    h, w = img.shape[:2]
+    xa, xb = sorted((max(0, min(w - 1, x0)), max(0, min(w - 1, x1))))
+    ya, yb = sorted((max(0, min(h - 1, y0)), max(0, min(h - 1, y1))))
+    img[ya:yb + 1, xa:xb + 1] = 0
+
+
+def outline_frame(img: np.ndarray) -> np.ndarray:
+    """按剪影做 4 连通膨胀，整环涂 1 px #181425（§4.9，props 不豁免）。"""
+    solid = img[:, :, 3] > 0
+    dil = solid.copy()
+    dil[1:, :] |= solid[:-1, :]
+    dil[:-1, :] |= solid[1:, :]
+    dil[:, 1:] |= solid[:, :-1]
+    dil[:, :-1] |= solid[:, 1:]
+    out = np.zeros_like(img)
+    out[dil] = np.array((*OUTLINE, 255), dtype=np.uint8)
+    out[solid] = img[solid]
+    return out
+
+
+# ---------------------------------------------------------------------------
+# S2 机关：检查点柱 / SAVE 标记 / 石碑 / 终点门（关·开）
+# ---------------------------------------------------------------------------
+
+
+def build_checkpoint_pillar() -> list[np.ndarray]:
+    """16x40 三帧：f0 未激活 → f1 半亮 → f2 全亮（0.30 s / 3f@10fps）。"""
+    frames: list[np.ndarray] = []
+    for state in (0, 1, 2):
+        f = new_frame(16, 40)
+        # 柱础
+        rect(f, 1, 34, 14, 34, STONE_LIGHT)
+        rect(f, 1, 35, 14, 37, STONE_MID)
+        rect(f, 1, 38, 14, 38, STONE_DARK)
+        # 柱身
+        rect(f, 5, 7, 10, 33, STONE_MID)
+        rect(f, 5, 7, 5, 33, STONE_LIGHT)
+        rect(f, 10, 7, 10, 33, STONE_DARK)
+        rect(f, 5, 21, 10, 22, STONE_DARK)     # 石箍，打断柱身高度
+        # 柱头
+        rect(f, 3, 1, 12, 6, STONE_MID)
+        rect(f, 3, 1, 12, 1, STONE_LIGHT)
+        rect(f, 3, 5, 12, 6, STONE_DARK)
+        # 灯龛（凹）
+        rect(f, 6, 12, 9, 18, STONE_DEEP)
+        rect(f, 7, 13, 8, 17, STONE_DEEP)
+        # 基部苔
+        rect(f, 2, 36, 3, 37, MOSS_DARK)
+        if state == 1:
+            rect(f, 7, 14, 8, 17, AMBER)
+        elif state == 2:
+            rect(f, 7, 13, 8, 15, AMBER_LIGHT)
+            rect(f, 7, 16, 8, 17, AMBER)
+            rect(f, 3, 5, 12, 5, AMBER)
+        frames.append(outline_frame(f))
+    return frames
+
+
+def build_save_marker() -> list[np.ndarray]:
+    """8x16 单帧：青灯 + 石杆 + 基座（纯装饰，不参与碰撞）。"""
+    f = new_frame(8, 16)
+    rect(f, 1, 1, 6, 5, STONE_DEEP)
+    rect(f, 2, 2, 5, 4, CYAN)
+    rect(f, 2, 2, 3, 3, CYAN_LIGHT)
+    rect(f, 3, 6, 4, 12, STONE_MID)
+    rect(f, 3, 6, 3, 12, STONE_LIGHT)
+    rect(f, 4, 6, 4, 12, STONE_DARK)
+    rect(f, 1, 13, 6, 13, STONE_LIGHT)
+    rect(f, 1, 14, 6, 14, STONE_DARK)
+    return [outline_frame(f)]
+
+
+def build_stele() -> list[np.ndarray]:
+    """12x28 单帧：残碑 + 刻痕 + 崩口 + 苔（实体障碍，教学文字走字模）。"""
+    f = new_frame(12, 28)
+    # 基座
+    rect(f, 1, 23, 10, 23, STONE_LIGHT)
+    rect(f, 1, 24, 10, 25, STONE_MID)
+    rect(f, 1, 26, 10, 26, STONE_DARK)
+    # 碑体
+    rect(f, 2, 1, 9, 22, STONE_MID)
+    rect(f, 2, 1, 2, 22, STONE_LIGHT)
+    rect(f, 2, 1, 9, 2, STONE_LIGHT)
+    rect(f, 9, 1, 9, 22, STONE_DARK)
+    rect(f, 2, 22, 9, 22, STONE_DARK)
+    # 刻痕（§4.2 内部结构线用最暗色）
+    for y in (6, 9, 12):
+        rect(f, 4, y, 7, y, STONE_DEEP)
+    rect(f, 6, 15, 6, 18, STONE_DEEP)
+    # 右上崩口
+    clear(f, 8, 1, 9, 1)
+    clear(f, 9, 2, 9, 2)
+    # 苔
+    rect(f, 2, 20, 4, 21, MOSS_DARK)
+    rect(f, 3, 20, 3, 20, MOSS_LIGHT)
+    return [outline_frame(f)]
+
+
+def _gate_frame(is_open: bool) -> np.ndarray:
+    f = new_frame(32, 64)
+    # 基座
+    rect(f, 1, 58, 30, 58, STONE_LIGHT)
+    rect(f, 1, 59, 30, 61, STONE_MID)
+    rect(f, 1, 62, 30, 62, STONE_DARK)
+    # 两根门柱（外列亮、内列暗，§3 左上光）
+    for x0 in (2, 24):
+        rect(f, x0, 9, x0 + 5, 57, STONE_MID)
+        rect(f, x0, 9, x0, 57, STONE_LIGHT)
+        rect(f, x0 + 5, 9, x0 + 5, 57, STONE_DARK)
+    # 门楣
+    rect(f, 2, 2, 29, 8, STONE_MID)
+    rect(f, 2, 2, 29, 2, STONE_LIGHT)
+    rect(f, 2, 7, 29, 8, STONE_DARK)
+    # 门框内缘 1 px 高亮（§5.8 矩形 + 高亮边）
+    rect(f, 8, 10, 8, 57, STONE_LIGHT)
+    rect(f, 23, 10, 23, 57, STONE_LIGHT)
+    if is_open:
+        rect(f, 9, 10, 22, 57, STONE_DEEP)
+        rect(f, 9, 10, 9, 57, STONE_DARK)
+        rect(f, 22, 10, 22, 57, STONE_DARK)
+        # 自下而上的暖光锥：核心实心，外缘 2x2 抖动（不用半透明，§2.7 手法）
+        for i, y in enumerate(range(57, 37, -1)):
+            half = 6 - (i * 5) // 19
+            rect(f, 16 - (half - 1), y, 15 + (half - 1), y, BONE)
+            rect(f, 16 - (half // 2), y, 15 + (half // 2), y, AMBER_LIGHT)
+            for x in (16 - half, 15 + half):
+                if (x + y) % 2 == 0:
+                    rect(f, x, y, x, y, BONE)
+        # 地面光斑 + 琥珀底边
+        rect(f, 12, 55, 19, 57, BONE)
+        rect(f, 14, 56, 17, 57, AMBER_LIGHT)
+        rect(f, 9, 57, 22, 57, AMBER)
+        # 门楣下缘 2 px 琥珀灯
+        rect(f, 9, 8, 22, 9, AMBER)
+    else:
+        rect(f, 9, 10, 22, 57, STONE_MID)
+        rect(f, 15, 10, 16, 57, STONE_DEEP)      # 中缝
+        rect(f, 9, 21, 22, 22, STONE_DARK)       # 横向石带
+        rect(f, 9, 39, 22, 40, STONE_DARK)
+        rect(f, 14, 28, 17, 31, AMBER)           # 琥珀锁盘（状态灯，§5.12 允许）
+        rect(f, 15, 29, 16, 30, STONE_DEEP)      # 锁孔
+        rect(f, 2, 56, 6, 57, MOSS_DARK)
+    return outline_frame(f)
+
+
+def build_gate_closed() -> list[np.ndarray]:
+    return [_gate_frame(False)]
+
+
+def build_gate_open() -> list[np.ndarray]:
+    return [_gate_frame(True)]
+
+
+BUILDERS.update({
+    "props_checkpoint_pillar_light_sheet_3f_16x40.png": build_checkpoint_pillar,
+    "props_save_marker_8x16.png": build_save_marker,
+    "props_stele_12x28.png": build_stele,
+    "props_gate_closed_32x64.png": build_gate_closed,
+    "props_gate_open_32x64.png": build_gate_open,
+})
+
+
+# ---------------------------------------------------------------------------
+# 落盘
+# ---------------------------------------------------------------------------
+
+
+def build_sheet(frames: list[np.ndarray], spec: Spec) -> np.ndarray:
+    for i, f in enumerate(frames):
+        if f.shape[0] != spec.h or f.shape[1] != spec.w:
+            raise SystemExit(
+                f"[build_props] {spec.name} f{i} 尺寸 {f.shape[1]}x{f.shape[0]} "
+                f"!= {spec.w}x{spec.h}"
+            )
+    sheet = np.zeros((spec.h, spec.w * spec.frames, 4), dtype=np.uint8)
+    for i, f in enumerate(frames):
+        sheet[:, i * spec.w:(i + 1) * spec.w] = f
+    return sheet
+
+
+def write_png(img: np.ndarray, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(img, "RGBA").save(path, format="PNG", optimize=True)
+
+
+def save(sheet: np.ndarray, spec: Spec) -> None:
+    """写进 assets/ 的入库名（只在人工验收通过后由 --promote 调用）。"""
+    write_png(sheet, spec.path)
+
+
+def save_preview(img: np.ndarray, label: str) -> None:
+    big = Image.fromarray(img, "RGBA")
+    big = big.resize((big.width * PREVIEW_SCALE, big.height * PREVIEW_SCALE), Image.NEAREST)
+    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    big.save(PREVIEW_DIR / (label + "_x8.png"), format="PNG")
+
+
+# ---------------------------------------------------------------------------
+# 两段式：art_source 原始生成区 -> assets 入库名
+# ---------------------------------------------------------------------------
+
+
+def stage_dir(spec: Spec) -> Path:
+    return STAGE_MAP[spec.out_dir]
+
+
+def raw_stem(spec: Spec, day: str) -> str:
+    """art_source/README.md：<日期>_<工具>_<对象>_<动作>_v<版本>，<对象> = 所在目录名。"""
+    subject = stage_dir(spec).name
+    stem = spec.name[: -len(".png")]
+    action = stem[len(subject) + 1:] if stem.startswith(subject + "_") else stem
+    return f"{day}_{RAW_PREFIX}_{subject}_{action}_v1"
+
+
+def find_staged(spec: Spec) -> Path | None:
+    """在原始生成区找该道具的最近一版原图（验收通过后据此复制）。"""
+    subject = stage_dir(spec).name
+    stem = spec.name[: -len(".png")]
+    action = stem[len(subject) + 1:] if stem.startswith(subject + "_") else stem
+    hits = sorted(stage_dir(spec).glob(f"*_{RAW_PREFIX}_{subject}_{action}_v*.png"))
+    return hits[-1] if hits else None
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="build_props.py",
+        description="RK-059 场景道具确定性生成器（Endesga 32 · alpha 0/255 · 1 px #181425 描边）",
+    )
+    p.add_argument("--stage", action="store_true",
+                   help="把帧写进 art_source/ 原始生成区（默认行为，待人工验收）")
+    p.add_argument("--promote", action="store_true",
+                   help="人工验收通过后：art_source 原图 -> assets/ 入库名")
+    p.add_argument("--check", action="store_true", help="只断言 assets/ 已入库的 PNG，不写盘")
+    p.add_argument("--strict", action="store_true", help="配合 --check：缺文件也算失败")
+    p.add_argument("--list", action="store_true", help="列出规格表")
+    p.add_argument("--only", default=None, help="只处理文件名含该子串的项")
+    p.add_argument("--preview", action="store_true", help=f"额外输出 {PREVIEW_SCALE}x 预览到 out/rk059/preview/")
+    p.add_argument("--day", default=time.strftime("%Y%m%d"),
+                   help="原图文件名里的 8 位日期（默认今天）")
+    return p
+
+
+def select_specs(only: str | None) -> list[Spec]:
+    return [s for s in SPECS if only is None or only in s.name]
+
+
+def promote_one(spec: Spec) -> tuple[bool, str]:
+    src = find_staged(spec)
+    if src is None:
+        return False, f"{spec.name}: art_source 里没有原图（先 --stage 生成并等人工验收）"
+    write_png(px.load_rgba(src), spec.path)
+    return True, f"{src.relative_to(ROOT).as_posix()} -> {spec.path.relative_to(ROOT).as_posix()}"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(list(argv) if argv is not None else None)
+    specs = select_specs(args.only)
+    if not specs:
+        print(f"[build_props] --only {args.only!r} 没有匹配项", file=sys.stderr)
+        return EXIT_ARGS
+
+    if args.list:
+        for s in specs:
+            kind = "sheet" if s.frames > 1 else "single"
+            print(f"{s.name:48s} {s.w}x{s.h} {kind} f={s.frames} "
+                  f"outline={int(s.outline)} max_colors={s.max_colors}  {s.note}")
+        print(f"[build_props] specs={len(specs)}")
+        return EXIT_OK
+
+    problems: list[str] = []
+    done = 0
+    pending: list[str] = []
+    staged: list[str] = []
+
+    for s in specs:
+        builder = BUILDERS.get(s.name)
+
+        # ① 验收通过后：原图 -> assets 入库名
+        if args.promote:
+            ok, msg = promote_one(s)
+            if not ok:
+                pending.append(s.name)
+                print(f"[build_props] SKIP {msg}", file=sys.stderr)
+            else:
+                done += 1
+                staged.append(msg)
+                if args.preview and s.path.is_file():
+                    save_preview(px.load_rgba(s.path), s.path.stem)
+            continue
+
+        # ② 只断言 assets/ 里已验收的文件
+        if args.check:
+            if s.path.is_file():
+                done += 1
+                problems.extend(validate_file(s))
+            else:
+                src = find_staged(s)
+                pending.append(s.name)
+                note = f"（art_source 已有原图 {src.name}，待验收）" if src else ""
+                if args.strict:
+                    problems.append(f"{s.name}: assets/ 缺文件{note}")
+            continue
+
+        # ③ 默认：生成到 art_source/ 原始生成区
+        if builder is None:
+            src = find_staged(s)
+            if src is None:
+                pending.append(s.name)
+            else:
+                staged.append(f"{src.relative_to(ROOT).as_posix()}（已有原图，等验收）")
+            continue
+        frames = builder()
+        frame_problems = validate_array(frames, s)
+        if frame_problems:
+            problems.extend(frame_problems)
+            continue
+        sheet = build_sheet(frames, s)
+        target = stage_dir(s) / (raw_stem(s, args.day) + ".png")
+        write_png(sheet, target)
+        done += 1
+        staged.append(target.relative_to(ROOT).as_posix())
+        if args.preview:
+            save_preview(sheet, target.stem)
+
+    for problem in problems:
+        print(f"[build_props] FAIL {problem}", file=sys.stderr)
+    mode = "promote" if args.promote else ("check" if args.check else "stage")
+    print(
+        f"[build_props] mode={mode} specs={len(specs)} done={done} "
+        f"pending={len(pending)} problems={len(problems)}"
+    )
+    for item in staged:
+        print(f"[build_props] {mode}: {item}")
+    if pending and not args.strict:
+        print(f"[build_props] 待做（S2–S6 补绘制函数）：{', '.join(pending)}")
+    return EXIT_OK if not problems else EXIT_FAIL
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -14,7 +14,7 @@
 | `sprites/boss/` | Boss 身体动画条带（64×64 画布，身体 48×64） | `boss_phase_shift_sheet_8f_64x64.png` |
 | `sprites/fx/` | 刀光、落点虚影、弹丸、落石、命中火花（独立精灵） | `fx_hit_spark_sheet_4f_16x16.png` |
 | `sprites/weapon/` | 独立武器/锤头/剑刃，**不并入身体帧** | `weapon_mossguard_hammer_sheet_3f_56x32.png` |
-| `sprites/props/` | 非 16×16 的场景物件：石柱 24×64、碎石平台 48×8 | `prop_temple_pillar_24x64.png` |
+| `sprites/props/` | 非 16×16 的场景物件（**前缀必须 `props_`**）：检查点柱 16×40、SAVE 标记 8×16、石碑 12×28、终点门 32×64、石柱 24×64、碎石平台 48×8、回血泉 24×24、崩塌石台 16×8 | `props_checkpoint_pillar_light_sheet_3f_16x40.png` |
 | `tiles/temple/` | L1 神殿瓦片（16×16、无描边、顶行 1 px 高光） | `temple_wall_moss_a_16x16.png` |
 | `backgrounds/l1_temple/` | L1 三层视差背景，每层 320×180 可平铺（0.2/0.5/0.8） | `bg_l1_far_320x180.png` |
 | `backgrounds/l2_ruin/` | L2 三层视差背景 | `bg_l2_mid_320x180.png` |
@@ -46,7 +46,9 @@
 | 苔鸦 | 32×32 | 16×12 | 0（帧中心） |
 | Boss | 64×64 | 48×64 | -32 |
 
-固定小件：弹丸 6×6、Boss 落石 12×12、落点虚影 16/48/26 px、玩家血条 60×4、Boss 血条 200×5、石柱 24×64、碎石平台 48×8。
+固定小件：弹丸 6×6、Boss 落石 12×12、落点虚影 16/48/26 px、玩家血条 60×4、Boss 血条 200×5、石柱 24×64、碎石平台 48×8、检查点柱 16×40、SAVE 标记 8×16、石碑 12×28、终点门 32×64、回血泉 24×24、崩塌石台 16×8、尖刺 16×16。
+
+`sprites/props/` 的物件不走 `offset.y`：一律 `centered = false`，节点 `position` 就是物件左上角、帧底行贴地（style-bible §1.3）。
 
 ## 4. 导入设置（style-bible §1.9）
 
@@ -62,4 +64,4 @@
 
 ## 6. 对应待办
 
-素材制作进度见 `docs/backlog.md`：RK-013 管线、RK-014~RK-021（玩家/敌人/Boss/瓦片/FX/UI）、RK-022 接入、RK-023 入库检查。
+素材制作进度见 `docs/backlog.md`：RK-013 管线、RK-014~RK-021（玩家/敌人/Boss/瓦片/FX/UI）、RK-022 接入、RK-023 入库检查、RK-059 场景道具 props 全套。

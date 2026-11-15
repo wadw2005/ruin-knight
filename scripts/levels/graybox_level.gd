@@ -19,14 +19,27 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 ## 关卡身份：存档只记这个 id（不记 .tres 路径），三关从头搭建时各场景自己填。
 @export var level_id: String = "l1"
 
-## 换皮用瓦片（16x16，均取自 assets/tiles/temple/，导入为 Nearest + 无 mipmap）
-const SKIN_TOP: Dictionary = {
-	"ground": preload("res://assets/tiles/temple/temple_floor_top_a_16x16.png"),
-	"step": preload("res://assets/tiles/temple/temple_floor_top_b_16x16.png"),
-	"platform": preload("res://assets/tiles/temple/temple_platform_thin_16x16.png"),
-	"ceiling": preload("res://assets/tiles/temple/temple_ceiling_under_16x16.png")
-}
-const SKIN_FILL: Texture2D = preload("res://assets/tiles/temple/temple_fill_stone_16x16.png")
+## 换皮用瓦片：L1 与 L2 共用同一套 temple 图集（RK-023）——L1 从图集里取格平铺，
+## L2 用 TileMapLayer 自动拼格，两关表层像素同源，不再各用一套单张地板图。
+##   ground / step 表层 ← temple_ground_atlas_4x4_{,cold_}64x64.png 的苔藓格
+##   platform       ← temple_named_atlas_4x2_{,cold_}64x32.png 的薄平台格
+##   填充 / 地基     ← temple_ground_atlas_4x4_{,cold_}64x64.png 的砖块格
+##   ceiling        ← temple_ceiling_under_16x16.png：图集里没有「底面」格，两套配色共用同一张
+## 两套配色由 layout.tile_palette 选择：warm = 原暖棕图集（Boss 关橙色地形），cold = 冷石灰图集（L1 / L2）。
+## 冷色图集由 tools/recolor_tiles.py 从暖色原件派生，暖色原件不动。
+const ATLAS_GROUND_WARM: Texture2D = preload("res://assets/tiles/temple/temple_ground_atlas_4x4_64x64.png")
+const ATLAS_GROUND_COLD: Texture2D = preload("res://assets/tiles/temple/temple_ground_atlas_4x4_cold_64x64.png")
+const ATLAS_NAMED_WARM: Texture2D = preload("res://assets/tiles/temple/temple_named_atlas_4x2_64x32.png")
+const ATLAS_NAMED_COLD: Texture2D = preload("res://assets/tiles/temple/temple_named_atlas_4x2_cold_64x32.png")
+const SKIN_CEILING: Texture2D = preload("res://assets/tiles/temple/temple_ceiling_under_16x16.png")
+## 图集格坐标（一格 16x16，与 L2 的 temple_*_tileset.tres 指向同一批像素）。
+const CELL_GROUND := Vector2i(3, 1)
+const CELL_STEP := Vector2i(2, 1)
+const CELL_FILL := Vector2i(3, 3)
+const CELL_PLATFORM := Vector2i(2, 1)
+## 地面段只有 1 格高时，向下多铺几格填充砖当地基（纯视觉，碰撞不动），
+## 免得地表下方直接露出背景岩层；Boss 关暖色同样适用。
+const FOUNDATION_ROWS: int = 3
 const SKIN_TILE: float = 16.0
 
 @onready var _player: CharacterBody2D = $Player
@@ -41,6 +54,8 @@ var _respawn_count: int = 0
 var _goal_node_name: String = "GoalDoor"
 var _goal_open_texture: Texture2D = null
 var _goal_center: Vector2 = Vector2.ZERO
+## 换皮配色解析结果（warm / cold），_ready 里解一次，避免每块瓦片都重复告警。
+var _cold_palette: bool = false
 
 
 func _ready() -> void:
@@ -49,6 +64,7 @@ func _ready() -> void:
 		return
 	if not _config_ok():
 		return
+	_cold_palette = _resolve_cold_palette()
 	_build_segments()
 	_build_markers()
 	_build_zones()
@@ -162,18 +178,65 @@ func _segment_visual(w: float, h: float, kind: String) -> Node2D:
 	return visual
 
 
-## 换皮：按 16x16 瓦片平铺一个像素矩形（首行用表面瓦片，其余用填充瓦片）。
-## 用 TextureRect 的 tile 拉伸模式精确裁切到段落尺寸，支持非 16 整数倍宽度而不溢出。
+func _skin_ground_atlas() -> Texture2D:
+	return ATLAS_GROUND_COLD if _cold_palette else ATLAS_GROUND_WARM
+
+
+func _skin_named_atlas() -> Texture2D:
+	return ATLAS_NAMED_COLD if _cold_palette else ATLAS_NAMED_WARM
+
+
+## 从图集裁出一格当可平铺纹理：TextureRect 的 STRETCH_TILE 对 AtlasTexture 仍按 region 平铺，
+## 所以 L1 能和 L2 用同一批像素，而不用为每格再导出一张单图。
+func _atlas_cell(atlas: Texture2D, cell: Vector2i) -> AtlasTexture:
+	var tex: AtlasTexture = AtlasTexture.new()
+	tex.atlas = atlas
+	tex.region = Rect2(float(cell.x) * SKIN_TILE, float(cell.y) * SKIN_TILE, SKIN_TILE, SKIN_TILE)
+	return tex
+
+
+## 段首行贴哪一格：地表用带苔藓帽的苔藓格，薄平台用 named 图集的平台格，天花板没有图集格可用。
+func _skin_top_texture(kind: String) -> Texture2D:
+	match kind:
+		"ground":
+			return _atlas_cell(_skin_ground_atlas(), CELL_GROUND)
+		"step":
+			return _atlas_cell(_skin_ground_atlas(), CELL_STEP)
+		"platform":
+			return _atlas_cell(_skin_named_atlas(), CELL_PLATFORM)
+		_:
+			return SKIN_CEILING
+
+
+func _skin_fill_texture() -> Texture2D:
+	return _atlas_cell(_skin_ground_atlas(), CELL_FILL)
+
+
+## layout.tile_palette 只认 warm / cold；写错不静默套用（GX-04 的口径：配置错要看得见）。
+func _resolve_cold_palette() -> bool:
+	var palette: String = layout.tile_palette if layout != null else "warm"
+	if palette == "cold":
+		return true
+	if palette != "warm":
+		push_warning("[level] unknown_tile_palette value=%s fallback=warm" % palette)
+	return false
+
+
 func _add_skin(x: float, y: float, w: float, h: float, kind: String) -> void:
-	var top: Texture2D = SKIN_TOP.get(kind, SKIN_TOP["ground"])
 	var cap: float = minf(SKIN_TILE, h)
-	_add_skin_rect("SkinTop_%s_%.0f_%.0f" % [kind, x, y], x, y, w, cap, top)
+	_add_skin_rect("SkinTop_%s_%.0f_%.0f" % [kind, x, y], x, y, w, cap, _skin_top_texture(kind))
 	if h > cap:
-		_add_skin_rect("SkinFill_%s_%.0f_%.0f" % [kind, x, y], x, y + cap, w, h - cap, SKIN_FILL)
+		_add_skin_rect("SkinFill_%s_%.0f_%.0f" % [kind, x, y], x, y + cap, w, h - cap, _skin_fill_texture())
+	if kind == "ground" and h <= SKIN_TILE:
+		var fill: Texture2D = _skin_fill_texture()
+		for row: int in range(FOUNDATION_ROWS):
+			_add_skin_rect("SkinFoundation_%s_%.0f_%.0f_%d" % [kind, x, y, row],
+					x, y + SKIN_TILE * float(row + 1), w, SKIN_TILE, fill)
 
 
 ## 铺一块瓦片矩形：外层 Control 用 clip_contents 精确裁切到段落像素边界，
-## 内层 TextureRect 按全局 16 网格相位平铺（相邻段落砖缝对齐，不会各自错半块）。
+## 内层 TextureRect 水平按全局 16 网格相位平铺（相邻段落砖缝左右对齐），
+## 垂直不套相位、从段落顶部起铺——否则地表第一格顶部的苔藓帽会被裁掉（RK-023）。
 func _add_skin_rect(node_name: String, x: float, y: float, w: float, h: float,
 		texture: Texture2D) -> void:
 	var clip: Control = Control.new()
@@ -188,7 +251,7 @@ func _add_skin_rect(node_name: String, x: float, y: float, w: float, h: float,
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	rect.stretch_mode = TextureRect.STRETCH_TILE
-	rect.position = Vector2(-fmod(x, SKIN_TILE), -fmod(y, SKIN_TILE))
+	rect.position = Vector2(-fmod(x, SKIN_TILE), 0.0)
 	rect.size = Vector2(w + SKIN_TILE, h + SKIN_TILE)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(rect)

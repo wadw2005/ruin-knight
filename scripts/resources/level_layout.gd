@@ -23,6 +23,12 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 @export var debug_platform: Color = Color("8b9bb4")
 @export var debug_ceiling: Color = Color("2f3542")
 
+@export_group("美术皮肤")
+## 瓦片配色（RK-023）。warm = 原暖棕瓦片，Boss 关保留橙色地形；cold = 冷石灰庭院瓦片，室外关（L1 / L2）使用。
+## 缺省 warm：新关卡什么都不写就是暖色，只有明确要冷色的关才填 cold。
+@export var tile_palette: String = "warm"
+
+
 @export_group("内容")
 ## 地形段。
 @export var segments: Array[LevelSegmentRes] = []

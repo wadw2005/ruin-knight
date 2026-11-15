@@ -33,8 +33,10 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/check_palette.py` | Endesga 32 色板、alpha 只有 0/255、1 px `#181425` 外轮廓 | 1 | style-bible §2.1 §2.2 §4.1 |
 | `tools/check_art_source.py` | art_source 原图命名、prompts 记录字段、开工六问、报废小节 | 1 | style-bible §10.1 / AGENTS.md |
 | `tools/check_appendix_a.py` | 附录 A 十二问：Q1 尺寸 / Q2 色板 / Q3 alpha / Q4 外轮廓 / Q7 脚底 / Q8 条带等宽 / Q11 命名 / Q12 来源 机器判定；Q5 Q6 Q9 Q10 人工签核占位（`--md` 出逐图表，`--silhouette` 出 Q9 盲测图） | 1 | style-bible 附录 A |
-| `tools/check_art_metrics.py` | 附录 B 十二项：帧画布 / 色数 / 纯白块 / 明度差 / 危险色分块 / 层次饱和度自动量测；A+B 与 E 需 `--screenshot` 实机截图 | 1 | style-bible 附录 B |
+| `tools/check_art_metrics.py` | 附录 B 十二项：帧画布 / 色数 / 纯白块 / 明度差 / 危险色分块 / 层次饱和度自动量测；主调石族与 E 需 `--screenshot` 实机截图 | 1 | style-bible 附录 B |
 | `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总 | 1 | 本文件 |
+| `tools/recolor_tiles.py` | 从暖色原件派生冷色 temple 图集（2 张）与 `temple_cold_tileset.tres`；L1 的表层/填充也从这两张图集取格（与 L2 同源像素）；`--check` 比对磁盘漂移，`--tileset` 同时派生 TileSet | 1 | RK-023 配色（`art_source/prompts/temple_tiles_cold_palette.md`） |
+| `tools/mkimport.py` | 给缺 `.import` 的 PNG 按 md5/uid 规则补一份（参数块抄现有模板）；`--check` 只校验 | 1 | assets/README.md §4 |
 
 `run_checks.py --fast` 跳过 `check_art_metrics.py`（最慢的度量），CI 用它。
 
@@ -54,6 +56,11 @@ py -3.12 tools/check_palette.py --strict --quiet
 py -3.12 tools/check_art_source.py --strict --quiet
 py -3.12 tools/check_appendix_a.py --md out/verify/appendix_a_table.md
 py -3.12 tools/check_art_metrics.py --screenshot out/verify/rk023_l1_art.png
+
+# 冷色瓦片（RK-023 配色）：派生 / 补 .import / 漂移检查
+py -3.12 tools/recolor_tiles.py --tileset
+py -3.12 tools/mkimport.py
+py -3.12 tools/recolor_tiles.py --tileset --check
 ```
 
 附录 A 的人工项（Q5 高光方向 / Q6 无地面投影 / Q9 剪影 2 秒 / Q10 颜色语义）
@@ -74,11 +81,34 @@ py -3.12 tools/check_art_metrics.py --screenshot out/verify/rk023_l1_art.png
 
 ## 5. 新克隆自证
 
+提交后（等价新克隆内容）：
+
 ```bash
 git archive HEAD | tar -x -C out/verify/clone_check
 cd out/verify/clone_check
 py -3.12 tools/run_checks.py --fast
 ```
+
+提交前（把「工作区将要提交的内容」当克隆，含未跟踪但不忽略的新文件）：
+
+```bash
+py -3.12 - <<'PY'
+import subprocess, shutil, pathlib
+files = subprocess.run(['git','ls-files','-z','--cached','--others','--exclude-standard'],capture_output=True).stdout.decode()
+dest = pathlib.Path('out/verify/clone_check')
+shutil.rmtree(dest, ignore_errors=True)
+for rel in [p for p in files.split(chr(0)) if p]:
+    src = pathlib.Path(rel)
+    if src.is_file():
+        dst = dest / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+PY
+cd out/verify/clone_check
+py -3.12 tools/run_checks.py --fast
+```
+
+2026-11-15 实测（616 个文件）：7 项全 PASS，`EXIT=0`；`imports` 会提示「126 个 ctex 暂不存在」——`.godot/` 不入库，首次用编辑器打开会自动导入，属预期。
 
 `out/` 被 git 忽略，所以新克隆里只有 `tools/`、`assets/`、`docs/` 等入库文件——
 这正是「入库检查必须能跑」的意思。历史上放在 `out/rk018/` 的

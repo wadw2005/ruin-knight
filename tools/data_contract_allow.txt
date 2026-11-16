@@ -5,4 +5,4 @@ prop_def.behavior      # @export_enum 的 "none" 是「未指定」哨兵，0 �
 anim_entry.layer       # @export_enum("body","weapon") 的分层哨兵
 anim_entry.anchor      # @export_enum("feet","center") 的锚点哨兵
 level_segment.kind     # @export_enum("ground",...) 的地形哨兵
-level_layout.tile_palette  # @export_enum("warm","cool") 的配色哨兵
+level_layout.tile_palette  # @export_enum("warm","cold") 的配色哨兵（旧注释误写 cool，2026-11-17 订正）

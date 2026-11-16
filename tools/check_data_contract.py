@@ -55,6 +55,7 @@ ZERO_RE = re.compile(r"^[A-Za-z_][\w]*\.ZERO$")
 RECT_EMPTY_RE = re.compile(r"^Rect2i?\(\s*\)$")
 RECT_NUM_RE = re.compile(r"^Rect2i?\(\s*([^)]*)\)$")
 COLOR_RE = re.compile(r"^Color\(\s*([^)]*)\)$")
+REQUIRED_MARK_RE = re.compile(r"^##\s+@required(?:$|\s)")
 
 
 def is_empty_default(text: str) -> bool:
@@ -111,7 +112,8 @@ def scan_script(path: Path) -> tuple[list[tuple[int, str, str, str]], set[str]]:
         line = raw.rstrip()
         stripped = line.strip()
         if stripped.startswith("##"):
-            if "@required" in stripped:
+            ## 只认行首的标记行；注释句子里提到 @required 不算（BUG-101：文档措辞能改坏门禁）。
+            if REQUIRED_MARK_RE.match(stripped):
                 pending = True
             continue
         if stripped.startswith("#") or not stripped:
@@ -172,6 +174,24 @@ script = ExtResource("1_t")
 max_speed = 90.0
 """
 
+## BUG-101：注释句子里出现 @required 不算标记，只有行首 ## @required 才算。
+SELF_TEST_SCRIPT_MARKER_WORD = """extends Resource
+## @required
+@export var b: String = ""
+
+## 这个字段没有必填标记，注释里提到 @required 也不该生效
+@export var a: String = ""
+"""
+
+SELF_TEST_TRES_MARKER_WORD = """[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/t_res.gd" id="1_t"]
+
+[resource]
+script = ExtResource("1_t")
+b = ""
+"""
+
 SELF_TEST_TRES_DANGLING = SELF_TEST_TRES + """
 [sub_resource type="Resource" id="2_bad"]
 script = ExtResource("99_missing")
@@ -206,6 +226,7 @@ def run_self_test() -> int:
         ("S2", 1, "缺必填字段 max_speed", SELF_TEST_SCRIPT, SELF_TEST_TRES.replace("max_speed = 90.0\n", ""), ""),
         ("S3", 1, "悬空", SELF_TEST_SCRIPT, SELF_TEST_TRES_DANGLING, ""),
         ("S5", 1, "白名单不许烂", SELF_TEST_SCRIPT, SELF_TEST_TRES, "t_res.ghost\n"),
+        ("S6", 0, "PASS: data_contract", SELF_TEST_SCRIPT_MARKER_WORD, SELF_TEST_TRES_MARKER_WORD, ""),
     ]
     fails = 0
     for name, expect, needle, script, tres, allow in cases:
@@ -217,7 +238,7 @@ def run_self_test() -> int:
         ok, detail = _capture(Path(tmp), EXIT_ARGS, "环境错误")
     fails += 0 if ok else 1
     print(f"[self-test] case=S4 {'ok' if ok else 'FAIL'} {detail}")
-    print(f"[self-test] result pass={6 - fails} fail={fails}")
+    print(f"[self-test] result pass={7 - fails} fail={fails}")
     return EXIT_OK if fails == 0 else EXIT_FAIL
 
 

@@ -2,6 +2,8 @@
 
 > **用途**：交给「写修复策略」的对话，作为 `docs/fix_strategy.md` 修订的输入。
 > **纪律**：全文只写实测事实；每条断言带命令或工具输出原文。没有实测依据的推论不进第 1–3 节。
+> **落地状态**：2026-11-17 已按本方案拆字段修完（`level_segment.hole` + 两建造器统一 + P4 六项断言），实测与三类断言见档案 §3.13；本文保留为「为什么这么拆」的记录。
+
 > **一句话结论**：现有策略管的是「每条 BUG 有没有三类断言」，不管「每个**共享值**有几个消费者、每个消费者的预期行为是什么」——BUG-100 正好落在这个空档。
 
 ---
@@ -137,3 +139,25 @@ func _count(node: Node, kind: String) -> int:
 - 派生总账：`docs/derived_bugs.md` §5e；根因归类在「判据只覆盖一部分」类。
 - 计划稿原文：`docs/fix_plan_b_group.md` 的 `:112`、`:124-125`、`:139-140`、`:151`、`:251-259`。
 - B 组修复记录：`docs/history/bugs-archive-2026-11-16.md` §3.11。
+---
+
+## 附录：§11.3 登记表落地实例（BUG-100）
+
+> 这是 `docs/fix_strategy.md` §11.3 要求的那张表的人工形态（每个消费者 decision 非空）；机器形态 `shared_contracts.json` + `check_shared_contracts.py` 归对话 7，不在本批。
+
+| 值 / 字段 | 消费者（`文件:函数`） | 决定与行为 | 验法 |
+|---|---|---|---|
+| `level_segment.hole`（新字段） | `scripts/levels/graybox_level.gd:_add_segment` | `handles`：`hole=true` 只画 `_hole_visual` 后 return，不建 `StaticBody2D`、不换皮 | `P4_hole_is_hole`、`P4_hole_no_shape`、`P4_hole_no_skin` |
+| 同上 | `scripts/levels/graybox_level.gd:_segment_visual` | `irrelevant`：洞在 `_add_segment` 首行就 return，到不了这里 | `P4_hole_visual`（洞的颜色来自 `_hole_visual`，不是这里） |
+| 同上 | `scripts/levels/graybox_level.gd:_skin_top_texture` | `irrelevant`：同上，`hole` 段不换皮；4 个 kind 之外的未知 kind 改为 `push_warning` 后回退 ceiling（不再静默） | `P4_hole_no_skin`（`hole_skin=0`） |
+| 同上 | `scripts/levels/test_room.gd:_build_segments` | `handles`：`segment.hole` → `_build_pit`（Polygon2D、`z_index=-1`、无碰撞） | `P2_pit_is_hole`、`P2_respawn` |
+| 同上 | `tests/data_contract_runtime_test.gd:_probe_test_room_pit` | `handles`：定位坑段改读 `hole`（不再猜 `kind`） | `P2_layout` |
+| 同上 | `tools/level_data_check.gd`（dump） | `irrelevant`：只打印 `seg.kind`，不认 `hole` | 无（已登记为缺口 `G-09`，等下批动 dump 时补） |
+| `level_layout.debug_pit`（改条件必填） | `scripts/resources/level_layout.gd:missing_debug_colors` | `handles`：布局含 `hole` 段才要求该色；不含则跳过（L1 已删死色） | `P4_base_solid`（L1 副本不含坑时不报缺色） |
+| 同上 | `scripts/resources/level_layout.gd:debug_color_for_hole` | `handles`：洞色唯一取值入口 | `P4_hole_visual` |
+| 同上 | `scripts/levels/graybox_level.gd:_hole_visual` | `handles`：读 `debug_color_for_hole()` | `P4_hole_visual` |
+| 同上 | `scripts/levels/test_room.gd:_build_pit` | `handles`：同上 | `P2_pit_is_hole` |
+| 同上 | `data/levels/l1_layout.tres` | `irrelevant`：L1 无 `hole` 段，故不写该色（B 组为过门禁写的死色已删） | 无（数据侧由 `missing_debug_colors` 的条件必填保证） |
+| `level_segment.kind`（值集合回到 4 值） | `scripts/resources/level_layout.gd:debug_color_for` | `handles` 4 值；未知 kind → 告警一次并回退 ground（`pit` 分支已删） | `P4_solid_visual` |
+| 同上 | `scripts/levels/graybox_level.gd:_skin_top_texture` | `handles` 4 值；未知 kind → `push_warning` + 回退 ceiling（旧行为是静默） | `P4_hole_no_skin`（洞不进换皮） |
+| 同上 | `scripts/levels/test_room.gd:_build_block` | `handles`：按 kind 取灰盒色 | `P2_respawn` 的落点像素 |

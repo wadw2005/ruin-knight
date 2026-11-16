@@ -54,7 +54,6 @@
 | BUG-087 | P3 | `feel_test.gd:49` 坑底仍是 `GROUND_TOP + TILE`（=176）实心块 → `fall_limit=260` 的重生分支不可达；BUG-085 只修了 `test_room` 一半（衍生自本批） | B→F |
 | BUG-088 | P4 | `tuning_panel.gd:13-34` `LABELS`/`ORDER` 只列 11 个字段 → F1 面板里 `denial_reason_grace`/`block_enter_delay`/`block_move_mult` 显示英文原名；且 320×180 视口下第二列滑块数值被右边缘裁掉（本批 S8 实机发现，未改） | B→F |
 | BUG-089 | P4 | `tuning_panel.gd` 「保存」仍会往 `res://data/` 写带时间戳 `player_tuning_<ts>.tres` → BUG-020 的生成源未消除（本批只删了残留文件），面板行为未在 B 组计划范围 | B→F |
-| BUG-100 | P3 | B 组把 `level_segment.kind = "pit"` 加进共享枚举，但只有 `test_room.gd` 把它实现成「洞」；`graybox_level._add_segment` 对任何 kind 都无条件建 `StaticBody2D` + `CollisionShape2D`（实测对 L1 调 `_add_segment(..., "pit")` → `static_body delta=1 collision_shape delta=1`，body 在 `(1624,164)` `layer=1`），换皮时 `_skin_top_texture("pit")` 还回落到 `SKIN_CEILING` → 把 pit 写进任何 graybox 关卡就复刻 BUG-085。同批 `debug_pit`/`debug_backdrop` 被门禁要求必填却只有 `test_room` 读（L1 为过门禁写了两个永不渲染的色）；案例包（交给写策略的对话）：`docs/case_bug100_shared_value.md` | B→F |
 | BUG-042..052 | P2/P3 | E 工具 11 条（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 口径矛盾、`recolor_tiles` 双槽、生成器非幂等、`__pycache__` 残留等，见 §3.7） | E |
 | BUG-076 | P2 | `art_full_test.gd:15` `MIN_FPS=58` 取单次最小采样，抖动即红（同提交实测 56 FAIL / 59 PASS / 60 PASS） | F |
 | BUG-083 | P3 | `follow_camera.gd:51` 先 `round()` 再加 `shake_offset` → 抖动期非整数像素（当前无写入者，等 M3） | G |
@@ -70,9 +69,11 @@
 | BUG-077..079, 086 | D 组衍生（3 处表格竖线转义、`§2.1`→`§2.4`、10 个 = 自动 8 + 护栏 2、字模字符集竖线） | `c2110d5` / `5c9ad69` | 档案 §3.6b |
 | BUG-080..082, 084 | G 组（`PROP_Z=-1` 道具 z 序、通关即锁 + `Settlement` 结算 + 掉出界 `_keep_in_arena()`、`jump_meter` 注释、`[level] respawn`） | `5c9ad69` | 档案 §3.10 |
 | BUG-004, 014..022, 085 | B 组数据契约（默认值清零 + `## @required` 契约 + 14 个 tuning 值/6+6 色/5 段/6 props 落盘 + 删快照 + Boss 16 条入 `anim_table` + `test_room` 读 layout 且坑改真坑 + 新增 `check_data_contract.py` 门禁） | `1b40afa` | 本文 §3.4 |
-| BUG-097 | B 组补证 B-2a：`check_data_contract.py` 增 `--self-test`（6 例 `tempfile` fixture：S0 合法仓必绿、S1/S2/S3/S5 必红、S4 空目录 exit 2）+ 台账命令块 + §9 寿命更新 | **待提交** | 本文 §3.4b |
-| BUG-099 | B 组补证 B-2b：三个运行时探针固化成 `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn`（P1 检查点 light fps 守护 / P2 `test_room` 真坑 / P3 sprite_frames parity），12 项断言 + 三例反向注入 | **待提交** | 档案 §3.12 |
-| BUG-098 | B 组补证 B-2c：档案 §3.11 原本只有「事实/修法/验收」，缺三类断言（正向/反向/引用）；`docs/fix_plan_all_bugs.md` §2 待修条数写 32（实测 24）、§3 对话 1 行未标 ✅ 与实际文件数 | **待提交** | 档案 §3.11 |
+| BUG-097 | B 组补证 B-2a：`check_data_contract.py` 增 `--self-test`（6 例 `tempfile` fixture：S0 合法仓必绿、S1/S2/S3/S5 必红、S4 空目录 exit 2）+ 台账命令块 + §9 寿命更新 | `8b533d5` | 档案 §3.15 |
+| BUG-099 | B 组补证 B-2b：三个运行时探针固化成 `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn`（P1 检查点 light fps 守护 / P2 `test_room` 真坑 / P3 sprite_frames parity），12 项断言（BUG-100 后扩到 18）+ 三例反向注入 | `8b533d5` | 档案 §3.12 |
+| BUG-098 | B 组补证 B-2c：档案 §3.11 原本只有「事实/修法/验收」，缺三类断言（正向/反向/引用）；`docs/fix_plan_all_bugs.md` §2 待修条数写 32（实测 24）、§3 对话 1 行未标 ✅ 与实际文件数 | `8b533d5` | 档案 §3.11 |
+| BUG-100 | B 组衍生：坑是 `kind` 的一个值（`"pit"`），只有 `test_room` 认它，`graybox_level` 对所有 kind 无条件建碰撞 → 把 pit 写进任何 graybox 关卡就复刻 BUG-085；`debug_pit`/`debug_backdrop` 被门禁要求必填却只有 `test_room` 读 | `00f5d8d` | 档案 §3.13 |
+| BUG-101 | 判据 B 用整行子串 `"@required" in 注释行` 判定必填标记 → 在注释里写「本字段不标 @required」就让 18 个段块报缺字段 `hole`（文档措辞能改坏门禁） | `d2c3a01` | 档案 §3.14 |
 
 ### 2.3 初版编号对照
 
@@ -103,18 +104,9 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 > 验收口径：`py -3.12 tools/check_data_contract.py` → 判据 A/B 两行报告 + `PASS` + exit 0（数字只抄工具输出）。
 > 判据 A = `scripts/resources/*.gd` 的 `@export` 默认值必须为空；判据 B = 标了 `## @required` 的字段必须真的写进 `.tres`（写 0 算填）。
 
-### 3.4b B 组补证 B-2a：判据自检沉淀（BUG-097，已修 2026-11-16）
+### 3.4b B 组补证：判据自检与运行时探针（BUG-097 / 099 → 档案 §3.15；BUG-100 / 101 → §3.13 / §3.14）
 
-> 补的是 `fix_strategy` H2「探针必须沉淀」：B 组的四类故障注入原先都是手敲一次的命令，改完即失。
-
-| 断言 | 原文（实测） |
-|---|---|
-| 正向 | `py -3.12 tools/check_data_contract.py --self-test` → `[self-test] result pass=6 fail=0`，exit 0；真仓 `py -3.12 tools/check_data_contract.py` → `PASS: data_contract 默认值全空 + 必填字段全在 data/*.tres`，exit 0（A 10 脚本 / 84 @export / 豁免 5；B 19 .tres / 106 块 / 核 106，与修前一致） |
-| 反向 | 自检必须抓得住判据被改坏：把副本 `out/dc_mutated.py` 的 `is_empty_default` 改成恒 `True` 后跑 `--self-test` → `case=S1 FAIL expect=1 got=0 needle=miss`、`result pass=5 fail=1`，`MUT_EXIT=1`；改前探针本身是红的：`error: unrecognized arguments: --self-test`，`RED_EXIT=2` |
-| 引用 | `git grep -n -- "--self-test"` 的落点分四处：实现与文档段 `tools/check_data_contract.py`；台账 `docs/bugs.md` 的 §2.2 / §3.4b / §7 命令块 / §9 寿命行；`docs/tools.md` 的工具表与命令区；档案 §3.11。**落点行数与本行同源、每次编辑都会漂，因此只写落点不写死行号**（复核跑上面那条 grep）；`check_doc_refs` exit 0（篇数/脚本数/路径数以脚本输出为准，本行自身也在计数内） |
-
-**B-2b 运行时探针（BUG-099）**：`tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn`，12 项断言（P1 检查点亮灯 fps 守护 / P2 `test_room` 真坑重生 / P3 `anim_table`→SpriteFrames parity），三断言与反向三例原文见 `docs/history/bugs-archive-2026-11-16.md` §3.12。
-运行：`godot --headless --path . scenes/tests/data_contract_runtime_test.tscn` → exit 0；stderr 恰 1 行预期 `ERROR: [level] checkpoint_light_fps_invalid id=1 fps=0.000`（P1 故意的退化输入，非失败）。
+> B-2a 的 7 例 fixture、B-2b 的 18 项断言与全部反向注入原文已迁 `docs/history/bugs-archive-2026-11-16.md` §3.15（本文件有非空行上限，明细不再留在这里）。
 
 
 ### 3.5 C 组：运行时（批3，未修）
@@ -210,6 +202,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 | G-05 | 无音频 | `assets/audio/{music,sfx}` 只有 `.gitkeep`；`AudioStreamPlayer` 命中 0 处 | M3 之后 |
 | G-06 | 苔鸦 telegraph 首帧多停 1 tick（M10） | `data/anim_table.tres` 已记 `frames=3 / fps=8.0 / note 首帧多停`；`scripts/` 无落点 → M10 现为 BLOCKED | RK-022 二期 |
 | G-07 | 灰盒模式道具是纯色块 | `art_skin=false` 时 checkpoint/goal/stele 画 Polygon2D；`art_skin=true` 才贴图 | 设计如此 |
+| G-09 | 关卡数据 dump 不认 `hole` | `tools/level_data_check.gd:54` 只打印 `seg.kind`，不含 `level_segment.hole`；L1 将来若出现坑段，`level_data_check` 的 golden 指标不会变（BUG-100 的判据盲区，运行时侧已由 P4 兜住） | 下次动 dump 或 M4 关卡任务时补 |
 | G-08 | 数据契约判据只覆盖「资源脚本」 | `check_data_contract.py` 判据 A 只扫 `scripts/resources/*.gd`；`feel_test.gd` 的 `GROUND_TOP=160`/`TILE`/4 个 `COLOR_*` 这类**关卡布局常量**仍写死在脚本里，不被判据覆盖 | 关卡布局常量是否也要外置，等 M4 关卡任务时裁定 |
 
 
@@ -269,7 +262,7 @@ py -3.12 tools/compare_golden.py                       # 数值回归（先按 d
 # 单项
 py -3.12 tools/check_constitution.py
 py -3.12 tools/check_data_contract.py
-py -3.12 tools/check_data_contract.py --self-test     # 判据自检（6 例 fixture，不扫真仓）
+py -3.12 tools/check_data_contract.py --self-test     # 判据自检（7 例 fixture，不扫真仓）
 
 # 运行时契约（B 组三个探针，需 Godot；exit 0，stderr 恰 1 行预期 ERROR）
 godot --headless --path . scenes/tests/data_contract_runtime_test.tscn
@@ -321,9 +314,10 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | 机制 | 引入阶段 | 用途 | 寿命 | 复查 / 淘汰条件 |
 |---|---|---|---|---|
 | `tools/run_checks.py` | A 组 | 统一自检入口（8 项，B 组起含 `data_contract`）+ 三态 + 汇总首行「未验证 N 条」 | 永久 | 项数上限 10，超了先合并再新增 |
-| `tools/check_data_contract.py` | B 组 | 数据契约判据 A（`scripts/resources/*.gd` 的 `@export` 默认值必须为空）+ 判据 B（`## @required` 字段必须写进 `.tres`）；`--self-test` 6 例 fixture 防「恒绿 / 恒红」（B 组补证 B-2a） | 永久 | 新增资源脚本必须带 `## @required`；换判定口径要先改注释与白名单 |
+| `tools/check_data_contract.py` | B 组 | 数据契约判据 A（`scripts/resources/*.gd` 的 `@export` 默认值必须为空）+ 判据 B（`## @required` 字段必须写进 `.tres`）；`--self-test` 7 例 fixture 防「恒绿 / 恒红」（B 组补证 B-2a；S6 = 注释句子里出现 `@required` 不算标记，BUG-101） | 永久 | 新增资源脚本必须带 `## @required`；换判定口径要先改注释与白名单；必填标记只认行首 `## @required` |
 | `tools/data_contract_allow.txt` | B 组 | 判据 A 的枚举哨兵豁免（`none`/`body`/`feet`/`ground`/`warm` 共 5 条，未命中即 FAIL） | 永久 | 枚举默认值变更时同步，只许减不许滥加 |
-| `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn` | B 组补证 B-2b | 三个运行时探针固化（P1 检查点 light fps 守护 / P2 `test_room` 真坑重生 / P3 `anim_table`→SpriteFrames parity），12 项断言 + 三例反向注入；不采入 golden | 永久 | 新增运行时不变式先加探针再改行为；产物层数变化同步 `EXPECTED_LAYERS` |
+| `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn` | B 组补证 B-2b | 四个运行时探针固化（P1 检查点 light fps 守护 / P2 `test_room` 真坑重生 / P3 `anim_table`→SpriteFrames parity / P4 `hole` 段在两个建造器里都无碰撞不换皮），18 项断言 + 四类反向注入；不采入 golden | 永久 | 新增运行时不变式先加探针再改行为；产物层数变化同步 `EXPECTED_LAYERS`；共享值语义变更同步 P4 |
+| `scripts/resources/level_segment.gd` 的 `hole` 字段 | B 组衍生（BUG-100） | 与 `kind` 正交的物理语义：`hole = true` 的段不建碰撞、不换皮，只画深色竖井；两个建造器共用同一解释 | 永久 | 新增段消费方必须读 `hole` 而不是猜 `kind`；坑色 `debug_pit` 只在布局含 `hole` 段时必填；消费者登记表见 `docs/case_bug100_shared_value.md` 附录（§11.3 实例） |
 | 资源脚本的 `## @required` + `missing_fields()` | B 组 | 「默认值留空 + 字段必填」的机器可读契约，运行时缺字段即 `push_error` | 永久 | 新增 `@export` 必须同标 `## @required` 或写清为什么不标 |
 | `tools/check_constitution.py` | A 组 | 宪法机械判据（9 项，含 autoload 注册；扫描含 `tools/`） | 永久 | 宪法改节时同步 |
 | `tools/check_art_metrics.py` | A 组 | 附录 B 初值度量（M2/M3 缺图即 FAIL、M10 BLOCKED、M11/M12 真判据） | 永久 | 阈值只改 style-bible，不改本脚本常量 |

@@ -118,7 +118,7 @@ py -3.12 tools/run_checks.py
 # 单独跑
 py -3.12 tools/check_constitution.py
 py -3.12 tools/check_data_contract.py
-py -3.12 tools/check_data_contract.py --self-test   # 判据自检（6 例 fixture，不扫真仓）
+py -3.12 tools/check_data_contract.py --self-test   # 判据自检（7 例 fixture，不扫真仓）
 py -3.12 tools/check_asset_names.py
 py -3.12 tools/check_imports.py
 py -3.12 tools/check_palette.py --strict --quiet

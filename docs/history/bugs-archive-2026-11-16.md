@@ -185,5 +185,49 @@
 **引用**：`godot` 场景 `scenes/tests/data_contract_runtime_test.tscn`；脚本 `tests/data_contract_runtime_test.gd`；常量 `TABLE_PATH`/`OUT_DIR`/`EXPECTED_LAYERS=8`；`docs/bugs.md` §3.4b（指针）、§7（命令）、§9（寿命）。
 **已知预期噪声**：通过时 stderr 恰有 1 行 `ERROR: [level] checkpoint_light_fps_invalid id=1 fps=0.000`（P1 故意制造的退化输入），**不是失败**；多于 1 行或出现其它 ERROR 才算异常。
 
+## 3.13 BUG-100：坑从 kind 的一个值拆成独立字段 hole（已修 2026-11-17）
 
+> 归属偏差：`docs/fix_strategy.md` §6.2 曾把 BUG-100 判给「对话 2」；用户 m01316 要求在本对话修并已落地，§12 已登记勘误。第一轮（2026-11-16）曾用同一方案修完并回档（用户 m01503 要求重做以避免衍生），第一轮补丁留在 `out/bug100_round1_code.patch`（未入库）。
 
+**事实（P3）**：B 组把 `level_segment.kind = "pit"` 加进共享枚举，但只有 `test_room.gd` 把它实现成「洞」；`graybox_level._add_segment` 对任何 kind 都无条件建 `StaticBody2D` + `CollisionShape2D`，换皮时 `_skin_top_texture("pit")` 还回落到 `SKIN_CEILING`。探针原文：`[probe] static_body delta=1 collision_shape delta=1`、`[probe] pit_body pos=(1624.0, 164.0) layer=1 children=2`、`[probe] skin_top_pit_is_ceiling=true`。同批 `debug_pit`/`debug_backdrop` 被门禁要求全局必填却只有 `test_room` 读（L1 为过门禁写了两个永不渲染的色）。
+
+**修法**：① `level_segment.gd` 删掉 `"pit"` 枚举值，新增 `@export var hole: bool = false`——false = 实心 = 旧行为，故天然过判据 A、数据零改写；拆字段而非加枚举值，理由见策略 §11.7 与 `docs/case_bug100_shared_value.md`。② `graybox_level._add_segment(top_left, size, kind, hole)` 首行 `if hole: add_child(_hole_visual(...)); return`（不建 `StaticBody2D`、不换皮），`_hole_visual` 用 `layout.debug_color_for_hole()`、`z_index = PROP_Z`；`_skin_top_texture` 补显式 `"ceiling"` 分支、`_:` 改 `push_warning("[level] unknown_skin_kind kind=%s fallback=ceiling")`。③ `test_room.gd` 判据从 `segment.kind == "pit"` 改 `segment.hole`，坑色改 `debug_color_for_hole()`，并自校验 `debug_backdrop`。④ `level_layout.gd` 的 `debug_pit`/`debug_backdrop` 去掉必填标记，`missing_debug_colors()` 只在布局真含 `hole` 段时才要求 `debug_pit`，`debug_color_for` 删 `"pit"` 分支。⑤ `data/levels/test_room_layout.tres` 坑段改 `kind = "ground"` + `hole = true`。⑥ `data/levels/l1_layout.tres` 删两行永不渲染的 `debug_pit`/`debug_backdrop`。⑦ `tests/data_contract_runtime_test.gd` 新增 P4 六项断言（闭合 G-09），P2 改读 `hole`。
+
+**验收（实测）**：`godot_run_headless` 跑 `scenes/tests/data_contract_runtime_test.tscn` → 18 项断言全 PASS、`[test] data_contract_runtime result fails=0`、exit 0，stderr 恰 1 行预期噪声；P4 数字 `P4_base_solid bodies=2 shapes=15`、`P4_hole_is_hole hole_bodies=1 solid_bodies=2`、`P4_hole_no_shape hole_shapes=14 solid_shapes=15`、`P4_hole_visual want=(0.2, 0.2353, 0.3412, 1.0)`、`P4_hole_no_skin hole_skin=0 hole=0 solid_skin=2 solid=0`。19 场景 headless 重采 19/19 exit 0；`compare_golden` 0 差异（516 指标）；`run_checks` 8 项 PASS + 未验证 1 条（M10 BLOCKED）；`check_doc_refs` exit 0。
+
+| 断言 | 原文（实测） |
+|---|---|
+| 正向 | 上面「验收」的两段命令与末行；判据自检 `--self-test` → `result pass=7 fail=0` |
+| 反向 | 四例注入全红（注入后从快照恢复，`git diff` 复核）：① 删掉 `_add_segment` 的 `if hole:` 分支 → `P4_hole_is_hole FAIL hole_bodies=2 solid_bodies=2`、`P4_hole_no_shape FAIL hole_shapes=15 solid_shapes=15`、`P4_hole_visual FAIL`、`P4_hole_no_skin FAIL`，fails=4；② `test_room` 退回 `kind == "pit"` → `P2_pit_is_hole FAIL deepest=148.0`、`P2_respawn FAIL back=(184.0, 147.9953)`，fails=2；③ 洞色改 `debug_color_for("ground")` → `P4_hole_visual FAIL`，fails=1；④ 洞也走 `_add_skin` → `P4_hole_no_skin FAIL hole_skin=2 hole=0`，fails=1 |
+| 引用 | `git grep -n '"pit"'` 在 `scripts/`、`data/`、`tests/` 零命中；坑的实现点 `debug_color_for_hole` 落在 `scripts/resources/level_layout.gd` / `scripts/levels/graybox_level.gd` / `scripts/levels/test_room.gd` / `tests/data_contract_runtime_test.gd`；契约登记 `docs/bugs.md` §9；模式说明 `docs/case_bug100_shared_value.md` |
+
+**勘误 §3.12**：§3.12 反向第 2 例写「pit 段 `kind = "pit"` → `"ground"`」已随 BUG-100 过时——现在坑是 `hole = true`，等价反向注入是**去掉 `hole = true`**。
+
+## 3.14 BUG-101：判据 B 把注释里的 @required 当标记（已修 2026-11-17）
+
+**事实（P4，本批衍生）**：`tools/check_data_contract.py` 的 `scan_script()` 用 `if "@required" in stripped` 判断注释行——在 `level_segment.gd` 的 `hole` 注释里写「本字段不标 @required」后，18 个段块全部报 `缺必填字段 hole`，`FAIL: data_contract 违约 18 项`：文档措辞能改坏门禁。
+
+**修法**：新增 `REQUIRED_MARK_RE = re.compile(r"^##\s+@required(?:$|\s)")`，只认行首标记行；`--self-test` 增 S6 fixture（注释句子里出现 `@required`、该字段又没写进 .tres → 必须 exit 0）。
+
+**验收（实测）**：改前加 S6 → `case=S6 FAIL expect=0 got=1 needle=miss`、`result pass=6 fail=1`、exit 1；改后 `pass=7 fail=0`、exit 0；真仓 `PASS: data_contract 默认值全空 + 必填字段全在 data/*.tres`（A 10 脚本 / 85 @export / 豁免 5；B 19 .tres / 106 块 / 核 106）；真实数据反证：`level_segment.gd` 的 `hole` 注释改回「本字段不标 @required」后真仓仍 PASS。
+
+| 断言 | 原文（实测） |
+|---|---|
+| 正向 | `py -3.12 tools/check_data_contract.py --self-test` → `[self-test] case=S6 ok`、`result pass=7 fail=0`、exit 0；真仓同命令 → `PASS`、exit 0 |
+| 反向 | 保留旧子串匹配时 S6 必红：`case=S6 FAIL expect=0 got=1 needle=miss`、`result pass=6 fail=1`、ST_EXIT=1 |
+| 引用 | `git grep -n "@required"` 的标记行都是行首 `## @required`（含 `## @required Rect2() = …` 这种带说明的写法），行内提及（「标 ## @required 的字段…」「加了 @required 后…」）不再算标记；`docs/bugs.md` §9 两处寿命行已写「只认行首」 |
+
+## 3.15 B-2a / B-2b 明细迁出（BUG-097 / BUG-099，自 docs/bugs.md §3.4b 迁入）
+
+（原 §3.4b 内容逐字保留；因 `docs/bugs.md` 非空行上限，2026-11-17 回填 BUG-100/101 时迁出。表里的 `pass=6` 是 B-2a 当时的实测值，BUG-101 加了 S6 后为 `pass=7`。）
+
+> 补的是 `fix_strategy` H2「探针必须沉淀」：B 组的四类故障注入原先都是手敲一次的命令，改完即失。
+
+| 断言 | 原文（实测） |
+|---|---|
+| 正向 | `py -3.12 tools/check_data_contract.py --self-test` → `[self-test] result pass=6 fail=0`，exit 0；真仓 `py -3.12 tools/check_data_contract.py` → `PASS: data_contract 默认值全空 + 必填字段全在 data/*.tres`，exit 0（A 10 脚本 / 84 @export / 豁免 5；B 19 .tres / 106 块 / 核 106，与修前一致） |
+| 反向 | 自检必须抓得住判据被改坏：把副本 `out/dc_mutated.py` 的 `is_empty_default` 改成恒 `True` 后跑 `--self-test` → `case=S1 FAIL expect=1 got=0 needle=miss`、`result pass=5 fail=1`，`MUT_EXIT=1`；改前探针本身是红的：`error: unrecognized arguments: --self-test`，`RED_EXIT=2` |
+| 引用 | `git grep -n -- "--self-test"` 的落点分四处：实现与文档段 `tools/check_data_contract.py`；台账 `docs/bugs.md`；`docs/tools.md` 的工具表与命令区；本档案 §3.15。**只写落点不写死行号**（每次编辑都会漂） |
+
+**B-2b 运行时探针（BUG-099）**：`tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn`，当时 12 项断言（P1 检查点亮灯 fps 守护 / P2 `test_room` 真坑重生 / P3 `anim_table`→SpriteFrames parity），三断言与反向三例原文见 §3.12；BUG-100 之后扩到 18 项（新增 P4 的 6 项）。
+运行：`godot --headless --path . scenes/tests/data_contract_runtime_test.tscn` → exit 0；stderr 恰 1 行预期 `ERROR: [level] checkpoint_light_fps_invalid id=1 fps=0.000`（P1 故意的退化输入，非失败）。

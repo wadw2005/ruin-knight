@@ -137,3 +137,53 @@
 
 **本批复验（2026-11-16 20:2x）**：`py -3.12 tools/run_checks.py --quiet` → 7 项 PASS + 未验证 1 条（M10 BLOCKED）+ **EXIT=0**；`py -3.12 tools/check_doc_refs.py --quiet` → **DOC=0**；golden 重建后 `py -3.12 tools/compare_golden.py --logs out/logs2` → `PASS: 19 个场景 / 507 个指标与基线一致` **GOLD=0**；19 个 `.tscn` headless 冒烟全 exit 0（`art_full_test` 首跑碰到 BUG-076 的既有抖动 `fps_min=57`，重跑 `fps_min=60` PASS，与本次改动无关）。
 
+## 3.11 B 组：数据契约（批2，已修 2026-11-16，自 `docs/bugs.md` §3.4 迁出）
+
+> 迁移时正文逐字保留（2026-11-16 补证 B-2a 时台账非空行达 264 > 260，按 §0「超出先归档」处置）。
+
+> 验收口径：`py -3.12 tools/check_data_contract.py` → `A 默认值: 10 个资源脚本 / 84 个 @export，豁免 5 条`、`B 必填: 19 个 .tres / 106 个资源块，核 106 个`、`PASS`、exit 0。下文「判据 A」= `scripts/resources/*.gd` 的 `@export` 默认值必须为空；「判据 B」= 标了 `## @required` 的字段必须真的写进对应 `.tres` 块（写 0 算填）。
+> S8 实机复验（2026-11-16）：L1 四点截图（起跳位/中段/1 号存档点/坑）均正常渲染；F1 面板 **14 个滑块**值逐项等于 `data/player_tuning.tres`（派生行 `v0=320 上升g=914 下落g=1463`）；`test_room` 实机把玩家放到 (180,140) → 实测重生到 `(24.0, 148.0)`。实机顺带发现 `BUG-088`/`BUG-089`（见 §2.1，未改）。
+
+| ID | 事实（修前） | 修法 | 验收（实测） |
+|---|---|---|---|
+| BUG-004 | 宪法自检 9 条判据里没有「数值只来自 `data/*.tres`」，空壳资源能一路绿灯 | 新增 `tools/check_data_contract.py`（判据 A/B、`--root/--quiet/--json`、空集 exit 2、悬空 `script=` 必 FAIL）+ 白名单 `tools/data_contract_allow.txt`（5 条枚举哨兵）；接入 `run_checks.py`（7 项→8 项） | 8 项全 PASS、exit 0；4 例故障注入真红（默认值改回 90.0 / 删 `coyote_time` 行 / `ExtResource("99_missing")` / 空目录 exit 2） |
+| BUG-014 | `data/player_tuning.tres` 只有 `script` 一行，14 个数值在 `player_tuning.gd` 默认值里 | 脚本默认全改 0 + 逐字段 `## @required` + `missing_fields()`（≤0 即缺）；`.tres` 落 14 个数值，与修前默认值逐位相同 | 判据 A/B 全绿；`player.gd` 的 `_validate_tuning()` 缺字段即 `[player] tuning_fields_missing`；F1 14 个滑块初值 = `.tres` |
+| BUG-015 | `prop_def.gd` 默认非空（frames=1 / frame_size 16×16 / fps 10 / idle_fps 1 / 两色白） | 默认改 0/ZERO/透明；`## @required` + 按 behavior 的 `missing_fields()`；`_check_prop_data()` 改用它，白块判据改 `debug_color.a <= 0` | 判据 A/B 全绿；6 个 `data/props/*.tres` 未改即已满足（未造无意义 diff）；`checkpoint_pillar.tres` 的 fps 临时改 0 → `[level] prop_fields_missing … fields=fps` 真报 |
+| BUG-016 | `level_segment.rect` = `Rect2(0,0,16,16)`、`level_zone.rect` = `Rect2(0,0,320,0)` | 两者默认 `Rect2()`，`rect`/`kind`/`zone_name` 标 `## @required`；`kind` 枚举补 `pit` | 判据 A/B 全绿（`l1_layout` 的 13 段 / 9 区块字段全在） |
+| BUG-017 | `l1_layout.tres` 缺 4 个 debug 色，兜底在脚本默认值 | 补 6 色（4 个原有 + 新增 `debug_pit`/`debug_backdrop`，值取修前脚本默认）；新增 `missing_debug_colors()`，`_config_ok()` 在 `art_skin=false` 时校验 | 判据 B 全绿；`l1_layout` 19 键齐 |
+| BUG-018 | `anim_table.tres` 41 条无 boss，Boss 43 帧内联在 `boss_body_frames.tres` | 追加 16 条（body 8 + weapon 8，帧数 4/4/5/6/4/4/8/8、fps 6/8/10/10/12/10/6/6、frame_size 64×64 / 192×64、offset (0,-32)、loop 仅 idle/walk）；`anim_contract_test` 的 `KNOWN_LAYERS` 补 boss/body、boss/weapon，`SCENE_GUARDS` 补 `boss.tscn` 的 Body/Weapon | dry-run `files=8`；写盘重建 `diffs=0`（8 文件等量替换，仅 sub_resource id 噪声）后已 `git checkout` 还原；`anim_contract_test fails=0`、`scene_guards=3` |
+| BUG-019 | `test_room.gd` 4 个 `COLOR_*` + 5 块硬编码地形，layout 只 4 字段 | 脚本改读 `layout`（6 色 + 5 段），无 layout 即 `[level] missing_layout`；`test_room_layout.tres` 落 5 段 + 6 色 | headless 只打 `[level] ready name=test_room width=640 pit=48`（与 golden 两键一致） |
+| BUG-020 | `acceleration=1350` 的调参快照零引用 | 删除该 `.tres`（删前 grep 确认无加载点） | 判据 B 的 `.tres` 计数 19（不再含它）；DOC 引用已改 |
+| BUG-021 | `light` 动画 fps=0 时无条件除法 | 先 `has_animation("light")`，再 `light_fps <= 0.0` → `[level] checkpoint_light_fps_invalid` 并跳过 play/除法 | fps 改 0 探针：`ERROR … fps=0.000` 且不崩；还原后 `[level] checkpoint_light id=1 frames=3 fps=10 dur=0.30s` |
+| BUG-022 | M1 交接稿（已退役）:78 写「数值在 .gd」 | 改为「14 值在 `data/player_tuning.tres`，脚本默认全 0」 | DOC=0 |
+| BUG-085 | `test_room` 的 pit 是实心块（`y=180,h=16`），`fall_limit=300` → 重生分支不可达 | pit 段改 `Rect2(160,148,48,152)`，只画竖井不建碰撞、`z_index=-1` | 探针把玩家放到 (180,140)：`[level] respawn reason=fell x=24.0` → 落回 `(24.0,148.0)` |
+
+**三类断言（`fix_strategy` H1；2026-11-16 补证 B-2c 补齐）**
+
+| 断言 | 内容（可复跑） |
+|---|---|
+| 正向 | `py -3.12 tools/check_data_contract.py` → `A 默认值: 10 个资源脚本 / 84 个 @export，豁免 5 条`、`B 必填: 19 个 .tres / 106 个资源块，核 106 个`、`PASS`、exit 0；`--self-test` → `result pass=6 fail=0` exit 0 |
+| 反向 | 四例故障注入全红（注入后 `git checkout -- <单文件>` 复原并核对 `git diff --stat` 为空）：`player_tuning.gd` 的 `max_speed` 默认回 `90.0` → `@export max_speed 默认值非空（90.0）`、exit 1；删 `data/player_tuning.tres` 的 `coyote_time` 行 → `缺必填字段 coyote_time`、exit 1；`script = ExtResource("99_missing")` → `悬空（ext_resource 里没有这个 id）`、exit 1（该块不计入，核 105）；`--root` 空目录 → `环境错误`、exit 2 |
+| 引用 | 判据实现 `tools/check_data_contract.py`（A = `scripts/resources/*.gd` 的 `@export` 默认值必须空；B = `## @required` 字段必须落盘，写 0 算填）；5 条枚举哨兵 `tools/data_contract_allow.txt`；运行入口 `tools/run_checks.py` CHECKS 第 2 项（8 项之一）；命令块 `docs/bugs.md` §7；工具表 `docs/tools.md` §2.1；`check_doc_refs` exit 0（篇数/脚本/路径数以脚本输出为准） |
+
+## 3.12 B 组补证 B-2b：运行时探针固化（BUG-099，已修 2026-11-16，自 `docs/bugs.md` §3.4b 引用）
+
+**做法**：新增 `tests/data_contract_runtime_test.gd`（172 行）+ `scenes/tests/data_contract_runtime_test.tscn`（6 行），
+把 B 组只用过一次的三个运行时探针固化成场景；**不采入 golden**（回归入口在 `docs/bugs.md` §7）。
+
+| 探针 | 覆盖 BUG | 断言（全部读 `data/*.tres` 驱动，不写死坐标） | 实测 detail（2026-11-16 23:5x） |
+|---|---|---|---|
+| P1 checkpoint_light_guard（5 项） | BUG-021 | 柱子存在 → `light` 存在且 fps>0 → 触发盒由 `prop.trigger_offset/size` 推导 → 把 light speed 压到 0 后**不播放**且存档点仍激活 → 恢复帧率并重进后**真的播放** | `P1_data has_light=true fps=10.000`、`P1_geometry center=(1104.0, 116.0) size=(48.0, 64.0)`、`P1_fps0_skip anim=off checkpoint_count=1`、`P1_fps_ok_play anim=light playing=true`，日志 `[level] checkpoint_light id=1 frames=3 fps=10 dur=0.30s` |
+| P2 test_room_pit（3 项） | BUG-019 / BUG-085 | 出生点/坠落线/坑段几何都在 → 从坑中心上方投下必须越过 `fall_limit` → 复位后落点 == 出生点（±1/±2 px） | `P2_layout spawn=(24.0, 148.0) fall_limit=300.0 pit=[P: (160.0, 148.0), S: (48.0, 152.0)]`、`P2_pit_is_hole deepest=300.2`、`P2_respawn back=(24.0, 148.0)`，日志 `[level] respawn reason=fell x=24.0` |
+| P3 sprite_frames_parity（4 项） | BUG-018 | `anim_table` 可载 → builder dry-run `ok=true` 且 errors 空 → 层数 == 8 且 == 表内层数 → 每层产物动画名/个数与表一致 | `P3_build_ok ok=true errors=[]`、`P3_layer_count files=8 table=8`、`P3_files_match mismatch=[]` |
+
+**正向**：`godot --headless --path . scenes/tests/data_contract_runtime_test.tscn`（或 `godot_run_headless` 同参数）→ 12 项断言全 `result=PASS`、末行 `[test] data_contract_runtime result fails=0`、**exit 0**。
+**反向（改前必红，三例全部实测，注入后立即恢复并 `git diff` 复核为空）**：
+1. `data/props/checkpoint_pillar.tres` 的 `fps = 10.0` → `0.0`：exit 1，fails=2（`P1_data fps=0.000`、`P1_fps_ok_play anim=off`）；
+2. `data/levels/test_room_layout.tres` 的 pit 段 `kind = "pit"` → `"ground"`：exit 1，fails=3（`P2_layout pit=[P: (0.0, 0.0)…`、`P2_pit_is_hole deepest=148.0`、`P2_respawn back=(0.0, 147.9879)`——实心块把玩家托在 y≈148）；
+3. `scripts/levels/graybox_level.gd:521` 的 `if light_fps <= 0.0:` → `if light_fps < 0.0:`（守护被削弱）：exit 1，fails=1（`P1_fps0_skip anim=light`）——正是 BUG-021 的回归签名。
+**引用**：`godot` 场景 `scenes/tests/data_contract_runtime_test.tscn`；脚本 `tests/data_contract_runtime_test.gd`；常量 `TABLE_PATH`/`OUT_DIR`/`EXPECTED_LAYERS=8`；`docs/bugs.md` §3.4b（指针）、§7（命令）、§9（寿命）。
+**已知预期噪声**：通过时 stderr 恰有 1 行 `ERROR: [level] checkpoint_light_fps_invalid id=1 fps=0.000`（P1 故意制造的退化输入），**不是失败**；多于 1 行或出现其它 ERROR 才算异常。
+
+
+

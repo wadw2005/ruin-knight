@@ -21,15 +21,21 @@ B. data/ 下每个 .tres 的资源块（[resource] 与 [sub_resource]）按其
    悬空 script 引用（id 不存在）直接 FAIL，不许 continue 静默跳过。
 C. 结构完整性：资源脚本 0 个 ## @required 视为 FAIL（否则判据 B 对它是空转）；
    data/ 下没有任何可判块、或 scripts/resources 下没有脚本 → exit 2（判定没做成）。
+D. --self-test：在 tempfile fixture 上复验上面三条会红会绿——S0 合法仓必须 exit 0
+   （证明不是恒红），S1 非空默认值 / S2 缺必填字段 / S3 悬空 script / S5 白名单烂
+   必须 exit 1，S4 空目录必须 exit 2（空集不算通过）。
 
 退出码: 0 = 通过; 1 = 有违约; 2 = 环境错误（没有可判对象）。
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 EXIT_OK, EXIT_FAIL, EXIT_ARGS = 0, 1, 2
@@ -150,12 +156,80 @@ def parse_tres(path: Path) -> tuple[dict[str, str], list[dict[str, object]]]:
     return exts, blocks
 
 
+# --------------------------------------------------------------- --self-test
+
+SELF_TEST_SCRIPT = """extends Resource
+## @required
+@export var max_speed: float = 0.0
+"""
+
+SELF_TEST_TRES = """[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/t_res.gd" id="1_t"]
+
+[resource]
+script = ExtResource("1_t")
+max_speed = 90.0
+"""
+
+SELF_TEST_TRES_DANGLING = SELF_TEST_TRES + """
+[sub_resource type="Resource" id="2_bad"]
+script = ExtResource("99_missing")
+"""
+
+
+def _make_fixture(base: Path, script: str, tres: str, allow: str = "") -> Path:
+    """造最小仓库（判据 A/B 只要 scripts/resources + data 两目录）。"""
+    (base / RESOURCE_DIR).mkdir(parents=True)
+    (base / DATA_DIR).mkdir(parents=True)
+    (base / RESOURCE_DIR / "t_res.gd").write_text(script, encoding="utf-8")
+    (base / DATA_DIR / "t_data.tres").write_text(tres, encoding="utf-8")
+    if allow:
+        (base / ALLOW_FILE).parent.mkdir(parents=True, exist_ok=True)
+        (base / ALLOW_FILE).write_text(allow, encoding="utf-8")
+    return base
+
+
+def _capture(root: Path, expect: int, needle: str) -> tuple[bool, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(["--root", str(root)])
+    hit = not needle or needle in (out.getvalue() + err.getvalue())
+    return code == expect and hit, f"expect={expect} got={code} needle={'hit' if hit else 'miss'}"
+
+
+def run_self_test() -> int:
+    """判据必须会红也会绿：0 匹配不算通过（S0 反例），空集不算通过（S4）。"""
+    cases = [
+        ("S0", 0, "PASS: data_contract", SELF_TEST_SCRIPT, SELF_TEST_TRES, ""),
+        ("S1", 1, "默认值非空（90.0）", SELF_TEST_SCRIPT.replace(": float = 0.0", ": float = 90.0"), SELF_TEST_TRES, ""),
+        ("S2", 1, "缺必填字段 max_speed", SELF_TEST_SCRIPT, SELF_TEST_TRES.replace("max_speed = 90.0\n", ""), ""),
+        ("S3", 1, "悬空", SELF_TEST_SCRIPT, SELF_TEST_TRES_DANGLING, ""),
+        ("S5", 1, "白名单不许烂", SELF_TEST_SCRIPT, SELF_TEST_TRES, "t_res.ghost\n"),
+    ]
+    fails = 0
+    for name, expect, needle, script, tres, allow in cases:
+        with tempfile.TemporaryDirectory(prefix="dc_selftest_") as tmp:
+            ok, detail = _capture(_make_fixture(Path(tmp), script, tres, allow), expect, needle)
+        fails += 0 if ok else 1
+        print(f"[self-test] case={name} {'ok' if ok else 'FAIL'} {detail}")
+    with tempfile.TemporaryDirectory(prefix="dc_selftest_") as tmp:
+        ok, detail = _capture(Path(tmp), EXIT_ARGS, "环境错误")
+    fails += 0 if ok else 1
+    print(f"[self-test] case=S4 {'ok' if ok else 'FAIL'} {detail}")
+    print(f"[self-test] result pass={6 - fails} fail={fails}")
+    return EXIT_OK if fails == 0 else EXIT_FAIL
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="check_data_contract.py", description="数据契约自检（数值只来自 data/*.tres）")
     p.add_argument("--root", default=None, help="仓库根目录（默认脚本上一级）")
     p.add_argument("--quiet", action="store_true", help="只输出结论行")
     p.add_argument("--json", action="store_true", help="输出 JSON 报告")
+    p.add_argument("--self-test", action="store_true", help="用 tempfile fixture 复验判据会红会绿（不扫真仓）")
     args = p.parse_args(list(argv) if argv is not None else None)
+    if args.self_test:
+        return run_self_test()
 
     root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parent.parent
     scripts_dir = root / RESOURCE_DIR

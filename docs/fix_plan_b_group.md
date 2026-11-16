@@ -172,7 +172,7 @@
 
 ### S1 新增数据契约判据（只加检查，不改数据）
 
-**新增脚本** `tools/check_data_contract.py`（单文件、无三方依赖、≤260 行）：
+**新增脚本** `tools/check_data_contract.py`（单文件、无三方依赖；S1 实交 248 行。补证 B-2a 追加 `--self-test` 后实测 322 行，上限随之上调到 340）：
 
 - **判据 A**：扫 `scripts/resources/*.gd` 的 `@export` 默认值，非空即 FAIL。枚举哨兵白名单
   （写进同目录 `data_contract_allow.txt`）：`prop_def.behavior="none"`、`anim_entry.layer="body"`、

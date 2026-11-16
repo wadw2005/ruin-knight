@@ -51,7 +51,7 @@
 
 ## 3. 重做检查单（按顺序做，每步都有交付物）
 
-1. **基线三绿**：`py -3.12 tools/run_checks.py --quiet`（7 项）、`py -3.12 tools/check_doc_refs.py --quiet`、`py -3.12 tools/compare_golden.py`，全部 exit 0 再动手。
+1. **基线三绿**：`py -3.12 tools/run_checks.py --quiet`（8 项）、`py -3.12 tools/check_doc_refs.py --quiet`、`py -3.12 tools/compare_golden.py`，全部 exit 0 再动手。
 2. **写判据**：新建 `tools/check_data_contract.py`，判据 A/B 按 §2.1 的 067/068/069 三条要求写；先跑空集确认 exit 2。
 3. **枚举必填字段**：`scripts/resources/` 全部 10 个脚本逐个定必填字段，写 `## @required`；写完让工具打印总块数，记下实测值。
 4. **默认值清零**：每个脚本改完立刻 `godot_validate_script`；10 个都改完再跑 19 个场景。

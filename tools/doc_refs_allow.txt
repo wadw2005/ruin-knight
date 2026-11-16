@@ -19,17 +19,15 @@ docs/GDD.md :: data/enemies/weeping_idol.tres
 docs/GDD.md :: data/enemies/moss_crow.tres
 docs/GDD.md :: data/boss/aldric.tres
 # === 历史交接稿：规划中或已更名的文件（Q6=A 正文不改） ===
-docs/handoff_graybox_tres.md :: data/combat_tuning.tres
-docs/handoff_graybox_tres.md :: data/levels/boss_arena_layout.tres
-docs/handoff_graybox_tres.md :: data/levels/l2_layout.tres
-docs/handoff_graybox_tres.md :: scenes/props/prop_animated.tscn
-docs/handoff_graybox_tres.md :: data/levels/_probe.tres
-docs/handoff_graybox_tres.md :: scenes/levels/boss_arena_graybox.tscn
-docs/handoff_graybox_tres.md :: scenes/levels/l2_graybox.tscn
-docs/handoff_graybox_tres.md :: scripts/resources/tile_skin.gd
-docs/handoff_graybox_tres.md :: data/levels/probe_layout.tres
-docs/handoff_graybox_tres.md :: scripts/resources/tile_skin.gd.uid
-docs/handoff_graybox_tres.md :: tests/feel_test.gd
-docs/handoff_graybox_tres.md :: tests/test_room.gd
-docs/handoff_hurt_death.md :: assets/sprites/fx/fx_death_dust_sheet_2f_48x32.png
-docs/handoff_rk017.md :: data/enemies/weeping_idol.tres
+
+# === 已退役的交接稿（2026-11-16 用户裁定删除；上面三份是带日期的历史稿，正文不改，故豁免） ===
+docs/backlog.md :: docs/handoff_rk017.md
+docs/backlog.md :: docs/handoff_rk020.md
+docs/backlog.md :: docs/handoff_rk021.md
+docs/credits.md :: docs/handoff_mossguard.md
+docs/credits.md :: docs/handoff_rk017.md
+docs/credits.md :: docs/handoff_rk018.md
+docs/credits.md :: docs/handoff_rk018_terrain.md
+docs/credits.md :: docs/handoff_rk019_boss.md
+docs/credits.md :: docs/handoff_rk021.md
+docs/history/bugs-archive-2026-11-16.md :: docs/m1_handoff.md

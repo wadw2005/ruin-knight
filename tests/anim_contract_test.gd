@@ -15,11 +15,15 @@ const OUT_DIR := "res://data/sprite_frames/"
 const WEAPON_PATH := "res://data/weapon_rusted_blade.tres"
 const FPS_ALLOWED: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0]
 ## 必须存在的层：防止表被清空 / 层被误删后测试假绿
-const KNOWN_LAYERS: Array[String] = ["player/body", "player/weapon", "mossguard/body", "mossguard/weapon"]
+const KNOWN_LAYERS: Array[String] = [
+	"player/body", "player/weapon", "mossguard/body", "mossguard/weapon",
+	"boss/body", "boss/weapon",
+]
 ## 场景偏移守卫：场景路径 → { 节点名: 层 key }。缺失的场景跳过（out/ 下的临时场景不入守卫）
 const SCENE_GUARDS: Dictionary = {
 	"res://scenes/player.tscn": {"Sprite": "player/body", "WeaponSprite": "player/weapon"},
 	"res://scenes/enemies/mossguard.tscn": {"Body": "mossguard/body", "Weapon": "mossguard/weapon"},
+	"res://scenes/enemies/boss.tscn": {"Body": "boss/body", "Weapon": "boss/weapon"},
 }
 
 var _fails: int = 0

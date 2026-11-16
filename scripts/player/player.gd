@@ -5,7 +5,7 @@ extends CharacterBody2D
 ## 手感参数资源（scripts/resources/player_tuning.gd）：数值全部来自该资源，本脚本不再保存。
 const PlayerTuningRes = preload("res://scripts/resources/player_tuning.gd")
 
-## 资源默认值即 M1 验收值，见 data/player_tuning.tres。
+## 数值全部由 data/player_tuning.tres 提供（脚本默认全 0）；缺字段由 _validate_tuning() 报错。
 @export var tuning: PlayerTuningRes
 
 ## 武器资源（scripts/resources/weapon_data.gd）：三段攻击的伤害、判定、击退、时长、帧率、
@@ -67,6 +67,7 @@ var _control_locked: bool = false
 
 func _ready() -> void:
 	add_to_group("player")
+	_validate_tuning()
 	_validate_weapon()
 	_apply_graybox_visibility()
 	_play_state("idle")
@@ -80,6 +81,17 @@ func _apply_graybox_visibility() -> void:
 		body.visible = show_graybox
 	if head != null:
 		head.visible = show_graybox
+
+
+## 手感参数自检（BUG-014）：默认值全为 0，数值只来自 data/player_tuning.tres；
+## 漏连资源或漏写字段立刻 push_error，不让 0 值静默进入物理计算。
+func _validate_tuning() -> void:
+	if tuning == null:
+		push_error("[player] tuning_missing")
+		return
+	var missing: PackedStringArray = tuning.missing_fields()
+	if not missing.is_empty():
+		push_error("[player] tuning_fields_missing fields=%s" % ",".join(missing))
 
 
 ## 武器资源自检：条带宽度/高度、帧数、帧率表、刀光同帧序、判定盒合法性。

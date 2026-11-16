@@ -1,0 +1,8 @@
+# data_contract 豁免清单（判据 A：@export 默认值必须为空）
+# 每行 script_stem.field；只允许登记「无法用 0/空表达」的枚举哨兵，且必须命中真实字段，
+# 未命中的条目同样 FAIL（白名单不许烂）。
+prop_def.behavior      # @export_enum 的 "none" 是「未指定」哨兵，0 无法表达
+anim_entry.layer       # @export_enum("body","weapon") 的分层哨兵
+anim_entry.anchor      # @export_enum("feet","center") 的锚点哨兵
+level_segment.kind     # @export_enum("ground",...) 的地形哨兵
+level_layout.tile_palette  # @export_enum("warm","cool") 的配色哨兵

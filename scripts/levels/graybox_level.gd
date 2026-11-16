@@ -96,6 +96,7 @@ func _ready() -> void:
 
 ## 关卡级配置校验（GX-04）：.tres 的默认值全是 0 / 零向量，忘写就报错，
 ## 而不是静默沿用 L1 的 3200x180 / (24,148) / 260 —— 那样新关卡看着能跑、其实是 L1 的骨架。
+## 灰盒（art_skin = false）还要 6 个 debug 色齐全，否则色块全透明（BUG-017）。
 func _config_ok() -> bool:
 	var problems: PackedStringArray = PackedStringArray()
 	if layout.level_width <= 0.0:
@@ -106,6 +107,9 @@ func _config_ok() -> bool:
 		problems.append("fall_limit")
 	if layout.player_spawn == Vector2.ZERO:
 		problems.append("player_spawn")
+	if not art_skin:
+		for field: String in layout.missing_debug_colors():
+			problems.append(field)
 	if not problems.is_empty():
 		push_error("[level] bad_layout id=%s missing=%s" % [level_id, ",".join(problems)])
 		return false
@@ -509,12 +513,18 @@ func _on_checkpoint_body_entered(body: Node2D, id: int, x: float, floor_y: float
 	var pillar: Node = get_node_or_null("CheckpointPillar%d" % id)
 	if pillar is AnimatedSprite2D:
 		var pillar_sprite: AnimatedSprite2D = pillar
-		if pillar_sprite.sprite_frames != null and pillar_sprite.sprite_frames.has_animation("light"):
-			pillar_sprite.play("light")
-		var light_count: int = pillar_sprite.sprite_frames.get_frame_count("light")
-		var light_fps: float = pillar_sprite.sprite_frames.get_animation_speed("light")
-		print("[level] checkpoint_light id=%d frames=%d fps=%.0f dur=%.2fs"
-			% [id, light_count, light_fps, float(light_count) / light_fps])
+		var frames: SpriteFrames = pillar_sprite.sprite_frames
+		## BUG-021：先确认有 light 再取帧数/帧率；帧率 <= 0 时报警并跳过动画，
+		## 绝不做 float(light_count) / light_fps —— 除零会让整局崩掉。
+		if frames != null and frames.has_animation("light"):
+			var light_fps: float = frames.get_animation_speed("light")
+			if light_fps <= 0.0:
+				push_error("[level] checkpoint_light_fps_invalid id=%d fps=%.3f" % [id, light_fps])
+			else:
+				pillar_sprite.play("light")
+				var light_count: int = frames.get_frame_count("light")
+				print("[level] checkpoint_light id=%d frames=%d fps=%.0f dur=%.2fs"
+					% [id, light_count, light_fps, float(light_count) / light_fps])
 	elif pillar is Polygon2D:
 		(pillar as Polygon2D).color = prop.debug_color_on
 	print("[level] checkpoint id=%d x=%.0f active=true" % [id, x])
@@ -658,18 +668,20 @@ var _warn_keys: PackedStringArray = PackedStringArray()
 
 
 ## 摆放项的数据体检（GX-15）：只在数据真正被用到时才告警——
-## 检查点缺触发盒 → push_error（永远点不亮，属配置错误）；
-## 灰盒模式下颜色仍是默认白 → push_warning（灰盒块一片白，看不出是什么）。
+## 按 behavior 缺必填字段 → push_error（永远点不亮/无贴图，属配置错误）；
+## 灰盒模式下颜色全透明（未配置） → push_warning（色块看不见，看不出是什么）。
 ## 角色不画色块，所以不查 debug_color，避免误报（R3）。
 func _check_prop_data(prop: PropDefRes, where: String) -> void:
-	if prop.behavior == "checkpoint" and prop.trigger_size == Vector2.ZERO:
-		_warn_once("checkpoint_trigger:%s" % where,
-			"[level] checkpoint_missing_trigger prop=%s at=%s" % [prop.prop_id, where], true)
+	var missing: PackedStringArray = prop.missing_fields()
+	if not missing.is_empty():
+		_warn_once("prop_fields:%s:%s" % [prop.prop_id, where],
+			"[level] prop_fields_missing prop=%s at=%s fields=%s"
+			% [prop.prop_id, where, ",".join(missing)], true)
 	if art_skin or prop.behavior == "character":
 		return
-	if prop.debug_color == Color.WHITE:
-		_warn_once("debug_color:%s" % where,
-			"[level] prop_debug_color_default prop=%s at=%s" % [prop.prop_id, where], false)
+	if prop.debug_color.a <= 0.0:
+		_warn_once("debug_color:%s:%s" % [prop.prop_id, where],
+			"[level] prop_debug_color_missing prop=%s at=%s" % [prop.prop_id, where], false)
 
 
 func _warn_once(key: String, message: String, is_error: bool) -> void:

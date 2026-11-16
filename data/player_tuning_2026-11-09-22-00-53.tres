@@ -1,7 +1,0 @@
-[gd_resource type="Resource" format=3]
-
-[ext_resource type="Script" path="res://scripts/resources/player_tuning.gd" id="1_7nf2k"]
-
-[resource]
-script = ExtResource("1_7nf2k")
-acceleration = 1350.0

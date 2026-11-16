@@ -34,6 +34,7 @@ STATUS_BY_CODE = {0: "PASS", 1: "FAIL", 2: "ENV"}
 # (名称, 脚本, 参数, 是否允许缺失)
 CHECKS: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
     ("constitution", "check_constitution.py", (), False),
+    ("data_contract", "check_data_contract.py", ("--quiet",), False),
     ("asset_names", "check_asset_names.py", (), False),
     ("imports", "check_imports.py", (), False),
     ("palette", "check_palette.py", ("--strict", "--quiet"), False),

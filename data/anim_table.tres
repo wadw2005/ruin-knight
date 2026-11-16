@@ -43,6 +43,22 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/enemies/moss_crow/moss_crow_climb_sheet_2f_32x32.png" id="42_mcclb"]
 [ext_resource type="Texture2D" path="res://assets/sprites/enemies/moss_crow/moss_crow_death_sheet_3f_32x32.png" id="43_mcdth"]
 [ext_resource type="Script" path="res://scripts/resources/anim_table.gd" id="34_4fego"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_idle_sheet_4f_64x64.png" id="44_bidle"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_idle_sheet_4f_192x64.png" id="52_bwidle"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_walk_sheet_4f_64x64.png" id="45_bwalk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_walk_sheet_4f_192x64.png" id="53_bwwalk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_sweep_sheet_5f_64x64.png" id="46_bswee"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_sweep_sheet_5f_192x64.png" id="54_bwswee"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_stomp_sheet_6f_64x64.png" id="47_bstom"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_stomp_sheet_6f_192x64.png" id="55_bwstom"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_leap_sheet_4f_64x64.png" id="48_bleap"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_leap_sheet_4f_192x64.png" id="56_bwleap"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_throw_sheet_4f_64x64.png" id="49_bthro"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_throw_sheet_4f_192x64.png" id="57_bwthro"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_phase_shift_sheet_8f_64x64.png" id="50_bphas"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_phase_shift_sheet_8f_192x64.png" id="58_bwphas"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/boss/boss_death_sheet_8f_64x64.png" id="51_bdeat"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapon/weapon_enemy_boss_death_sheet_8f_192x64.png" id="59_bwdeat"]
 
 [sub_resource type="Resource" id="Resource_ue385"]
 script = ExtResource("1_tohgk")
@@ -570,6 +586,210 @@ offset = Vector2(0, 0)
 anchor = "center"
 note = "GDD §9.2:662 死亡 3f"
 
+[sub_resource type="Resource" id="Resource_bidle"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "idle"
+strip = ExtResource("44_bidle")
+frames = 4
+fps = 6
+loop = true
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:663 首领 idle 4 帧 6 fps 循环"
+
+[sub_resource type="Resource" id="Resource_bwidle"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "idle"
+layer = "weapon"
+strip = ExtResource("52_bwidle")
+frames = 4
+fps = 6
+loop = true
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:663 首领武器 idle 4 帧 6 fps"
+
+[sub_resource type="Resource" id="Resource_bwalk"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "walk"
+strip = ExtResource("45_bwalk")
+frames = 4
+fps = 8
+loop = true
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:664 首领 walk 4 帧 8 fps 循环"
+
+[sub_resource type="Resource" id="Resource_bwwalk"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "walk"
+layer = "weapon"
+strip = ExtResource("53_bwwalk")
+frames = 4
+fps = 8
+loop = true
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:664 首领武器 walk 4 帧 8 fps"
+
+[sub_resource type="Resource" id="Resource_bsweep"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "sweep"
+strip = ExtResource("46_bswee")
+frames = 5
+fps = 10
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:665 首领 sweep 5 帧 10 fps"
+
+[sub_resource type="Resource" id="Resource_bwsweep"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "sweep"
+layer = "weapon"
+strip = ExtResource("54_bwswee")
+frames = 5
+fps = 10
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:665 首领武器 sweep 5 帧 10 fps"
+
+[sub_resource type="Resource" id="Resource_bstomp"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "stomp"
+strip = ExtResource("47_bstom")
+frames = 6
+fps = 10
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:666 首领 stomp 6 帧 10 fps"
+
+[sub_resource type="Resource" id="Resource_bwstomp"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "stomp"
+layer = "weapon"
+strip = ExtResource("55_bwstom")
+frames = 6
+fps = 10
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:666 首领武器 stomp 6 帧 10 fps"
+
+[sub_resource type="Resource" id="Resource_bleap"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "leap"
+strip = ExtResource("48_bleap")
+frames = 4
+fps = 12
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:667 首领 leap 4 帧 12 fps"
+
+[sub_resource type="Resource" id="Resource_bwleap"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "leap"
+layer = "weapon"
+strip = ExtResource("56_bwleap")
+frames = 4
+fps = 12
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:667 首领武器 leap 4 帧 12 fps"
+
+[sub_resource type="Resource" id="Resource_bthrow"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "throw"
+strip = ExtResource("49_bthro")
+frames = 4
+fps = 10
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:668 首领 throw 4 帧 10 fps"
+
+[sub_resource type="Resource" id="Resource_bwthrow"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "throw"
+layer = "weapon"
+strip = ExtResource("57_bwthro")
+frames = 4
+fps = 10
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:668 首领武器 throw 4 帧 10 fps"
+
+[sub_resource type="Resource" id="Resource_bphaseshift"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "phase_shift"
+strip = ExtResource("50_bphas")
+frames = 8
+fps = 6
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:669 首领 phase_shift 8 帧 6 fps"
+
+[sub_resource type="Resource" id="Resource_bwphaseshift"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "phase_shift"
+layer = "weapon"
+strip = ExtResource("58_bwphas")
+frames = 8
+fps = 6
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:669 首领武器 phase_shift 8 帧 6 fps"
+
+[sub_resource type="Resource" id="Resource_bdeath"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "death"
+strip = ExtResource("51_bdeat")
+frames = 8
+fps = 6
+frame_size = Vector2i(64, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:670 首领 death 8 帧 6 fps"
+
+[sub_resource type="Resource" id="Resource_bwdeath"]
+script = ExtResource("1_tohgk")
+subject = "boss"
+state = "death"
+layer = "weapon"
+strip = ExtResource("59_bwdeat")
+frames = 8
+fps = 6
+frame_size = Vector2i(192, 64)
+offset = Vector2(0, -32)
+anchor = "feet"
+note = "GDD §9.2:670 首领武器 death 8 帧 6 fps"
+
 [resource]
 script = ExtResource("34_4fego")
-entries = Array[ExtResource("1_tohgk")]([SubResource("Resource_ue385"), SubResource("Resource_qp4w7"), SubResource("Resource_tfovc"), SubResource("Resource_0f37d"), SubResource("Resource_ggc4r"), SubResource("Resource_uta4t"), SubResource("Resource_7xy8s"), SubResource("Resource_wbxst"), SubResource("Resource_ovxsu"), SubResource("Resource_iamla"), SubResource("Resource_40ct0"), SubResource("Resource_f2yac"), SubResource("Resource_m6fdq"), SubResource("Resource_hxrlf"), SubResource("Resource_awit8"), SubResource("Resource_ualbp"), SubResource("Resource_bl54y"), SubResource("Resource_b6bp1"), SubResource("Resource_iumy7"), SubResource("Resource_uqtxt"), SubResource("Resource_g8y3l"), SubResource("Resource_m71qd"), SubResource("Resource_uk7ms"), SubResource("Resource_ieicf"), SubResource("Resource_mkdki"), SubResource("Resource_4tjka"), SubResource("Resource_aekdf"), SubResource("Resource_ne3nh"), SubResource("Resource_dtxri"), SubResource("Resource_gmsbu"), SubResource("Resource_rdwtj"), SubResource("Resource_3fd3b"), SubResource("Resource_wiidle"), SubResource("Resource_wicharge"), SubResource("Resource_wifire"), SubResource("Resource_wishatter"), SubResource("Resource_mchover"), SubResource("Resource_mctelegr"), SubResource("Resource_mcdive"), SubResource("Resource_mcclimb"), SubResource("Resource_mcdeath")])
+entries = Array[ExtResource("1_tohgk")]([SubResource("Resource_ue385"), SubResource("Resource_qp4w7"), SubResource("Resource_tfovc"), SubResource("Resource_0f37d"), SubResource("Resource_ggc4r"), SubResource("Resource_uta4t"), SubResource("Resource_7xy8s"), SubResource("Resource_wbxst"), SubResource("Resource_ovxsu"), SubResource("Resource_iamla"), SubResource("Resource_40ct0"), SubResource("Resource_f2yac"), SubResource("Resource_m6fdq"), SubResource("Resource_hxrlf"), SubResource("Resource_awit8"), SubResource("Resource_ualbp"), SubResource("Resource_bl54y"), SubResource("Resource_b6bp1"), SubResource("Resource_iumy7"), SubResource("Resource_uqtxt"), SubResource("Resource_g8y3l"), SubResource("Resource_m71qd"), SubResource("Resource_uk7ms"), SubResource("Resource_ieicf"), SubResource("Resource_mkdki"), SubResource("Resource_4tjka"), SubResource("Resource_aekdf"), SubResource("Resource_ne3nh"), SubResource("Resource_dtxri"), SubResource("Resource_gmsbu"), SubResource("Resource_rdwtj"), SubResource("Resource_3fd3b"), SubResource("Resource_wiidle"), SubResource("Resource_wicharge"), SubResource("Resource_wifire"), SubResource("Resource_wishatter"), SubResource("Resource_mchover"), SubResource("Resource_mctelegr"), SubResource("Resource_mcdive"), SubResource("Resource_mcclimb"), SubResource("Resource_mcdeath"), SubResource("Resource_bidle"), SubResource("Resource_bwidle"), SubResource("Resource_bwalk"), SubResource("Resource_bwwalk"), SubResource("Resource_bsweep"), SubResource("Resource_bwsweep"), SubResource("Resource_bstomp"), SubResource("Resource_bwstomp"), SubResource("Resource_bleap"), SubResource("Resource_bwleap"), SubResource("Resource_bthrow"), SubResource("Resource_bwthrow"), SubResource("Resource_bphaseshift"), SubResource("Resource_bwphaseshift"), SubResource("Resource_bdeath"), SubResource("Resource_bwdeath")])

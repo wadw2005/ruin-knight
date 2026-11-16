@@ -4,3 +4,17 @@
 
 [resource]
 script = ExtResource("1_tuning")
+max_speed = 90.0
+acceleration = 900.0
+friction = 1200.0
+air_acceleration = 700.0
+max_fall_speed = 420.0
+jump_height = 56.0
+time_to_apex = 0.35
+fall_gravity_multiplier = 1.6
+coyote_time = 0.1
+jump_buffer_time = 0.1
+corner_correction = 3.0
+denial_reason_grace = 0.08
+block_enter_delay = 0.06
+block_move_mult = 0.35

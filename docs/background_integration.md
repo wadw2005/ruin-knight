@@ -1,7 +1,7 @@
 # 背景接入指南（RK-020 三层视差背景 · 关卡设计用）
 
 > 读完本文即可把三套视差背景接到任意关卡里，不需要回看 RK-020 的对话。
-> 素材与判据细节见 [handoff_rk020.md](handoff_rk020.md)；美术规范见 [style-bible.md](style-bible.md) §1.13 / §3.7 / §4.4。
+> 素材与判据细节见[已退役交接稿索引](history/handoff_retired_2026-11-16.md)（原 RK-020 交接稿，2026-11-16 退役）；美术规范见 [style-bible.md](style-bible.md) §1.13 / §3.7 / §4.4。
 
 ## 1. 30 秒接入（三步）
 
@@ -92,7 +92,7 @@ python tools/check_constitution.py
 | `scenes/backgrounds/parallax_bg.tscn` | 接入用节点（唯一需要实例化的场景） |
 | `scripts/backgrounds/parallax_bg.gd` | 建三层、常量表 `SETS` / `SCROLL` / `REPEAT_TIMES`、`layer_node()` 取层 |
 | `assets/backgrounds/{l1_temple,l2_ruin,boss}/*.png` + `.import` | 9 张成品 |
-| `docs/handoff_rk020.md` | 美术侧判据、生成脚本、已知观感弱点 |
+| `handoff_rk020（已退役）` | 美术侧判据、生成脚本、已知观感弱点 |
 | `out/verify/accept_rk020.tscn` | 验收场景（6 页，headless 判据） |
 | `out/verify/test_bg_{l1,l2,boss}.tscn` | 三个可玩测试关卡（短版 960/960/480，不入库） |
 | `out/rk020/bg_{l1,l2,boss}.py` | 生成脚本（重放像素级一致） |

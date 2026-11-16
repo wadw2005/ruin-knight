@@ -7,4 +7,5 @@ extends Resource
 const AnimEntryRes = preload("res://scripts/resources/anim_entry.gd")
 
 ## 动画条目，顺序即生成顺序
+## @required
 @export var entries: Array[AnimEntryRes] = []

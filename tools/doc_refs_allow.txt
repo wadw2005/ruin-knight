@@ -6,12 +6,12 @@
 docs/audit-2026-11-12.md :: docs/audit-2026-11-08.md
 docs/backlog.md :: docs/release-plan.md
 docs/backlog.md :: docs/audit-2026-11-08.md
-docs/bugs.md :: docs/audit-2026-11-08.md
+docs/history/bugs-archive-2026-11-16.md :: docs/audit-2026-11-08.md
 # === docs/bugs.md：BUG-060/075 条目里引用的「修前旧路径」与探针文件名，属故障注入记录 ===
-docs/bugs.md :: docs/verify/appendix_a_silhouettes.png
-docs/bugs.md :: docs/verify/l1_art_320x180.png
-docs/bugs.md :: docs/verify.md
-docs/bugs.md :: assets/tiles/temple/_probe_noimport_16x16.png
+docs/history/bugs-archive-2026-11-16.md :: docs/verify/appendix_a_silhouettes.png
+docs/history/bugs-archive-2026-11-16.md :: docs/verify/l1_art_320x180.png
+docs/history/bugs-archive-2026-11-16.md :: docs/verify.md
+docs/history/bugs-archive-2026-11-16.md :: assets/tiles/temple/_probe_noimport_16x16.png
 # === GDD：M3/M4 规划中的数据文件（尚未创建，属设计稿） ===
 docs/GDD.md :: data/player_stats.tres
 docs/GDD.md :: data/enemies/mossguard.tres

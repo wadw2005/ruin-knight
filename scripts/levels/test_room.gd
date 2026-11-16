@@ -1,7 +1,8 @@
 extends Node2D
 ## RK-010 灰盒测试房：地形全部来自 data/levels/test_room_layout.tres（GX-10 / BUG-019 / BUG-085）。
-## 脚本里不再有硬编码块坐标与配色：段位置、尺寸、kind、6 个灰盒色都读 .tres。
-## 坑段（kind = "pit"）只画深色竖井、不建碰撞——它是真的洞，掉下去由 fall_limit 判重生。
+## 脚本里不再有硬编码块坐标与配色：段位置、尺寸、kind、hole、灰盒色都读 .tres。
+## 坑段（hole = true）只画深色竖井、不建碰撞——它是真的洞，掉下去由 fall_limit 判重生。
+## hole 与 kind 正交：坑的 kind 仍是 ground，物理由 hole 表达（BUG-100）。
 
 const LayoutRes := preload("res://scripts/resources/level_layout.gd")
 const SegmentRes := preload("res://scripts/resources/level_segment.gd")
@@ -24,10 +25,14 @@ func _ready() -> void:
 	if layout.segments.is_empty():
 		push_error("[level] no_segments name=test_room")
 		return
+	## 背景色是测试房自铺的，不再是全局必填（BUG-100）——这里自己校验。
+	if layout.debug_backdrop.a <= 0.0:
+		push_error("[level] bad_layout id=test_room missing=debug_backdrop")
+		return
 	_build_backdrop()
 	var pit_width: float = 0.0
 	for segment: SegmentRes in layout.segments:
-		if segment.kind == "pit":
+		if segment.hole:
 			pit_width += segment.rect.size.x
 			_build_pit(segment)
 		else:
@@ -67,6 +72,7 @@ func _build_backdrop() -> void:
 
 
 ## 实体段：StaticBody2D + 同形状色块；颜色按 kind 从 .tres 取（未知 kind 回退地面色并告警）。
+## 只要 hole = false 就走这里，坑不会进来（BUG-100）。
 func _build_block(segment: SegmentRes) -> void:
 	var size: Vector2 = segment.rect.size
 	var body: StaticBody2D = StaticBody2D.new()
@@ -89,7 +95,7 @@ func _build_block(segment: SegmentRes) -> void:
 ## 竖井画在背景之上（z = -1）、玩家之下；多边形用父节点局部坐标，位置只在父节点设一次。
 func _build_pit(segment: SegmentRes) -> void:
 	var pit: Polygon2D = Polygon2D.new()
-	pit.color = layout.debug_color_for("pit")
+	pit.color = layout.debug_color_for_hole()
 	pit.polygon = _local_rect_polygon(segment.rect.size)
 	pit.position = segment.rect.position + segment.rect.size * 0.5
 	pit.z_index = -1

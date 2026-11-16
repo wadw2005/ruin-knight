@@ -11,7 +11,8 @@ kind = "ground"
 [sub_resource type="Resource" id="Resource_segment_01"]
 script = ExtResource("2_segment")
 rect = Rect2(160, 148, 48, 152)
-kind = "pit"
+kind = "ground"
+hole = true
 
 [sub_resource type="Resource" id="Resource_segment_02"]
 script = ExtResource("2_segment")

@@ -21,7 +21,7 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 @export var fall_limit: float = 0.0
 
 @export_group("灰盒配色")
-## art_skin = false 时的地形段纯色，按 kind 取用（地面 / 台阶 / 平台 / 天花板 / 坑）。
+## art_skin = false 时的地形段纯色，按 kind 取用（地面 / 台阶 / 平台 / 天花板）。坑不是 kind（见 debug_pit）。
 ## 全透明 = 未配置：灰盒模式缺色由 missing_debug_colors() 报错（BUG-017）。
 ## @required
 @export var debug_ground: Color = Color(0, 0, 0, 0)
@@ -31,11 +31,11 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 @export var debug_platform: Color = Color(0, 0, 0, 0)
 ## @required
 @export var debug_ceiling: Color = Color(0, 0, 0, 0)
-## 坑（可坠落竖井）的纯色；test_room 用它画深色竖井。
-## @required
+## 坑（level_segment.hole = true 的段）的纯色。只有布局里真的含坑时才需要取值，
+## 缺色由 missing_debug_colors() 按「有没有 hole 段」检查（BUG-100）。
 @export var debug_pit: Color = Color(0, 0, 0, 0)
 ## 关卡背景色（Camera2D 背后的整块底色）；灰盒与换皮共用。
-## @required
+## 只有自己铺背景的关卡需要（test_room），由关卡脚本自校验，不是全局必填（BUG-100）。
 @export var debug_backdrop: Color = Color(0, 0, 0, 0)
 
 @export_group("美术皮肤")
@@ -61,12 +61,22 @@ var _warned_kinds: PackedStringArray = PackedStringArray()
 ## 灰盒模式下缺色的字段名（空数组 = 完整）。只在 art_skin == false 时有意义。
 func missing_debug_colors() -> PackedStringArray:
 	var missing: PackedStringArray = PackedStringArray()
-	for field: String in ["debug_ground", "debug_step", "debug_platform",
-			"debug_ceiling", "debug_pit", "debug_backdrop"]:
+	var fields: Array[String] = ["debug_ground", "debug_step", "debug_platform", "debug_ceiling"]
+	## 坑色只在布局真的含 hole 段时才要求：没有坑的关卡写它也是死数据（BUG-100）。
+	for segment: LevelSegmentRes in segments:
+		if segment.hole:
+			fields.append("debug_pit")
+			break
+	for field: String in fields:
 		var color: Color = get(field)
 		if color.a <= 0.0:
 			missing.append(field)
 	return missing
+
+
+## 坑的专用色（level_segment.hole=true 的段用它）。坑不是 kind 的一个值（BUG-100）。
+func debug_color_for_hole() -> Color:
+	return debug_pit
 
 
 func debug_color_for(kind: String) -> Color:
@@ -79,8 +89,6 @@ func debug_color_for(kind: String) -> Color:
 			return debug_platform
 		"ceiling":
 			return debug_ceiling
-		"pit":
-			return debug_pit
 		_:
 			if not _warned_kinds.has(kind):
 				_warned_kinds.append(kind)

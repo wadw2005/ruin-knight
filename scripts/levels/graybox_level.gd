@@ -166,18 +166,23 @@ func _checkpoint_total() -> int:
 
 # --- 地形 -------------------------------------------------------------------
 
-## 地形段：逐条读 segments（rect + kind）。
+## 地形段：逐条读 segments（rect + kind + hole）。
+## hole 是物理语义（不建碰撞），kind 只是材质/形状；两者正交（BUG-100）。
 func _build_segments() -> void:
 	for seg: LevelSegmentRes in layout.segments:
-		_add_segment(seg.rect.position, seg.rect.size, seg.kind)
+		_add_segment(seg.rect.position, seg.rect.size, seg.kind, seg.hole)
 
 
 ## 单段地形：碰撞盒 + 视觉（换皮时瓦片平铺，未换皮时纯色块）。
-func _add_segment(top_left: Vector2, size: Vector2, kind: String) -> void:
+## hole = true 的段不建碰撞、也不换皮，只画一块深色竖井（掉下去由 fall_limit 判重生）。
+func _add_segment(top_left: Vector2, size: Vector2, kind: String, hole: bool) -> void:
 	var x: float = top_left.x
 	var y: float = top_left.y
 	var w: float = size.x
 	var h: float = size.y
+	if hole:
+		add_child(_hole_visual(x, y, w, h))
+		return
 	var body: StaticBody2D = StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -209,6 +214,23 @@ func _segment_visual(w: float, h: float, kind: String) -> Node2D:
 	return visual
 
 
+## 坑视觉：只有一块深色 Polygon2D（无碰撞、无换皮），z 压到道具层下方。
+## 颜色来自 layout.debug_color_for_hole()，不再有 COLOR_* 常量。
+func _hole_visual(x: float, y: float, w: float, h: float) -> Node2D:
+	var visual: Polygon2D = Polygon2D.new()
+	visual.name = "Hole_%.0f_%.0f" % [x, y]
+	visual.color = layout.debug_color_for_hole()
+	visual.position = Vector2(x + w * 0.5, y + h * 0.5)
+	visual.polygon = PackedVector2Array([
+		Vector2(-w * 0.5, -h * 0.5),
+		Vector2(w * 0.5, -h * 0.5),
+		Vector2(w * 0.5, h * 0.5),
+		Vector2(-w * 0.5, h * 0.5)
+	])
+	visual.z_index = PROP_Z
+	return visual
+
+
 func _skin_ground_atlas() -> Texture2D:
 	return ATLAS_GROUND_COLD if _cold_palette else ATLAS_GROUND_WARM
 
@@ -235,7 +257,11 @@ func _skin_top_texture(kind: String) -> Texture2D:
 			return _atlas_cell(_skin_ground_atlas(), CELL_STEP)
 		"platform":
 			return _atlas_cell(_skin_named_atlas(), CELL_PLATFORM)
+		"ceiling":
+			return SKIN_CEILING
 		_:
+			## 未知 kind 不再静默当 ceiling（GX-15 / BUG-100）：说清值并报警。
+			push_warning("[level] unknown_skin_kind kind=%s fallback=ceiling" % kind)
 			return SKIN_CEILING
 
 

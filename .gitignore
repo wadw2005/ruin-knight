@@ -9,3 +9,6 @@
 # Python
 __pycache__/
 *.pyc
+
+# 智能体团队状态（agent-teams 插件运行时目录，不入库）
+/.agent-teams/

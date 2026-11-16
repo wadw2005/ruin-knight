@@ -61,6 +61,8 @@ var _block_hold: float = 0.0
 var _block_walk_logged: bool = false
 ## 朝向右为 false：攻击后摇里速度归零，不能再用 velocity.x 判断朝向
 var _facing_left: bool = false
+## 通关即锁（BUG-081）：true 后不再读任何输入，只吃摩擦与重力（结算期间站定）。
+var _control_locked: bool = false
 
 
 func _ready() -> void:
@@ -140,6 +142,9 @@ func _physics_process(delta: float) -> void:
 		_air_elapsed += delta
 
 	_update_buffer(delta)
+	if _control_locked:
+		_physics_locked(delta, grounded)
+		return
 	_update_combat(delta)
 	_handle_horizontal(delta, grounded)
 	_handle_jump_input(grounded)
@@ -150,6 +155,31 @@ func _physics_process(delta: float) -> void:
 	var pre_move_vy: float = velocity.y
 	move_and_slide()
 	_correct_ceiling()
+	_apply_gravity(delta * 0.5, is_on_floor())
+	_post_move(pre_move_vy)
+	_sync_animation()
+
+
+## 通关即锁（BUG-081）：停输入、停战斗态、清跳跃缓冲，之后只由 _physics_locked() 推进。
+## 关卡脚本在终点门触发后调用一次，本函数可重复调用（幂等）。
+func lock_control() -> void:
+	if _control_locked:
+		return
+	_control_locked = true
+	_combat_state = "none"
+	_combo_buffered = false
+	_buffer_timer = 0.0
+	velocity.x = 0.0
+	print("[player] control event=locked")
+
+
+## 锁定态物理：只保留摩擦与重力，让玩家在终点安稳落地；不读输入、不播战斗动画。
+func _physics_locked(delta: float, grounded: bool) -> void:
+	var decel: float = tuning.friction if grounded else tuning.air_acceleration
+	velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+	_apply_gravity(delta * 0.5, grounded)
+	var pre_move_vy: float = velocity.y
+	move_and_slide()
 	_apply_gravity(delta * 0.5, is_on_floor())
 	_post_move(pre_move_vy)
 	_sync_animation()

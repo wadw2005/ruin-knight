@@ -1,7 +1,8 @@
 extends Node
 ## 跳跃手感计测节点：挂在玩家下（Player/JumpMeter）。
 ## 离地记起点，追最高点：高度 = 起点 y − 空中最小 y（节点原点即脚底）。
-## 落地时打印一次 [JUMP_RESULT] apex= t_apex= air=，并在起跳帧打印 [JUMP] source= t=。
+## 落地时打印一次 [jump_result] apex= t_apex= air=，并在离地帧打印 [jump] source= t=
+## （模块名 2026-11-15 起统一小写，见 .github/copilot-instructions.md §5）。
 
 ## 完成一次完整「起跳→落地」测量时发出。
 signal landed(apex: float, t_apex: float, air: float, dx: float)

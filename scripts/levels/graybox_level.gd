@@ -9,6 +9,8 @@ const LevelSegmentRes := preload("res://scripts/resources/level_segment.gd")
 const LevelZoneRes := preload("res://scripts/resources/level_zone.gd")
 const PropDefRes := preload("res://scripts/resources/prop_def.gd")
 const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
+## 通关结算的标题字体（8x8 像素字体，RK-021）。
+const UIFontRes := preload("res://scripts/ui/ui_font_8x8.gd")
 
 ## 换皮（RK-023）：true 时用瓦片铺地形视觉 + 贴图道具，碰撞仍由 StaticBody2D 提供；
 ## false 时画纯色灰盒块（地形色取 layout.debug_color_for()，道具色取 prop.debug_color），
@@ -41,6 +43,13 @@ const CELL_PLATFORM := Vector2i(2, 1)
 ## 免得地表下方直接露出背景岩层；Boss 关暖色同样适用。
 const FOUNDATION_ROWS: int = 3
 const SKIN_TILE: float = 16.0
+## 道具 / 检查点柱 / 终点门的绘制层（BUG-080）：背景在 -10、玩家在 0，
+## 道具压到 -1 既不会被背景吞掉，也不会像之前那样盖住站在道具前的玩家。
+const PROP_Z: int = -1
+## 通关结算的表现参数（纯 UI，不是 gameplay 数值）。
+const SETTLE_LAYER: int = 10
+const SETTLE_FADE_S: float = 0.35
+const SETTLE_DIM_COLOR: Color = Color(0.031, 0.043, 0.071, 0.55)
 
 @onready var _player: CharacterBody2D = $Player
 @onready var _camera: Camera2D = $Camera2D
@@ -56,6 +65,10 @@ var _goal_open_texture: Texture2D = null
 var _goal_center: Vector2 = Vector2.ZERO
 ## 换皮配色解析结果（warm / cold），_ready 里解一次，避免每块瓦片都重复告警。
 var _cold_palette: bool = false
+## 通关结算层（BUG-081）：门开后压暗画面、打出通关标题与本局统计，只建一次。
+var _settlement_layer: CanvasLayer = null
+## 本局开始时刻（毫秒）：结算里的用时是运行时计时，不是调参数值。
+var _run_start_msec: int = 0
 
 
 func _ready() -> void:
@@ -65,6 +78,7 @@ func _ready() -> void:
 	if not _config_ok():
 		return
 	_cold_palette = _resolve_cold_palette()
+	_run_start_msec = Time.get_ticks_msec()
 	_build_segments()
 	_build_markers()
 	_build_zones()
@@ -108,12 +122,25 @@ func _half_view_width() -> float:
 func _physics_process(_delta: float) -> void:
 	if layout == null or not is_instance_valid(_player):
 		return
-	if _player.global_position.y > layout.fall_limit and not _goal_reached:
+	if _goal_reached:
+		## 通关即锁（BUG-081）：门开之后不再计数重生，掉出房间也拉回门口，避免无限下坠。
+		_keep_in_arena()
+		return
+	if _player.global_position.y > layout.fall_limit:
 		_respawn_count += 1
-		print("[player] fell respawn x=%.1f" % _checkpoint_position.x)
+		print("[level] respawn reason=fell x=%.1f" % _checkpoint_position.x)
 		_player.global_position = _checkpoint_position
 		_player.velocity = Vector2.ZERO
 		_camera.call("reset_look_ahead")
+
+
+## 通关后的兜底：玩家若从终点门口掉出房间边界，直接摆回门口（不计重生次数、不重播结算）。
+func _keep_in_arena() -> void:
+	if _player.global_position.y <= layout.fall_limit:
+		return
+	_player.global_position = _goal_center
+	_player.velocity = Vector2.ZERO
+	print("[level] settle_guard x=%.0f" % _goal_center.x)
 
 
 func is_goal_reached() -> bool:
@@ -348,6 +375,7 @@ func _add_marker(x: float, base_y: float, w: float, h: float,
 func _add_marker_box(x: float, base_y: float, w: float, h: float, color: Color) -> void:
 	var marker: Polygon2D = Polygon2D.new()
 	marker.color = color
+	marker.z_index = PROP_Z
 	marker.polygon = PackedVector2Array([
 		Vector2(x - w * 0.5, base_y - h),
 		Vector2(x + w * 0.5, base_y - h),
@@ -365,6 +393,7 @@ func _add_prop_sprite(node_name: String, texture: Texture2D, top_left: Vector2) 
 	sprite.centered = false
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.position = top_left
+	sprite.z_index = PROP_Z
 	add_child(sprite)
 	return sprite
 
@@ -407,6 +436,7 @@ func _add_character_marker(node_name: String, x: float, base_y: float,
 	sprite.sprite_frames = frames
 	sprite.offset = offset
 	sprite.global_position = Vector2(x, base_y)
+	sprite.z_index = PROP_Z
 	add_child(sprite)
 	if frames != null and frames.has_animation(state):
 		sprite.play(state)
@@ -448,6 +478,7 @@ func _add_checkpoint(id: int, x: float, floor_y: float, prop: PropDefRes) -> voi
 		pillar_sprite.centered = false
 		pillar_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pillar_sprite.position = Vector2(x - visual.x * 0.5, floor_y - visual.y)
+		pillar_sprite.z_index = PROP_Z
 		add_child(pillar_sprite)
 		pillar_sprite.play("off")
 		print("[level] prop name=checkpoint_pillar id=%d frames=%d fps=%.0f x=%.0f"
@@ -457,6 +488,7 @@ func _add_checkpoint(id: int, x: float, floor_y: float, prop: PropDefRes) -> voi
 	var pillar: Polygon2D = Polygon2D.new()
 	pillar.name = "CheckpointPillar%d" % id
 	pillar.color = prop.debug_color
+	pillar.z_index = PROP_Z
 	pillar.polygon = PackedVector2Array([
 		Vector2(x - half_w, floor_y - visual.y),
 		Vector2(x + half_w, floor_y - visual.y),
@@ -522,6 +554,7 @@ func _add_goal(x: float, floor_y: float, prop: PropDefRes) -> void:
 	var door: Polygon2D = Polygon2D.new()
 	door.name = _goal_node_name
 	door.color = prop.debug_color
+	door.z_index = PROP_Z
 	door.polygon = PackedVector2Array([
 		Vector2(x - half_w, floor_y - size.y),
 		Vector2(x + half_w, floor_y - size.y),
@@ -543,6 +576,79 @@ func _on_goal_body_entered(body: Node2D) -> void:
 	elif door is Polygon2D:
 		print("[level] prop name=goal_gate state=open")
 	print("[level] goal_reached x=%.0f" % _goal_center.x)
+	_lock_player()
+	_play_settlement()
+
+
+## 通关即锁（BUG-081）：玩家输入、跳跃与攻击全部停掉，只保留重力落地；
+## 关卡侧的坠落重生已在 _physics_process 里改走 _keep_in_arena()，不再计数。
+func _lock_player() -> void:
+	if is_instance_valid(_player) and _player.has_method("lock_control"):
+		_player.call("lock_control")
+
+
+## 通关结算（BUG-081）：门开后压暗画面，居中打出通关标题与本局统计。
+## 只做表现：右侧两个数值都是运行时统计（重生次数、用时），不是可调数值。
+func _play_settlement() -> void:
+	if _settlement_layer != null:
+		return
+	var elapsed_s: float = float(Time.get_ticks_msec() - _run_start_msec) / 1000.0
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "Settlement"
+	layer.layer = SETTLE_LAYER
+	add_child(layer)
+	_settlement_layer = layer
+
+	var root: Control = Control.new()
+	root.name = "Root"
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+
+	var dim: ColorRect = ColorRect.new()
+	dim.name = "Dim"
+	dim.color = SETTLE_DIM_COLOR
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+
+	var font: FontFile = UIFontRes.build()
+	var title: Label = _settle_label("TEMPLE CLEARED", font, 68.0)
+	var stats: Label = _settle_label(
+		"RESPAWNS %d   TIME %s" % [_respawn_count, _format_clock(elapsed_s)], font, 88.0)
+	root.add_child(title)
+	root.add_child(stats)
+
+	dim.modulate.a = 0.0
+	title.modulate.a = 0.0
+	stats.modulate.a = 0.0
+	var tween: Tween = create_tween()
+	tween.tween_property(dim, "modulate:a", 1.0, SETTLE_FADE_S)
+	tween.parallel().tween_property(title, "modulate:a", 1.0, SETTLE_FADE_S)
+	tween.parallel().tween_property(stats, "modulate:a", 1.0, SETTLE_FADE_S)
+	print("[level] goal_settled respawns=%d" % _respawn_count)
+
+
+## 结算文字：整屏宽、水平居中，字体取 8x8 像素字体（字号也取 8，避免缩放插值）。
+func _settle_label(text: String, font: FontFile, y: float) -> Label:
+	var label: Label = Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.position = Vector2(0.0, y)
+	label.size = Vector2(_half_view_width() * 2.0, 12.0)
+	label.add_theme_font_size_override("font_size", 8)
+	label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if font != null:
+		label.add_theme_font_override("font", font)
+	return label
+
+
+## 用时显示：mm:ss（分钟不进位到小时，单关不会跑那么久）。
+func _format_clock(seconds: float) -> String:
+	var total: int = int(floorf(seconds))
+	return "%02d:%02d" % [total / 60, total % 60]
 
 
 # --- 数据体检 ---------------------------------------------------------------

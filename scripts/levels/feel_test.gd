@@ -64,7 +64,7 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if _player.global_position.y > layout.fall_limit:
-		print("[player] fell respawn x=%.1f" % SPAWN.x)
+		print("[level] respawn reason=fell x=%.1f" % SPAWN.x)
 		_player.global_position = SPAWN
 		_player.velocity = Vector2.ZERO
 		_camera.call("reset_look_ahead")

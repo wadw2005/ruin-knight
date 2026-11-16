@@ -17,12 +17,20 @@
 
 ## 1 现成资产，先抄后写
 
-- 身体 + 武器双层：`out/verify/accept_mossguard.gd` + `out/verify/accept_mossguard.tscn`
-  （MOTION / SHEETS / CHAIN 三页 + 自检 + 存图 + 逐帧时长串播）
-- 单体 + 武器层：`out/verify/accept_weapon.gd`（357 行，帧步进 + 逐状态截图）
-- 其它：`out/verify/preview_hd.gd`、`review_hurt_death.gd`、`preview_guard.gd`、`preview_jump.gd`
-- `.tscn` 永远 6 行左右（ext_resource + Node2D + script），节点全部在 `_ready()` 里建；
-  不要手写复杂 .tscn，也不要为每个新需求 clone 一份脚本。
+**先看有没有可抄的**：`out/verify/` 留着历次验收场景的可运行副本——`accept_mossguard.gd` + `.tscn`（身体 + 武器双层）、
+`accept_weapon.gd`（357 行，帧步进 + 逐状态截图）、`preview_hd.gd`、`review_hurt_death.gd`、`preview_guard.gd`、`preview_jump.gd`。
+**`out/` 被 `.gitignore` 忽略、不入库**（口径见 `docs/credits.md` §0），新克隆里没有这些文件：
+本地有就抄，本地没有就按下面的骨架自建，不要去找不存在的路径。
+
+可抄的四种页面骨架（按需挑，别全做）：
+
+- 状态页：2× 放大 + 框线 + 脚底线；
+- 总览页：1× 平铺全部帧；
+- MOTION / SHEETS / CHAIN 三页（身体 + 武器双层）：串播 + 逐帧时长 + 自检 + 存图；
+- 单体 + 武器层：帧步进 + 逐状态截图。
+
+`.tscn` 永远 6 行左右（ext_resource + Node2D + script），节点全部在 `_ready()` 里建；
+不要手写复杂 .tscn，也不要为每个新需求 clone 一份脚本。
 
 ## 2 纹理加载：绕开 .godot/imported
 
@@ -102,7 +110,7 @@ for i in texs.size():
 
 ## 9 配套脚本
 
-- Python 固定用 `C:\Users\zhangxian\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`。
+- Python 解释器口径与 `docs/tools.md` §1 同一份：推荐 `py -3.12`；DSH 自带 Python 也可用（两者都带 numpy / Pillow）。
 - 先 write 到 `out/<任务>/*.py` 再运行；不要 `python -c`。
 - 长下载 / 长脚本用 `pwsh run_in_background = true` + `job_output` 轮询，
   避免 `run_code` 默认 120 s 超时。

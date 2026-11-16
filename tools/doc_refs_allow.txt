@@ -2,14 +2,11 @@
 # 格式：整行 = 路径 / 「文档 :: 引用」/「脚本.py --参数」；# 开头为注释。
 # 新增豁免必须在同一行上方写清理由：历史稿(Q6=A 正文不改) / 规划中(M3 才建) / 探针示例。
 #
-# === docs/a_group_redo_notes.md：记录已放弃的批2 方案与故障注入探针名 ===
-docs/a_group_redo_notes.md :: tools/check_data_contract.py
-docs/a_group_redo_notes.md :: docs/verify.md
-docs/a_group_redo_notes.md :: scripts/_probe.gd
 # === 历史稿：引用了更名前/未落地的文档（Q6=A 正文不改） ===
 docs/audit-2026-11-12.md :: docs/audit-2026-11-08.md
 docs/backlog.md :: docs/release-plan.md
 docs/backlog.md :: docs/audit-2026-11-08.md
+docs/bugs.md :: docs/audit-2026-11-08.md
 # === docs/bugs.md：BUG-060/075 条目里引用的「修前旧路径」与探针文件名，属故障注入记录 ===
 docs/bugs.md :: docs/verify/appendix_a_silhouettes.png
 docs/bugs.md :: docs/verify/l1_art_320x180.png

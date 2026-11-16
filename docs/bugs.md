@@ -1,7 +1,7 @@
 # 现存 BUG 台账（RK-023 收口后 → 批1 门禁可信化已修）
 
 > 用途：供新开对话接手，逐条检查并修复现阶段所有 BUG。
-> 初版 2026-11-15 22:50 (+08:00)，基线 HEAD=`5372ca8`；**批1 修订 2026-11-15 23:5x (+08:00)**；**A 组重做复验 2026-11-16 02:0x (+08:00)**（回档 `5372ca8` 后按 9 条硬规则重做，门禁 7 项 + 未验证 1 条）。
+> 初版 2026-11-15 22:50 (+08:00)，基线 HEAD=`5372ca8`；**批1 修订 2026-11-15 23:5x (+08:00)**；**A 组重做复验 2026-11-16 02:0x (+08:00)**（回档 `5372ca8` 后按 9 条硬规则重做，门禁 7 项 + 未验证 1 条）；**D 组修订 2026-11-16 03:0x (+08:00)**（文档对账 BUG-031..036，HEAD=`1ae03a6`）；**D 组复查 2026-11-16 03:3x (+08:00)**（BUG-077..079，见 §3.6b）。
 > 本文只登记**事实与证据**，修复方案是建议不是命令；动手前仍按宪法 §7 先给计划。
 > 编号约定：初版 B-01..B-10 保留为历史编号，新台账统一用 `BUG-001` 起的四位编号；对应关系见 §2.2。
 
@@ -21,7 +21,7 @@
 
 ## 1. 基线（修 BUG 时不得回退）
 
-| 项目 | 当前值（2026-11-16 A 组重做后实测） | 复跑命令 |
+| 项目 | 当前值（2026-11-16 D 组后实测，与 A 组重做时数值一致） | 复跑命令 |
 |---|---|---|
 | 统一自检 | 7 项 PASS，**未验证 1 条（M10 BLOCKED）**，exit 0 | `py -3.12 tools/run_checks.py` |
 | 素材规模 | 126 PNG / 126 `.import` | `py -3.12 tools/check_imports.py` |
@@ -32,6 +32,7 @@
 | headless 回归 | 11 个 `scenes/tests/*.tscn` 全部 exit 0 | `godot_run_headless --scene <scene>` |
 
 > 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表「7 项 PASS」现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
+> D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；新增护栏 `py -3.12 tools/check_doc_refs.py`（26 篇文档 / 脚本 239 / 路径 780 / 豁免 27 条，**DOC=0**）。
 
 ---
 
@@ -71,10 +72,11 @@
 |---|---|---|---|---|
 | B 数据契约 | BUG-014..022 | P1 | `player_tuning.tres` 14 字段 0 落盘 + 脚本默认值非空；`prop_def.gd` / `level_segment.gd` / `level_zone.gd` 默认值非空；`l1_layout` 缺 4 个灰盒色；`anim_table` 无 boss 条目；`test_room.gd` 硬编码地形；`player_tuning_2026-11-09-*.tres` 残留 | ⏳ 批2 |
 | C 运行时 | BUG-023..030 | P1 | 未过存档点掉落重生到 (0,0)；F1 调参面板空指针；`flip_h` 写在 weapon 分支内；相机缺省=L1 尺寸；区域只连 `body_entered`；`feel_overlay` 同帧仍在树；`_checkpoint_count >= id` 忽略回访；检查点 `light` 逻辑帧率除零风险 | ⏳ 批3 |
-| D 文档 | BUG-031..041 | P1/P2 | 审计/backlog 假话；`credits.md` 28 处指 `out/`；`docs/tools.md` 只列 10 个脚本；`audit-2026-11-12.md` 说「动画参数只写在 anim_table」对 Boss 不成立；`verify_scene.md` 引用 `out/`；`assets/README.md`（已在本批修）；backlog 版本号/计数矛盾；anim_table note 的 GDD 行号漂移 | ⏳ 批3 |
+| D 文档 | BUG-031..036（原记 031..041，重复登记合并为 6 条） | P1/P2 | `credits.md` 生成脚本口径；`docs/tools.md` 只登记 10/34；`audit-2026-11-12.md` 的「单一来源」对 Boss 不成立；`verify_scene.md` 引用不入库的 `out/`；backlog 计数与版本号；`anim_table` 的 GDD 行号漂移 | ✅ 已修（2026-11-16，见 §3.6） |
 | F 测试判据 | BUG-076 | P2 | `tests/art_full_test.gd` 的 60FPS 判据取**单次运行的最小采样**（`MIN_FPS=58`），实测出现过 `fps_min=56 … FAIL` 一次、随后两次 `59/60 PASS`——同一提交两次跑结论不同，属采样抖动而非回归 | ⏳ 批3 |
 | E 工具 | BUG-042..052 | P2/P3 | `max_white_block` 返回 side 与 docstring 不符；`sprite_frames_builder` FPS 白名单写死且不校验整除；`build_sprite_frames.gd` 与 runner 口径矛盾；`recolor_tiles` 双槽塌一色；`compose_bg_mid.py` 非幂等；`hand_edits.py` 盲写像素；`recover_ctex.py` 硬编码前缀；`tools/__pycache__` 残留；`level_data_check.gd` docstring 过期 | ⏳ 批3 |
 | 批1 衍生 | BUG-053..060 + 072..075 | P2 | 见 §3.3（人工签核无机器凭据、M10/M11/M12 悄悄变绿、历史稿口径过期等；053/059 经 git 复核为**初判纠错**，非缺陷；060 是 2026-11-16 复查发现的漏修） | ✅ 已处理 |
+| D 组衍生 | BUG-077..079 | P3 | 见 §3.6b：3 处表格竖线未转义（HEAD 已有，渲染成多列）；`tools.md` 小节重排后 `bugs.md` 两处仍指 §2.1；`tools.md` §2.1 标题称「必须全绿」但含需手动采集的 `compare_golden` | ✅ 已修（2026-11-16） |
 
 ---
 
@@ -134,7 +136,7 @@
 | ID | 事实 | 修法 |
 |---|---|---|
 | BUG-053 | **初判错误，已撤回**：曾判「文档称入册截图已入库、但仓库里没有 `docs/evidence/` 目录」。git 复核：该文件自 HEAD `5372ca8` 起即为跟踪文件（blob `ab73c87464861dc274e423d393da19563c70b490`，worktree sha256 `6abec0cd…`，`git status --porcelain` 对该路径无输出，工作区与 HEAD 一致）。真 BUG 只是默认截图路径指向被忽略的 `out/`（BUG-001 已覆盖） | 有效部分保留：附录 A 剪影图原先只写到被忽略的 `out/verify/`，本轮新增 `docs/evidence/appendix_a_silhouettes.png`（15 654 B）入库 |
-| BUG-054 | 附录 A 的 204 处人工项没有任何机器凭据，签核与「已通过」无法对账 | 新增 `tools/human_signoff.txt`（`M12|2026-11-15|36` + Q5 59 / Q6 36 / Q9 36 / Q10 73），两个检查按数量对账 |
+| BUG-054 | 附录 A 的 204 处人工项没有任何机器凭据，签核与「已通过」无法对账 | 新增 `tools/human_signoff.txt`（`M12\|2026-11-15\|36` + Q5 59 / Q6 36 / Q9 36 / Q10 73），两个检查按数量对账 |
 | BUG-055 | 附录 B 的 M10/M11/M12 状态可能悄悄变绿（NOT_IMPLEMENTED/HUMAN 都不进 fails） | 按用户裁定新增 BLOCKED + 汇总首行「未验证 N 条」 |
 | BUG-056 | `docs/rk023_audit.md` 正文写「无 checkpoint 亮起美术」「204 处待签」，与代码和签收事实相反 | 按用户裁定 `Q6=A`：正文不动，末尾加 §7「勘误与口径修订」E1–E5 |
 | BUG-057 | `docs/rk023_audit.md` §6.5/§6.6 的复跑命令是 `run_checks.py --fast`，现已失效（argparse exit 2） | 同上 §7 E2 明示 |
@@ -173,14 +175,35 @@
 | BUG-029 | `graybox_level.gd:473-475` `if _checkpoint_count >= id: return` → 先碰 2 号再回头碰 1 号被静默忽略（依赖 id 单调） | 实机 E |
 | BUG-030 | `tests/` 复制第二份设计数值（`jump_height_test.gd:6` DESIGN_HEIGHT=56.0；`movement_test.gd:90/130/131/133`、`l1_traversal_test.gd:45`）+ 物理帧内 `child.free()` | 静态 |
 
-### 3.6 D 组：文档（批3，未修；已修的见 §3.1/§3.3）
+### 3.6 D 组：文档对账（BUG-031..036，✅ 2026-11-16 已修）
 
-- `docs/credits.md` 28 处来源写 `out/rk0*/*.py`（`out/` 被忽略，新克隆不可复跑），而同文件 :55 的 L1 背景写 `tools/bg_gen/bg_l1.py` —— 两种口径。
-- `docs/tools.md` 只列 10 个脚本，实有 32 个（缺 `pixelize.py`、`build_sprite_frames*.gd`、`sprite_frames_builder.gd`、`graybox_dump.gd`、`level_data_check.gd`、`prop_gen/build_props.py`、`ui_gen/build_ui.py`、`bg_gen/` 14 个）。
-- `docs/audit-2026-11-12.md:21-23` 「动画 frames/fps/loop 只写在 anim_table，生成器不得手填」对 Boss 不成立（见 BUG-018）。
-- `docs/verify_scene.md:20-23` 「现成资产先抄后写」列的 `out/verify/{accept_*.gd,preview_*.gd,…}` 全在被忽略的 `out/`。
-- `docs/backlog.md:5` 「全部 57 项 + 1 可选泳道」与 `:211` 「合计 58（P0 51/P1 6/P2 1）」矛盾；版本号 v1.6 未滚动（批1 已补 v1.19，行号会漂）。
-- `data/anim_table.tres` 的 note 引用 GDD 行号漂移（`:532` 写 9.2:649，实际 GDD.md:659）。
+> 原台账把 D 组记为 BUG-031..041，但 §3.6 只落了 6 条事实（同一事实按文件重复登记、未细分到 11 条），本批按 6 条处理并保留原编号区间；`assets/README.md` 的命名自检与 RK-059 口径已在批1（§3.1 BUG-030/BUG-074）修掉，不重复计。
+> 带日期历史稿（`docs/audit-2026-11-12.md`、`docs/audit-2026-11-08.md`、credits §3 复核记录）按裁定 **Q6=A 正文不动、只加勘误节**。
+
+| 编号 | 事实（修前） | 修法 | 验收 |
+|---|---|---|---|
+| **BUG-031** | `docs/credits.md` 14 行来源写 `out/rk0*/*.py`（`out/` 被 .gitignore 忽略、新克隆不可复跑），而同文件 :55 的 L1 背景写 `tools/bg_gen/bg_l1.py` —— 两种口径混写 | 新增 **§0 生成脚本口径** 节（`tools/…` = 已入库可复跑 / `out/…` = 未入库历史脚本，新克隆不存在；重放走本地 out/ 或按 `art_source/prompts/` 记录重写；§3 带日期复核记录不回改）；正文 14 行括号改「**未入库**：仅本机 out/，新克隆不可复跑，见 §0」；§2.1 第 11 条（短剑武器层）补 3 行说明，指向已入库的 `art_source/prompts/weapon_player_rusted_blade_sheets_48x32.md`（TIP_LEN=3.5 / TIP_OVER=1.5 / L=14.0 / HALF_W=2.2 / 内描边 alpha 110 / 逐帧握点角度 / md5） | `grep -c "out/"` 仍 91 处（路径照实保留，只加未入库标注）；`check_doc_refs` 通过 |
+| **BUG-032** | `docs/tools.md` 只登记 10 个脚本，实有 **34** 个；另有 3 个生成器 docstring 自述过期 | §2 拆三段全量登记：**§2.1 门禁与护栏 10** / **§2.2 工作流 8**（mkimport、pixelize、recolor_tiles、sprite_frames_builder、build_sprite_frames、build_sprite_frames_runner、graybox_dump、level_data_check）/ **§2.3 美术生成器 16**（bg_gen 14 + prop_gen/build_props.py 985 行 + ui_gen/build_ui.py）；§2.3 加「直接写 assets/，重跑会覆盖入库成品」警告；原护栏节改名 §2.4。修 `bg_kit.py`/`bg_tools.py` 首行「临时脚本，放在 out/ 不入库」→「已入库：tools/bg_gen/」，`compose_bg_mid.py` 用法行 `python out/rk020/…` → `python tools/bg_gen/…` | 表内 34 行、0 重复；`check_doc_refs` 26 篇 235 个脚本引用全部成立 |
+| **BUG-033** | `docs/audit-2026-11-12.md:21-23` 「动画 frames/fps/loop 只写在 anim_table，生成器不得手填」对 Boss 不成立（Boss 8 条动画内联在 `boss_*_frames.tres`） | 文末加 **`## 勘误（2026-11-16，正文不动）`**：E1 该口径对 player/mossguard/weeping_idol/moss_crow 成立（表 41 条），对 Boss 不成立（speed 在 `boss_body_frames.tres`:201/218/238/261/278/295/324/353 与 `boss_weapon_frames.tres`），去向 **BUG-018**；E2 契约测试 `KNOWN_LAYERS` 只 4 层、`SCENE_GUARDS` 只 player/mossguard，Boss 与 weeping_idol/moss_crow 不在断言范围，随 BUG-018 扩 | 正文零改动（`git diff` 只有新增勘误段）；BUG-018 留在 B 组 |
+| **BUG-034** | `docs/verify_scene.md:20-23` 「现成资产先抄后写」列的 `out/verify/{accept_*.gd,preview_*.gd,…}` 全在被忽略的 `out/`；§9 解释器口径与 `docs/tools.md` §1 是两套 | §1 整段重写：先声明 `out/verify/` 只是本机历次验收副本、**不入库**（口径见 credits §0），再给四种可抄页面骨架（状态页 2× 放大 + 框线 + 脚底线 / 总览页 1× 平铺 / MOTION-SHEETS-CHAIN 三页 / 单体 + 武器层帧步进）；§9 首条改为「与 tools.md §1 同一份：推荐 `py -3.12`，DSH 自带 Python 也可用」 | `check_doc_refs` 不再报 `out/verify` 路径 |
+| **BUG-035** | `docs/backlog.md:5` 「全部 57 项 + 1 可选泳道」与 §11 合计「58 项（P0 51/P1 6/P2 1）」矛盾；第 3 行版本停在 v1.6（同串已累积到 v1.19） | 第 3 行改 `版本 **v1.20** · 2026-11-16` 并在串尾追 v1.20 条目；第 5 行改「全部 **58 项** + 1 项可选泳道（`RK-001`..`RK-059` 共 59 个编号：58 项属 M1–M6，另 1 项是可选泳道 **RK-058**，P2、不计入），统计见 §11」 | 与 §11 合计行（`58 / 51 / 6 / 1`）、:213「另：可选泳道 1 项（RK-058，P2，不计入）」三处一致；泳道行确认是 `RK-058`（:188），`RK-059` 是 M4 场景道具 |
+| **BUG-036** | `data/anim_table.tres` 17 条 note 引 GDD 行号全部比实际早 10 行（例 moss_crow telegraph note 写 9.2:649，实际 `GDD.md:659`） | GDD §9.2 动画表真实范围 **637–670**（`### 9.2 动画清单` :633、表头 :635/:636）。用一次正则 `§9\.2:(\d+)` +`10` 单遍替换（避免顺序替换串号），17 条全改：player idle 637 / run 638 / block 644 / parry 645；mossguard idle 648 / walk 649 / windup 650 / sweep 651；weeping_idol idle 654 / charge 655 / fire 656 / shatter 657；moss_crow hover 658 / telegraph 659 / dive 660 / climb 661 / death 662 | 脚本逐条比对「新行号的 GDD 帧数 == 表内 frames」，34 行表 0 例不匹配；`anim_contract_test` fails=0，`sprite_frames_build` dry-run 6 组 key 不变、data/ 零改动 |
+
+### 3.6b D 组衍生发现（2026-11-16 复查，均已修）
+
+> 复查方法：对全仓 docs/*.md 做**按未转义竖线切分**的表格列数校验 + `grep "§2.1"` 查小节号交叉引用 + 对 `docs/tools.md` 的 34 行脚本清单与磁盘实际文件做双向比对（实有 34 / 登记 34 / 缺登 0 / 幻影 0）。3 条全部属「改完文档没同步别处」的同类尾巴，与 A 组规律一致。
+
+| 编号 | 事实 | 修法 | 归因 |
+|---|---|---|---|
+| **BUG-077** | 3 处表格单元格里的 `\|` 未转义，渲染时被当成列分隔符：`docs/bugs.md` §3.3 的 `M12\|2026-11-15\|36`（5 列 vs 表头 3）、`docs/credits.md` §3 的 `sword=on/back\|front`（4 vs 3）、`docs/m1_handoff.md` §脚本表的 `\|vx\| ≥ 45 px/s`（4 vs 2） | 三处均改为 `\|` 转义（只加反斜杠，字符内容不变） | **HEAD 既有**（三行的原始文本在 `1ae03a6` 里同样未转义），非本批引入 |
+| **BUG-078** | `docs/bugs.md` 两处把护栏采集流程指到 `docs/tools.md §2.1`（:230 与 §7 的 compare_golden 注释），而本批把原 §2.1「护栏用法」重编为 **§2.4**，§2.1 现在是「门禁与护栏 10 个」 | 两处改指 §2.4 | **本批引入**（小节重排未全仓同步） |
+| **BUG-079** | `docs/tools.md` §2.1 标题与 §2 引言写「门禁与护栏 10 个，必须全绿 / 新克隆只需跑 §2.1」，但 `run_checks.py` 只自动跑 8 个；`compare_golden.py` 必须先采集 `out/logs`，`check_doc_refs.py` 在 CI 第二步——「都必须全绿」会让新读者以为跑一条命令就覆盖 10 项 | 引言改「10 个 = run_checks 自动 8（必须全绿）+ 护栏 2（check_doc_refs 进 CI 第二步、compare_golden 按 §2.4 采集后比对）」，标题同步改「run_checks 自动 8 + 护栏 2」，并写明新克隆只需 `py -3.12 tools/run_checks.py` | **本批引入**（写清单时把护栏并入「必须全绿」口径） |
+
+**复查结论**：`data/anim_table.tres` 的 17 条 GDD 行号**五字段全对**（对象 / 动画 / 帧数 / 帧率 / 循环，逐条比对 GDD §9.2 表 637–662 行，**不匹配 0 条**；Boss 8 行 663–670 确不在 `anim_table`，正是 BUG-018 的证据）；`docs/tools.md` 34 行清单与磁盘**完全一致**；其余表格列数校验在修完 BUG-077 后为 **0 处异常**。
+
+**未做（留作后续）**：小节号交叉引用（如「§2.1」）尚无门禁覆盖——`check_doc_refs.py` 只校验脚本/参数/路径，校验不到章节号；BUG-078 是靠人工 `grep` 抓到的。若要机械拦截，需给该脚本加第四类判据：docs 里出现的「某文档 §N.M」必须能在目标文档里找到同名小节标题（须注意本条自身也会被这条规则检查，故这里不写具体文件名以免又造一个失效引用）。列入 E 组改进。
+
+**本批复验（2026-11-16）**：`py -3.12 tools/run_checks.py` → 7 项全 PASS + 未验证 1 条（M10 BLOCKED）+ **EXIT=0**；`py -3.12 tools/check_doc_refs.py` → 26 篇文档 / 脚本 235 / 参数 0 / 路径 771 全部成立、豁免 26 条、**DOC=0**；headless `anim_contract_test` fails=0、`sprite_frames_build` dry-run（6 组、data/ 零改动）、`level_data_check` count=7 failed=0。本批只碰 docs/ 与 1 个 .tres 的 note 字段，未触运行时逻辑。
 
 ### 3.7 E 组：工具（批3，未修）
 
@@ -219,7 +242,7 @@
    - `py -3.12 tools/run_checks.py`（7 项，含阈值）→ 必须 exit 0；
    - `py -3.12 tools/check_doc_refs.py`（脚本/参数/路径引用）→ 必须 exit 0；
    - 数值回归：重采日志后 `py -3.12 tools/compare_golden.py` → 必须与 `tests/golden/scene_metrics.json` 一致
-     （19 场景 / 504 指标；采集流程见 `docs/tools.md` §2.1）。
+     （19 场景 / 504 指标；采集流程见 `docs/tools.md` §2.4）。
 6. **一批一存档点**。一批改动 → 汇报 + commit message → 用户提交；出问题整批 `git revert`，
    不带病继续修下一条。
 7. **不顺手重构**。修 A 组不动 B 组文件；发现别的 BUG 只登记，不改。
@@ -273,10 +296,14 @@
 
 ## 6. 建议修复顺序
 
-1. **批2（B 组数据契约 + BUG-004 宪法判据）**：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 4 个色、把 Boss 43 帧补进 `anim_table`、重写 `test_room` 读 layout；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
-2. **批3（C 组运行时）**：BUG-023 重生点 → BUG-024 F1 崩溃 → BUG-025 朝向 → BUG-026 相机缺省 → BUG-027 区域退出 → BUG-029 检查点顺序 → BUG-028/030。
-3. **批3 剩余（D 文档 / E 工具）**：文档按 `Q6=A` 能改正文的只有 backlog/tools.md/README 这类活文档，历史稿只加勘误。
-4. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ 11 个 headless 回归 + 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
+> 现序（模式2，用户 2026-11-16 批准）：**D 文档 ✅ → B 数据契约 → F 测试判据 → E 工具 → C 运行时**（风险递增，文档先对账以免按错口径改代码；运行时最后，每条先写复现）。
+
+1. ~~**D 文档对账（BUG-031..036）**~~ ✅ 2026-11-16 已修，见 §3.6。
+2. **B 组数据契约 + BUG-004 宪法判据**：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 6 个 debug 色、把 Boss 43 帧补进 `anim_table`（同时扩 `anim_contract_test` 的 `KNOWN_LAYERS`/`SCENE_GUARDS`）、重写 `test_room` 读 layout、删 `player_tuning_2026-11-09-*.tres`；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
+3. **F 测试判据（BUG-076）**：`tests/art_full_test.gd` 的 60FPS 判据由「单次最小采样」改为抗抖动（如取 P5 或要求连续 N 采样达标），并同步 `docs/verify_scene.md` 口径。
+4. **E 工具（BUG-042..052）**：`max_white_block` 语义、`sprite_frames_builder` 帧数整除校验、`build_sprite_frames.gd` 与 runner 口径、`recolor_tiles` 双槽、生成器幂等与硬编码、`__pycache__` 残留清理。
+5. **C 组运行时（BUG-023..030）**：BUG-023 重生点 → BUG-024 F1 崩溃 → BUG-025 朝向 → BUG-026 相机缺省 → BUG-027 区域退出 → BUG-029 检查点顺序 → BUG-028/030；每条先 headless 复现再改。
+6. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ `tools/check_doc_refs.py` + `tools/compare_golden.py` + 11 个 headless 回归 + 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
 
 ---
 
@@ -288,7 +315,7 @@ py -3.12 tools/run_checks.py
 
 # 护栏（与 run_checks 同跑）
 py -3.12 tools/check_doc_refs.py                       # 文档引用：脚本/参数/路径
-py -3.12 tools/compare_golden.py                       # 数值回归（先按 docs/tools.md §2.1 采集 out/logs）
+py -3.12 tools/compare_golden.py                       # 数值回归（先按 docs/tools.md §2.4 采集 out/logs）
 
 # 单项
 py -3.12 tools/check_constitution.py
@@ -320,5 +347,6 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 - 批1 修完的是**门禁可信度**：门禁说「过」现在意味着「真的量过」；无法判定的项显式记为 BLOCKED 并汇总打印，不再悄悄变绿。
 - `docs/rk023_audit.md` 正文保持原样，偏差集中在其 §7 勘误表（E1–E5）；读旧稿时先看那节。
 - 批2 会改动 `data/*.tres` 的数值落点，**任何依赖脚本默认值的行为都会变**（尤其 `player_tuning` 的 14 个字段）：改完必须重跑 headless 回归并与本文 §1 基线逐项对齐。
-- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；剩余问题集中在门禁、数据契约、运行时逻辑与文档一致性。
+- D 组修完后的**读文档顺序**：`docs/tools.md` §2 三段（门禁 10 / 工作流 8 / 美术生成器 16 个全登记，不再凭记忆猜脚本）+ §2.4 护栏用法；`docs/credits.md` §0 口径（`tools/` 已入库可复跑 vs `out/` 未入库不可复跑）+ §3 带日期复核记录不回改；历史稿看 `docs/audit-2026-11-12.md` 的勘误 E1/E2 与 `docs/rk023_audit.md` §7 E1–E5。
+- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；剩余问题集中在数据契约（B）、测试判据（F）、工具（E）与运行时逻辑（C）。
 - 若新对话修复了本文任一条，请同步更新对应行（加「已修 + 提交号 + 日期」），避免台账再次变成假话。

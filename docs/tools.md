@@ -25,6 +25,10 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 ## 2. 脚本清单
 
+共 **34** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 10**（§2.1：其中 **8 个由 `run_checks.py` 自动跑且必须全绿**，另 2 个是护栏——`check_doc_refs.py` 在 CI 第二步、`compare_golden.py` 需先按 §2.4 采集日志再比对）、**工作流 8**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 8 个）。
+
+### 2.1 门禁与护栏（10 个：run_checks 自动 8 + 护栏 2）
+
 | 脚本 | 检查什么 | 失败退出码 | 对应规则 |
 |---|---|---|---|
 | `tools/check_constitution.py` | §1 宪法存在与结构、§6 禁用写法、§5 类型标注、§4 命名/目录（含 `autoload/*.gd` 必须注册进 `project.godot`）、§5 日志 `[模块] key=value`、§3 320×180、§8 忽略 `.godot/`——共 **9 项** | 1 | 项目宪法 |
@@ -35,16 +39,54 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/check_appendix_a.py` | 附录 A 十二问：Q1 尺寸 / Q2 色板 / Q3 alpha / Q4 外轮廓 / Q7 脚底 / Q8 条带等宽 / Q11 命名 / Q12 来源 机器判定；Q5 Q6 Q9 Q10 人工项按 `tools/human_signoff.txt` 的数量对账，Q7 的 na 名单读 `tools/appendix_a_na.txt`；扫描集为空时返回 2（`--md` 出逐图表，`--silhouette` 出 Q9 盲测图） | 1（2=环境/空集） | style-bible 附录 A |
 | `tools/check_art_metrics.py` | 附录 B 十二项：M1/M4–M9 自动量测；M2 主调石族 / M3 E 读入册截图 `docs/evidence/rk023_l1_art_320x180.png`（**缺图或尺寸≠320×180 直接 FAIL**）；M10 苔鸦首帧多停 = 数据 + 运行时校验，运行时未接线时记 **BLOCKED**；M11 检查点亮起读 `data/props/checkpoint_pillar.tres` 与 `graybox_level.gd` 判 PASS；M12 读 `tools/human_signoff.txt` | 1（2=环境/空集） | style-bible 附录 B |
 | `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」 | 1=FAIL / 2=ENV | 本文件 |
-| `tools/recolor_tiles.py` | 从暖色原件派生冷色 temple 图集（2 张）与 `temple_cold_tileset.tres`；L1 的表层/填充也从这两张图集取格（与 L2 同源像素）；`--check` 比对磁盘漂移，`--tileset` 同时派生 TileSet | 1 | RK-023 配色（`art_source/prompts/temple_tiles_cold_palette.md`） |
-| `tools/mkimport.py` | 给缺 `.import` 的 PNG 按 md5/uid 规则补一份（参数块抄现有模板）；`--check` 只校验 | 1 | assets/README.md §4 |
-| `tools/check_doc_refs.py` | **文档引用自检**：docs/ 里出现的 `tools/*.py` 必须存在；同一命令片段里的 `--flag` 必须是该脚本真实认得的参数（argparse 与 `"in sys.argv"` 两种写法都认）；反引号里的仓库路径必须存在。豁免逐行登记在 `tools/doc_refs_allow.txt`（历史稿按裁定不改，但必须留痕） | 1（2=空集） | 本文件 §2.1 |
-| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 504 个指标）。`--write` 重建基线，默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线） | 本文件 §2.1 |
+| `tools/check_doc_refs.py` | **文档引用自检**：docs/ 里出现的 `tools/*.py` 必须存在；同一命令片段里的 `--flag` 必须是该脚本真实认得的参数（argparse 与 `"in sys.argv"` 两种写法都认）；反引号里的仓库路径必须存在。豁免逐行登记在 `tools/doc_refs_allow.txt`（历史稿按裁定不改，但必须留痕） | 1（2=空集） | 本文件 §2.4 |
+| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 504 个指标）。`--write` 重建基线，默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线） | 本文件 §2.4 |
 
 **没有 `--fast`**（2026-11-15 删除）：它跳过 `check_art_metrics.py`，导致 CI 里附录 B 阈值从未被执行。现在 CI 与本地同一口径，全量跑。为兼容历史文档里的旧命令，参数仍被识别，但只打印「已删除，请全量运行」并以 `2` 退出（`EXIT_ARGS`），不会静默跳过任何检查。
 
 配套的两个数据文件：`tools/human_signoff.txt`（附录 A 人工项签核，行格式 `键 | 日期 | 数量 | 说明`，M12 与 Q5/Q6/Q9/Q10 共用）与 `tools/appendix_a_na.txt`（Q7 免判的图，一行一个 glob）。
 
-### 2.1 护栏：改代码前先钉基准，改完自证没改坏
+### 2.2 工作流脚本（8 个，按需手动跑）
+
+| 脚本 | 干什么 | 是否写盘 | 备注 |
+|---|---|---|---|
+| `tools/mkimport.py` | 给缺 `.import` 的 PNG 按 md5/uid 规则补一份（参数块抄现有模板）；`--check` 只校验 | 写 `assets/**/*.import` | RK-059；口径与 `check_imports.py` 完全一致 |
+| `tools/pixelize.py` | 把「伪像素」图批量转成真像素精灵（最近邻缩放 + 调色板量化 + 描边流程）；`check_appendix_a.py` / `check_art_metrics.py` 的读图也走它 | 写 PNG | 45 KB，RK-013/RK-016 起的后处理主力 |
+| `tools/recolor_tiles.py` | 从暖色原件派生冷色 temple 图集（2 张）与 `temple_cold_tileset.tres`；L1 的表层/填充也从这两张图集取格（与 L2 同源像素）；`--check` 比对磁盘漂移，`--tileset` 同时派生 TileSet | 1 | RK-023 配色（`art_source/prompts/temple_tiles_cold_palette.md`） |
+| `tools/sprite_frames_builder.gd` | `data/anim_table.tres` → `data/sprite_frames/*.tres`；`build(..., write=false)` **默认 dry-run**，`_save_keep_uid()` 保留 gd_resource 头与每条 ext_resource 的 uid | `write=true` 才写 | RK-022；帧数/fps/loop 的单一来源是 anim_table |
+| `tools/build_sprite_frames.gd` | SceneTree 入口（`--script` 方式，直接 `write=true`） | 写 | **4.7 下 `--script` 方式会卡住**，用下面的 runner 入口 |
+| `tools/build_sprite_frames_runner.gd` | `scenes/tests/sprite_frames_build.tscn` 的驱动；`RK_BUILD_WRITE=1` 才写盘，否则只校验 | 条件写 | 推荐入口，见 `docs/backlog.md` 复跑块 |
+| `tools/graybox_dump.gd` | 灰盒结构快照：实例化关卡，把运行时建出的节点整表落盘 `out/graybox_tres/dump.txt` | 写 `out/` | 迁移前后逐字节对拍 |
+| `tools/level_data_check.gd` | 加载 layout / 道具 `.tres`，逐条打印成表 | 只读 | 与权威表人工比对（脚本内不再自动断言） |
+
+**注意**：§2.2 里有 3 个脚本会写 `assets/` 或 `data/`（mkimport / recolor_tiles / sprite_frames_builder 的写盘模式）。跑完必须 `git status` 确认改动符合预期，再跑 `py -3.12 tools/run_checks.py`。
+
+### 2.3 美术生成器（16 个，历史脚本）
+
+> 这些脚本**直接写 `assets/`**，只在本机能跑通（部分依赖 `out/` 里的中间件）。重跑会覆盖入库成品，**除非要重做美术，否则不要执行**。生成器与产物的对应关系、参数与 md5 记录在 `art_source/prompts/`。
+
+| 脚本 | 产出 | 备注 |
+|---|---|---|
+| `tools/bg_gen/bg_l1.py` | `assets/backgrounds/l1_temple/bg_l1_{far,mid,near}_320x180.png` | RK-020 L1 苔痕前庭，三层视差 0.2/0.5/0.8 |
+| `tools/bg_gen/bg_l2.py` | `assets/backgrounds/l2_ruin/bg_l2_{far,mid,near}_320x180.png` | RK-020 L2 断旗回廊（2026-11-14 改版：拆掉中层亮雾带） |
+| `tools/bg_gen/bg_boss.py` | `assets/backgrounds/boss/bg_boss_{far,mid,near}_320x180.png` | RK-020 Boss 锈王座厅，独立场景语言（锈橙 #d77643） |
+| `tools/bg_gen/build_bg_far.py` | 远层 320×180（parallax 0.2） | 默认写到 `assets/backgrounds/l1_temple/` |
+| `tools/bg_gen/build_bg_mid.py` | 中层底板（parallax 0.5） | 只留地面雾光带 + 断柱/断旗/雕像位置 |
+| `tools/bg_gen/compose_bg_mid.py` | 中层合成件（程序化底板 + AI 断柱/断旗/雕像） | **读 `assets/` 已入库成品再叠**，非幂等 |
+| `tools/bg_gen/finalize_l1.py` | L1 定稿件（near 裁底 1 行、中层补旗杆） | 读 `out/rk020/old_style/*.png`，本地无该目录不可跑 |
+| `tools/bg_gen/bg_kit.py` | 背景工具库（整数哈希/块抖动/环回绘制/最近色量化） | 已被 `bg_*` 引用，不直接产出 |
+| `tools/bg_gen/bg_tools.py` | 附加工具（块状噪声/椭圆石原语/验收指标） | 同上 |
+| `tools/bg_gen/wall_tiles.py` | 城墙瓦片模块（16×16 单元） | L1/L2/Boss 复用 |
+| `tools/bg_gen/boss_walls.py` | Boss 专属砖石瓦片模块 | 破碎王座 + 残檐断壁 |
+| `tools/bg_gen/band_fit.py` | 合成带 y116..148 明度拟合（style-bible §5.2 判据） | 角色 L=0.2645 → 带内需 ≥0.4645 |
+| `tools/bg_gen/hand_edits.py` | 用户手改像素登记表 | 生成器重跑前套用，保证「重跑 == 入库 PNG」 |
+| `tools/bg_gen/recover_ctex.py` | 从 `.godot/imported/*.ctex` 取回上一轮 AI 源图 | 硬编码 `20261114` 前缀，换机器失效 |
+| `tools/prop_gen/build_props.py` | RK-059 场景道具 / FX / 瓦片（985 行） | 有 `--check` 与 dry-run 开关 |
+| `tools/ui_gen/build_ui.py` | RK-021 血条 5 张 + 8×8 字体图集 | 有 `--check` |
+
+**改完美术的最小自检**：`py -3.12 tools/run_checks.py`（命名/导入/色板/附录 A 全跑）+ `py -3.12 tools/compare_golden.py`。
+
+### 2.4 护栏用法：改代码前先钉基准，改完自证没改坏
 
 修 BUG 的风险不是「改错一行」，而是「改了一处、忘了别处」。两道护栏：
 

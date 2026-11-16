@@ -4,7 +4,7 @@
 + 越过 320 的件在 x-320 处再画一次（wrap-around），保证水平首尾相接无缝。
 
 用法：
-    python out/rk020/compose_bg_mid.py
+    python tools/bg_gen/compose_bg_mid.py
 """
 
 from __future__ import annotations

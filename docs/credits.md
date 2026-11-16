@@ -4,6 +4,18 @@
 > 规则：**每个非自产素材都必须在本表有记录**；找不到 = 视为未登记，禁止随版本发布。
 > 本文件只登记"来源与授权"，像素规则与技法一律以 style-bible 为准。
 
+## 0. 生成脚本口径（两种，勿混写）
+
+| 写法 | 含义 | 新克隆能否复跑 |
+| --- | --- | --- |
+| `tools/…`（如 `tools/bg_gen/bg_l1.py`） | **已入库**的生成器 | 能，命令见 `docs/tools.md` §2.3 |
+| `out/…`（如 `out/rk019/boss_art.py`） | **未入库**的历史临时脚本，只在本机工作区 | **不能**：`out/` 被 `.gitignore` 忽略，克隆后不存在 |
+
+- 表的「来源」列照实写脚本真实位置，不把未入库脚本改写成任何看起来像已入库的路径。
+- 未入库的**成品资产本身已入库**（`assets/` 内），交付与授权不受影响；受影响的只是「能否从源码重放」。
+- 要重放未入库脚本：从本地 `out/` 取脚本，或按 `art_source/prompts/` 对应记录里的参数重写（记录里抄了常量、握点表、md5 等可复核细节）。
+- 本文 §3「复核记录」是带日期的历史记录，按 `AGENTS.md` 不在存档时回改，其中的 `out/` 引用保持原样。
+
 ## 1. 素材登记
 
 | 文件 | 类型 | 作者 | 许可证 | 来源 URL |
@@ -14,17 +26,17 @@
 | `assets/sprites/player/player_attack_1_sheet_3f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/player_attack_1_sheet_3f_32x32.md` |
 | `assets/sprites/player/player_attack_2_sheet_3f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/player_attack_2_sheet_3f_32x32.md` |
 | `assets/sprites/player/player_attack_3_sheet_5f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/player_attack_3_sheet_5f_32x32.md` |
-| `assets/sprites/fx/fx_slash_1_sheet_3f_48x32.png` | 刀光特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/attack1/fx2.py`（工作区临时目录） |
-| `assets/sprites/fx/fx_slash_2_sheet_3f_48x32.png` | 刀光特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/attack2/fx_up.py`（工作区临时目录） |
-| `assets/sprites/fx/fx_slash_3_sheet_5f_48x32.png` | 刀光特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/attack3/fx.py`（工作区临时目录） |
+| `assets/sprites/fx/fx_slash_1_sheet_3f_48x32.png` | 刀光特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/attack1/fx2.py`（**未入库**：仅本机 out/，新克隆不可复跑，见 §0） |
+| `assets/sprites/fx/fx_slash_2_sheet_3f_48x32.png` | 刀光特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/attack2/fx_up.py`（**未入库**：仅本机 out/，新克隆不可复跑，见 §0） |
+| `assets/sprites/fx/fx_slash_3_sheet_5f_48x32.png` | 刀光特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/attack3/fx.py`（**未入库**：仅本机 out/，新克隆不可复跑，见 §0） |
 | `assets/sprites/player/player_block_sheet_2f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/player_block_sheet_2f_32x32.md` |
 | `assets/sprites/player/player_parry_sheet_2f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/player_parry_sheet_2f_32x32.md` |
-| `assets/sprites/fx/fx_guard_parry_sheet_2f_48x32.png` | 弹反火花特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk015/fx.py`（工作区临时目录） |
+| `assets/sprites/fx/fx_guard_parry_sheet_2f_48x32.png` | 弹反火花特效条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk015/fx.py`（**未入库**：仅本机 out/，新克隆不可复跑，见 §0） |
 | `assets/sprites/player/player_jump_rise_sheet_1f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/player_jump_rise_sheet_1f_32x32.md` |
 | `assets/sprites/player/player_jump_fall_sheet_1f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/player_jump_fall_sheet_1f_32x32.md` |
 | `assets/sprites/player/player_hurt_sheet_1f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/player_hurt_sheet_1f_32x32.md` |
 | `assets/sprites/player/player_death_sheet_4f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/player_death_sheet_4f_32x32.md` |
-| `assets/sprites/weapon/weapon_player_*_sheet_*f_48x32.png`（10 条：idle 4 / run 6 / attack_1 3 / attack_2 3 / attack_3 5 / block 2 / parry 2 / jump_rise 1 / jump_fall 1 / hurt 1） | 武器图层条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/weapon/sword.py` + `out/weapon/gen_weapon.py`（工作区临时目录），记录见 `art_source/prompts/weapon_player_rusted_blade_sheets_48x32.md` |
+| `assets/sprites/weapon/weapon_player_*_sheet_*f_48x32.png`（10 条：idle 4 / run 6 / attack_1 3 / attack_2 3 / attack_3 5 / block 2 / parry 2 / jump_rise 1 / jump_fall 1 / hurt 1） | 武器图层条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/weapon/sword.py` + `out/weapon/gen_weapon.py`（**未入库**：仅本机 out/，新克隆不可复跑，见 §0），记录见 `art_source/prompts/weapon_player_rusted_blade_sheets_48x32.md` |
 | `assets/sprites/player/player_run_baked_sheet_6f_48x32.png` | 烘焙动画条带（身体+短剑单层；AI 生成 + **用户手工调剑位**） | 项目作者（AI 辅助：PixelLab；手工编辑：Pixelorama） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/player_baked_run_attack_3_sheets_48x32.md` |
 | `assets/sprites/enemies/mossguard/mossguard_idle_sheet_4f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/mossguard_idle_sheet_4f_32x32.md` |
 | `assets/sprites/enemies/mossguard/mossguard_walk_sheet_6f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/mossguard_walk_sheet_6f_32x32.md` |
@@ -32,7 +44,7 @@
 | `assets/sprites/enemies/mossguard/mossguard_sweep_sheet_2f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 同上 |
 | `assets/sprites/enemies/mossguard/mossguard_stagger_sheet_1f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/mossguard_stagger_sheet_1f_32x32.md` |
 | `assets/sprites/enemies/mossguard/mossguard_death_sheet_5f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 同上 | 见 §2 与 `art_source/prompts/mossguard_death_sheet_5f_32x32.md` |
-| `assets/sprites/weapon/weapon_enemy_mossguard_*_sheet_*f_96x32.png`（5 条：idle 4 / walk 6 / windup 3 / sweep 2 / stagger 1） | 敌人武器图层条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk016/hammer2.py` + `out/rk016/hammer_build.py`（工作区临时目录），记录见 `art_source/prompts/weapon_enemy_mossguard_maul_sheets_96x32.md` |
+| `assets/sprites/weapon/weapon_enemy_mossguard_*_sheet_*f_96x32.png`（5 条：idle 4 / walk 6 / windup 3 / sweep 2 / stagger 1） | 敌人武器图层条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk016/hammer2.py` + `out/rk016/hammer_build.py`（**未入库**：仅本机 out/，新克隆不可复跑，见 §0），记录见 `art_source/prompts/weapon_enemy_mossguard_maul_sheets_96x32.md` |
 
 | `assets/sprites/enemies/weeping_idol/weeping_idol_idle_sheet_2f_32x32.png` | 像素动画条带（AI 生成基准帧 + 程序化换色） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/weeping_idol_idle_sheet_2f_32x32.md` |
 | `assets/sprites/enemies/weeping_idol/weeping_idol_charge_sheet_4f_32x32.png` | 像素动画条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 见 §2 与 `art_source/prompts/weeping_idol_charge_sheet_4f_32x32.md` |
@@ -43,15 +55,15 @@
 | `assets/sprites/enemies/moss_crow/moss_crow_dive_sheet_2f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_dive_sheet_2f_32x32.md` |
 | `assets/sprites/enemies/moss_crow/moss_crow_climb_sheet_2f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_climb_sheet_2f_32x32.md` |
 | `assets/sprites/enemies/moss_crow/moss_crow_death_sheet_3f_32x32.png` | 像素动画条带（AI 生成 + 人工修正） | 项目作者（AI 辅助：PixelLab） | 项目自有；受 PixelLab ToS 约束 | 见 §2 与 `art_source/prompts/moss_crow_death_sheet_3f_32x32.md` |
-| `assets/sprites/fx/fx_stone_bullet_6x6.png` / `fx_telegraph_mark_16x16.png` | 弹道与落点提示特效（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk017/build_fx.py`（工作区临时目录），记录见 `art_source/prompts/fx_weeping_idol_projectiles.md` |
-| `assets/tiles/temple/temple_*_16x16.png`（8 张：`floor_top_a` / `floor_top_b` / `floor_moss_a` / `fill_stone` / `fill_moss` / `wall_side` / `platform_thin` / `ceiling_under`） | 地形瓦片（暖土可站面 + 冷灰背景；程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk018/build_tiles.py`（工作区临时目录，可重放），记录见 `art_source/prompts/temple_tileset_16x16.md` |
-| `assets/tiles/temple/temple_ground_{0000..1111}_16x16.png`（16 张）+ `temple_ground_atlas_4x4_64x64.png`（图集） | 地形瓦片（TileSet Terrain 的 16 种自包含邻接形态，Match Sides；程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk018/build_terrain_set.py`（工作区临时目录，可重放），记录见 `art_source/prompts/temple_terrain_16x16.md` |
+| `assets/sprites/fx/fx_stone_bullet_6x6.png` / `fx_telegraph_mark_16x16.png` | 弹道与落点提示特效（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk017/build_fx.py`（**未入库**：仅本机 out/，新克隆不可复跑，见 §0），记录见 `art_source/prompts/fx_weeping_idol_projectiles.md` |
+| `assets/tiles/temple/temple_*_16x16.png`（8 张：`floor_top_a` / `floor_top_b` / `floor_moss_a` / `fill_stone` / `fill_moss` / `wall_side` / `platform_thin` / `ceiling_under`） | 地形瓦片（暖土可站面 + 冷灰背景；程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk018/build_tiles.py`（**未入库**：本机可重放，新克隆不可复跑，见 §0），记录见 `art_source/prompts/temple_tileset_16x16.md` |
+| `assets/tiles/temple/temple_ground_{0000..1111}_16x16.png`（16 张）+ `temple_ground_atlas_4x4_64x64.png`（图集） | 地形瓦片（TileSet Terrain 的 16 种自包含邻接形态，Match Sides；程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk018/build_terrain_set.py`（**未入库**：本机可重放，新克隆不可复跑，见 §0），记录见 `art_source/prompts/temple_terrain_16x16.md` |
 | `assets/tiles/temple/temple_{ground_atlas_4x4,named_atlas_4x2}_cold_{64x64,64x32}.png`（2 张冷色图集）+ `temple_cold_tileset.tres` | 冷色庭院图集与冷色 TileSet（程序化派生，非 AI；L1 从图集取格、L2 用 TileMapLayer，两关同源像素；Boss 关仍用暖色原件） | 项目作者 | 项目自有 | 派生脚本 `tools/recolor_tiles.py`（warm→cold 槽位映射，确定性、0 gen），记录见 `art_source/prompts/temple_tiles_cold_palette.md` |
-| `assets/sprites/fx/fx_falling_rock_12x12.png` / `fx_rock_debris_4x4.png` / `fx_telegraph_mark_26x26.png` | 落石与落点提示特效（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk018/build_fx.py`（工作区临时目录，可重放），记录见 `art_source/prompts/fx_falling_rock_debris.md` |
-| `assets/sprites/enemies/boss/boss_{idle,walk,sweep,stomp,leap,throw}_sheet_{4,4,5,6,4,4}f_64x64.png`（6 条，27 帧） | Boss 身体像素动画条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/boss_art.py` + `boss_body.py` + `boss_anim.py` + `export.py`（工作区临时目录，可重放），记录见 `art_source/prompts/boss_aldric_p0.md` |
-| `assets/sprites/weapon/weapon_enemy_boss_{idle,walk,sweep,stomp,leap,throw}_sheet_{4,4,5,6,4,4}f_192x64.png`（6 条，27 帧） | Boss 剑层条带（程序化绘制，非 AI；阶段一剑长 62 px，碎冠投掷物同层） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/boss_sword.py` + `boss_anim.py` + `export.py`（工作区临时目录，可重放），记录同上 |
-| `assets/sprites/enemies/boss/boss_{phase_shift,death}_sheet_8f_64x64.png`（2 条，16 帧） | Boss 身体像素动画条带（程序化绘制，非 AI；阶段二跪地拔剑 + 死亡塌陷） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/p1_anim.py` + `export_p1.py`（复用 `boss_art.py` / `boss_body.py`，工作区临时目录，可重放），记录见 `art_source/prompts/boss_aldric_p1.md` |
-| `assets/sprites/weapon/weapon_enemy_boss_{phase_shift,death}_sheet_8f_192x64.png`（2 条，16 帧） | Boss 剑层条带（程序化绘制，非 AI；阶段二剑长 74 px，death f5 起为落地断剑） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/p1_anim.py` + `boss_sword.py` + `export_p1.py`（工作区临时目录，可重放），记录同上 |
+| `assets/sprites/fx/fx_falling_rock_12x12.png` / `fx_rock_debris_4x4.png` / `fx_telegraph_mark_26x26.png` | 落石与落点提示特效（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk018/build_fx.py`（**未入库**：本机可重放，新克隆不可复跑，见 §0），记录见 `art_source/prompts/fx_falling_rock_debris.md` |
+| `assets/sprites/enemies/boss/boss_{idle,walk,sweep,stomp,leap,throw}_sheet_{4,4,5,6,4,4}f_64x64.png`（6 条，27 帧） | Boss 身体像素动画条带（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/boss_art.py` + `boss_body.py` + `boss_anim.py` + `export.py`（**未入库**：本机可重放，新克隆不可复跑，见 §0），记录见 `art_source/prompts/boss_aldric_p0.md` |
+| `assets/sprites/weapon/weapon_enemy_boss_{idle,walk,sweep,stomp,leap,throw}_sheet_{4,4,5,6,4,4}f_192x64.png`（6 条，27 帧） | Boss 剑层条带（程序化绘制，非 AI；阶段一剑长 62 px，碎冠投掷物同层） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/boss_sword.py` + `boss_anim.py` + `export.py`（**未入库**：本机可重放，新克隆不可复跑，见 §0），记录同上 |
+| `assets/sprites/enemies/boss/boss_{phase_shift,death}_sheet_8f_64x64.png`（2 条，16 帧） | Boss 身体像素动画条带（程序化绘制，非 AI；阶段二跪地拔剑 + 死亡塌陷） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/p1_anim.py` + `export_p1.py`（复用 `boss_art.py` / `boss_body.py`；**未入库**：仅本机 out/，新克隆不可复跑，见 §0），记录见 `art_source/prompts/boss_aldric_p1.md` |
+| `assets/sprites/weapon/weapon_enemy_boss_{phase_shift,death}_sheet_8f_192x64.png`（2 条，16 帧） | Boss 剑层条带（程序化绘制，非 AI；阶段二剑长 74 px，death f5 起为落地断剑） | 项目作者 | 项目自有 | 生成脚本 `out/rk019/p1_anim.py` + `boss_sword.py` + `export_p1.py`（**未入库**：本机可重放，新克隆不可复跑，见 §0），记录同上 |
 | `assets/backgrounds/l1_temple/bg_l1_{far,mid,near}_320x180.png`（3 张） | 视差背景三层（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/bg_gen/bg_l1.py` + `build_bg_far.py` / `build_bg_mid.py`，记录见 `art_source/prompts/bg_l1_temple_parallax.md` |
 | `assets/backgrounds/l2_ruin/bg_l2_{far,mid,near}_320x180.png`（3 张） | 视差背景三层（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/bg_gen/bg_l2.py` + `build_bg_far.py` / `build_bg_mid.py`，记录见 `art_source/prompts/bg_l2_ruin_parallax.md` |
 | `assets/backgrounds/boss/bg_boss_{far,mid,near}_320x180.png`（3 张） | 视差背景三层（程序化绘制，非 AI） | 项目作者 | 项目自有 | 生成脚本 `tools/bg_gen/bg_boss.py` + `build_bg_far.py` / `build_bg_mid.py`，记录见 `art_source/prompts/bg_boss_parallax.md` |
@@ -158,6 +170,9 @@
     **2026-11-12 同姿势合并（v9，当前有效）**：attack_2 f3 与 attack_3 f1 的**身体**本来就逐像素相同，剑却不同参数，
     用户要求统一 → 把 attack_2 f3 的握点/角度取成 attack_3 f1 的 (18,18,225)，两帧连剑也逐像素一致（记录 §3 第 16 条）。
     代价是该帧剑可见度 64% → 16%、f2→f3 剑尖位移 11 → 27.3 px，已如实记录并给出角度候选（300°→42%、315°/330°→49%）。
+    本节引用的 `out/weapon/sword.py`、`gen_weapon.py`、`verify_motion.py`、`tip_zoom_v9.png` 均**未入库**（见 §0）。
+    新克隆里可复核的等价细节已抄进 `art_source/prompts/weapon_player_rusted_blade_sheets_48x32.md`：
+    `TIP_LEN=3.5` / `TIP_OVER=1.5` / `L=14.0` / `HALF_W=2.2` / 内描边 alpha 阈值 110 / 逐帧握点与角度表 / 各条 md5。
 
 ## 3. 复核记录
 
@@ -175,7 +190,7 @@
 | 2026-11-12 | RK-015b 短剑武器层（10 条 48×32，28 帧）入库 | 程序化绘制（非 AI）：`out/weapon/sword.py` + `gen_weapon.py`，剑长 18 px（D2），逐帧握点/角度表见记录；5 色、`bad=0`/`gaps=0`/`semi=0`（`check_palette.py --strict` 全 PASS）；引擎对齐断言 10 条全 `ok=true`（`out/verify/review_weapon.tscn`，截图 `review_weapon_align.png`）；条带 md5 见记录；`.import` 已入库，`.ctex` 待编辑器；28 帧不计入 122 帧总账 |
 | 2026-11-12 | RK-015b 武器层**验收场景** | `out/verify/accept_weapon.tscn` + `accept_weapon.gd`：上排 1× 逐帧三层（短剑→身体→刀光）、下排 2× 叠加与只身体对照，绿/青/橙参考框；按键 LEFT/RIGHT 状态、UP/DOWN 单帧、SPACE 播放、T 剑层、X 刀光、G 框、P 存图、ESC 退出；运行时 `Image.load` 建纹理，不依赖 `.ctex`（F6 直接可看）；`death` 自动隐藏武器层与青框以验证 D3 |
 | 2026-11-12 | RK-015b 武器层 **v4（蓄力帧剑可见）** | v3 复核时发现 attack_2 f1 / attack_3 f1 的剑被头盔+躯干挡住（可见剑像素仅 22/21 px，读作空手举拳）。握点由 (17,17)/(18,18) 降到 (17,18)、角度由 240°/225° 放平到 220°/215°，可见像素升到 29/25 px；`attack_1` f1 保持 (14,19,225)。条带 md5：attack_2 `4c1c6a819bc7016dc8e121f289f1e007`、attack_3 `74bf03397f034e8b347caf2a3e6f8f26`；对比图 `out/weapon/windup_variants.png`、`out/weapon/windup_pick_16x.png` |
-| 2026-11-12 | RK-015b 武器层 **v3（逐帧双层）** | 用户反馈「run 的 5、6 帧手摆出来时层级在剑之上，剑被手盖住」。单层武器无法同时满足「过肩蓄力被头盔遮住」与「持剑压住手」，改为同贴图挂 `weapon_back`/`weapon_front` 两精灵、逐帧只显其一（back 仅 attack_1 f1 / attack_2 f1 / attack_3 f1）；验收场景 `accept_weapon.gd` 加 `ORDERS` 表 + `_sync_weapon_order()`，帧下标签标 `[back]`/`[front]`、状态栏 `sword=on/back|front`；截图 `out/verify/accept_weapon_run_f5_layer.png`、`run_f6_layer.png`、`attack1_f1_back.png`、`attack3_f1_back.png` |
+| 2026-11-12 | RK-015b 武器层 **v3（逐帧双层）** | 用户反馈「run 的 5、6 帧手摆出来时层级在剑之上，剑被手盖住」。单层武器无法同时满足「过肩蓄力被头盔遮住」与「持剑压住手」，改为同贴图挂 `weapon_back`/`weapon_front` 两精灵、逐帧只显其一（back 仅 attack_1 f1 / attack_2 f1 / attack_3 f1）；验收场景 `accept_weapon.gd` 加 `ORDERS` 表 + `_sync_weapon_order()`，帧下标签标 `[back]`/`[front]`、状态栏 `sword=on/back\|front`；截图 `out/verify/accept_weapon_run_f5_layer.png`、`run_f6_layer.png`、`attack1_f1_back.png`、`attack3_f1_back.png` |
 | 2026-11-12 | RK-015b 武器层 **v2（修剑锋 + idle/run 加动作）** | 用户反馈「attack_1 f1、attack_3 f1/f5、block f1、jump_fall、hurt、idle、run 的剑没有剑锋，像砍刀」「idle/run 剑不动」。改内描边→**外描边环** + 刀身收尖（3.6 px 渐收，阈值 110→60），全角度读作尖头；idle 逐帧 1 px 呼吸、run 逐帧 1 px 纵/横移 + 32°–38° 摆动；色数仍 5、`bad=0`/`gaps=0`/`semi=0`；条带 md5 已换新（见记录 §6），引擎截图 `out/verify/accept_weapon_run_v2_f2.png` 等 4 张 |
 | 2026-11-12 | **像素动画资产生成通用手册建立** | 用户要求「不能只针对苔甲卫，其他项目的美术资产也要能用」 → `docs/art_gen_pitfalls.md` 改写为**与项目/工具无关**的通用文档（135 行，0–11 节）：画布与分辨率（成组别用原生小画布、众数重采样）、姿势与帧间连续（<1 px 位移被量化吃掉、高度阶梯每拍 3–5 px、从上帧延续）、参数与提示词（禁遮挡部件、style_copy 须 list）、成本结构（按调用固定计价 + 候选数随画布反向）、异步作业、后处理八步、质量闸门、记录可追溯、省 token 十二条、**翻车速查表**；项目专属内容收进 §11 附录。AGENTS.md 任务速查表已加入口。 |
 | 2026-11-12 | RK-015b 武器层 **v5（整层回到身体之下 + 握点外移 + 蓄力改举剑）** | 用户原话「现在改的所有的动作全部都是剑在上面，覆盖了身体」→ 撤回 v3 的双层/全 front，恢复**单层、剑永远在身体之下**（场景里武器精灵先 `add_child`）。剑的可读性改由几何解决：握点整体外移到身体前缘 x=20..23，单层下每帧可见剑像素 52%–79%（`out/weapon/vis_all.py`）；run f5/f6 改 (21,20,28)/(20,20,28) 修好手盖剑；蓄力帧 attack_1 f1 / attack_2 f1 / attack_3 f1–f2 由「过肩背剑」改「举剑」（21,18,300 / 21,18,300 / 21,17,310 / 22,16,315），可见 60%/59%/63%/63%。10 条条带 md5 全部换新（idle `3801b1c6dc92fbeecb3ee1132aa5d22b`、run `7edb3cedf7ab727855d1ce69ae56c5fe`、attack_1 `3ec9fbacd2a9cffc051eead4964a38c2`、attack_2 `fcd83d61ee0fbad67aa1d8c5f8785ae0`、attack_3 `9db169e4c32ee549b1236630ce348220`、block `b3e44d16bbef645d7612f7294f807d6e`、parry `aa49b10b647e1da3be5c6bd311c3d945`、jump_rise `f37fb1f96be85e1250efcdfe484baca9`、jump_fall `347f5eee8c5fb0e8b22646ce3e72a1f3`、hurt `98855d59ba5d02de9edbd6051c64e34b`）；引擎截图 `out/verify/accept_weapon_*_v5.png` 8 张 |

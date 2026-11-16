@@ -55,7 +55,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:627 8fps 循环"
+note = "GDD §9.2:637 8fps 循环"
 
 [sub_resource type="Resource" id="Resource_qp4w7"]
 script = ExtResource("1_tohgk")
@@ -68,7 +68,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:628 12fps 循环"
+note = "GDD §9.2:638 12fps 循环"
 
 [sub_resource type="Resource" id="Resource_tfovc"]
 script = ExtResource("1_tohgk")
@@ -141,7 +141,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:634 8fps 循环"
+note = "GDD §9.2:644 8fps 循环"
 
 [sub_resource type="Resource" id="Resource_ovxsu"]
 script = ExtResource("1_tohgk")
@@ -153,7 +153,7 @@ fps = 12.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:635 12fps 不循环"
+note = "GDD §9.2:645 12fps 不循环"
 
 [sub_resource type="Resource" id="Resource_iamla"]
 script = ExtResource("1_tohgk")
@@ -323,7 +323,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:638 6fps 循环"
+note = "GDD §9.2:648 6fps 循环"
 
 [sub_resource type="Resource" id="Resource_uk7ms"]
 script = ExtResource("1_tohgk")
@@ -336,7 +336,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:639 10fps 循环"
+note = "GDD §9.2:649 10fps 循环"
 
 [sub_resource type="Resource" id="Resource_ieicf"]
 script = ExtResource("1_tohgk")
@@ -348,7 +348,7 @@ fps = 6.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:640 6fps；0.55s 前摇由末帧 hold 补齐（§6.3）"
+note = "GDD §9.2:650 6fps；0.55s 前摇由末帧 hold 补齐（§6.3）"
 
 [sub_resource type="Resource" id="Resource_mkdki"]
 script = ExtResource("1_tohgk")
@@ -360,7 +360,7 @@ fps = 12.0
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:641 12fps；0.12s 判定窗 ≈ 1.4 帧"
+note = "GDD §9.2:651 12fps；0.12s 判定窗 ≈ 1.4 帧"
 
 [sub_resource type="Resource" id="Resource_4tjka"]
 script = ExtResource("1_tohgk")
@@ -464,7 +464,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:644 2f 4fps 循环（全项目唯一 4fps）"
+note = "GDD §9.2:654 2f 4fps 循环（全项目唯一 4fps）"
 
 [sub_resource type="Resource" id="Resource_wicharge"]
 script = ExtResource("1_tohgk")
@@ -477,7 +477,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:645 蓄力 0.70s，眼眶暗青→亮青"
+note = "GDD §9.2:655 蓄力 0.70s，眼眶暗青→亮青"
 
 [sub_resource type="Resource" id="Resource_wifire"]
 script = ExtResource("1_tohgk")
@@ -490,7 +490,7 @@ loop = false
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:646 发射后坐 4px"
+note = "GDD §9.2:656 发射后坐 4px"
 
 [sub_resource type="Resource" id="Resource_wishatter"]
 script = ExtResource("1_tohgk")
@@ -503,7 +503,7 @@ loop = false
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, -16)
 anchor = "feet"
-note = "GDD §9.2:647 蓄力中被击 → 碎裂 0.80s"
+note = "GDD §9.2:657 蓄力中被击 → 碎裂 0.80s"
 
 [sub_resource type="Resource" id="Resource_mchover"]
 script = ExtResource("1_tohgk")
@@ -516,7 +516,7 @@ loop = true
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, 0)
 anchor = "center"
-note = "GDD §9.2:648 悬浮 ±8px 正弦 1.60s，帧中心锚定"
+note = "GDD §9.2:658 悬浮 ±8px 正弦 1.60s，帧中心锚定"
 
 [sub_resource type="Resource" id="Resource_mctelegr"]
 script = ExtResource("1_tohgk")
@@ -529,7 +529,7 @@ loop = false
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, 0)
 anchor = "center"
-note = "GDD §9.2:649 首帧多停 1 tick 补足 0.40s"
+note = "GDD §9.2:659 首帧多停 1 tick 补足 0.40s"
 
 [sub_resource type="Resource" id="Resource_mcdive"]
 script = ExtResource("1_tohgk")
@@ -542,7 +542,7 @@ loop = false
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, 0)
 anchor = "center"
-note = "GDD §9.2:650 45° 俯冲"
+note = "GDD §9.2:660 45° 俯冲"
 
 [sub_resource type="Resource" id="Resource_mcclimb"]
 script = ExtResource("1_tohgk")
@@ -555,7 +555,7 @@ loop = false
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, 0)
 anchor = "center"
-note = "GDD §9.2:651 拉升 0.50s，可被打"
+note = "GDD §9.2:661 拉升 0.50s，可被打"
 
 [sub_resource type="Resource" id="Resource_mcdeath"]
 script = ExtResource("1_tohgk")
@@ -568,7 +568,7 @@ loop = false
 frame_size = Vector2i(32, 32)
 offset = Vector2(0, 0)
 anchor = "center"
-note = "GDD §9.2:652 死亡 3f"
+note = "GDD §9.2:662 死亡 3f"
 
 [resource]
 script = ExtResource("34_4fego")

@@ -68,6 +68,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WATCHED_PREFIXES = ("scripts/", "scenes/", "data/", "tests/", "autoload/", "assets/")
 UNWATCHED_PREFIXES = ("tests/golden/", "docs/")
 WATCHED_FILES = ("project.godot",)
+# Godot 从不加载的扩展名：这类文件改动不可能改变场景日志（assets/README.md、目录占位 .gitkeep、
+# 手工 .txt、门禁 .py、引擎自动生成的 .uid）。漏掉这一条会让一次纯文档改动把整批逼进重采。
+UNWATCHED_SUFFIXES = (".md", ".txt", ".py", ".uid", ".gitkeep")
 
 NOISE_LINE = re.compile(r"\[perf\] t=|\[debug\] fps=|t_ms=")
 NOISE_KEYS = {"fps", "fps_min", "fps_max", "fps_avg", "wall_avg", "samples", "t"}
@@ -199,6 +202,8 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
 def affects_output(path: str) -> bool:
     """该路径的改动是否可能改变场景日志（§4 受监视路径）。"""
     if path.startswith(UNWATCHED_PREFIXES):
+        return False
+    if path.endswith(UNWATCHED_SUFFIXES):
         return False
     if path.startswith("tools/"):
         return path.endswith(".gd")
@@ -457,6 +462,7 @@ def run_self_test() -> int:
     (repo / "tools" / "tool_scene.gd").write_text("extends Node\n", encoding="utf-8")
     git("add", "-A")
     git("commit", "-q", "-m", "c5 tools gd")
+    c5 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c4), repo)
     code = compare_payload(payload(c4), data, repo, allow_stale=False, quiet=True)
     check("tool_gd_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
@@ -464,6 +470,25 @@ def run_self_test() -> int:
     (repo / "docs" / "note.md").write_text("v3\n", encoding="utf-8")
     meta, problems = capture_metadata(repo)
     check("write_allows_docs_dirty", meta is not None and not problems, f"problems={problems}")
+
+    # 2026-11-28 收窄：assets/ 下 Godot 不加载的文件（README.md / .gitkeep）不算受监视，
+    # 但真资产（.png）必须算——否则换掉一张图也能拿到绿色基线。
+    (repo / "assets" / "sprites").mkdir(parents=True)
+    (repo / "assets" / "README.md").write_text("资产说明\n", encoding="utf-8")
+    (repo / "assets" / "sprites" / ".gitkeep").write_text("", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "c6 assets docs only")
+    c6 = git("rev-parse", "HEAD").stdout.strip()
+    problems = source_problems(payload(c5), repo)
+    code = compare_payload(payload(c5), data, repo, allow_stale=False, quiet=True)
+    check("asset_readme_not_watched", not problems and code == EXIT_OK, f"problems={problems} exit={code}")
+
+    (repo / "assets" / "sprites" / "hero.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "c7 assets png")
+    problems = source_problems(payload(c6), repo)
+    code = compare_payload(payload(c6), data, repo, allow_stale=False, quiet=True)
+    check("asset_png_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
 
     failed = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:

@@ -227,11 +227,11 @@ fail-open 是判据在不该通过时通过；这一种是判据通过、**所�
    空列表 = 干净）、`captured_at`。缺任一项按「未验证」处理，不得当证据。
 2. **采集前置（脏路径口径）**：采集时 `git status --porcelain -uall` 的脏路径只许落在**非受监视路径**上；
    凡受监视路径有未提交改动 → 不许采集。判据是「会不会改变日志内容」：`docs/**` 不产生日志，
-   `tests/golden/**` 是被写对象本身，`tools/**/*.py` 是 Python 门禁（Godot 不加载），`out/` 已 gitignore（不计入）。
+   `tests/golden/**` 是被写对象本身，`tools/**/*.py` 是 Python 门禁（Godot 不加载），`out/` 已 gitignore（不计入）；**扩展名层面**同理——Godot 从不加载 `.md` / `.txt` / `.py` / `.uid` / `.gitkeep`，故 `assets/README.md`、目录占位 `.gitkeep` 这类改动即使落在受监视目录下也不算来源（2026-11-28 收窄，见 §12 第 12 条）。
    **受监视路径**（2026-11-28 收窄，见 §12 第 11 条）= `scripts/`、`scenes/`、`data/`、`tests/`（`tests/golden/` 除外）、
    `autoload/`、`assets/`、`project.godot`，以及 `tools/` 下的 `.gd`（有场景 preload：`graybox_dump` /
    `level_data_check` / `build_sprite_frames_runner` / `sprite_frames_builder`）。唯一实现真源是
-   `tools/compare_golden.py` 的 `WATCHED_PREFIXES` / `UNWATCHED_PREFIXES` / `WATCHED_FILES`，
+   `tools/compare_golden.py` 的 `WATCHED_PREFIXES` / `UNWATCHED_PREFIXES` / `UNWATCHED_SUFFIXES` / `WATCHED_FILES`，
    本节只解释口径、不复述清单——两处清单必然走偏（根因 ②）。
 3. **提交顺序**：基线必须**在代码提交之后单独成一次提交**（可与 `docs/**` 同批），不得与「会影响采集内容的改动」
    放在同一提交。否则 `captured_commit..HEAD` 必然含源码 diff，按第 4 条会永远判过期。
@@ -839,6 +839,8 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
     故 `tools/` 只监视 `.gd`。`--self-test` 由 7 例扩到 10 例（新增「`tools/*.py` 改动不算过期」
     「`tools/*.gd` 改动算过期」「只有 `docs/**` 脏时允许 `--write`」）。
 
+12. **修订（2026-11-28 二次，实测触发）**：受监视判据再补一维**扩展名**（`UNWATCHED_SUFFIXES` = `.md` / `.txt` / `.py` / `.uid` / `.gitkeep`）。触发事实：上一笔文档提交（含审计带进来的 `assets/README.md` 与 BUG-109 删除的 `assets/sprites/boss/.gitkeep`）都落在 `assets/` 前缀下，提交后 golden 立刻判 `[stale]` exit 2，而这两者都不可能改变任何指标。教训与第 11 条同型：**判据的范围要按「能不能被加载」定义，不能按目录名定义**——按目录名定义时，目录里一旦混进说明文件，判据就退化成「每改一次说明就重采全部场景」。同批 `--self-test` 10 → 12 例（新增「`assets/README.md` + `.gitkeep` 改动不算过期」，以及反向的「`assets/sprites/*.png` 改动算过期」，防止收窄过头）。
+
 ---
 
 ## 13. 监管协议（2026-11-17 新增；本对话角色 = 监管者）
@@ -936,6 +938,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-27 | 队长自己把草稿标签写进台账 §2.1（三处表格行被替换成占位串），而三绿全绿——门禁不覆盖「文档里出现草稿标记」 | 新增 §13.12 文件交接（同时修掉 §13.7 里指向不存在小节的悬空引用）与 §13.13 编辑协议（具名参数、改后读回并扫草稿标记、numstat 对账）；台账新增「监管者自身失误登记」 | 本对话失误复盘（m01453 第 3 条） |
 | 2026-11-28 | 只改 `tools/check_doc_refs.py`（Python 门禁）就让 golden 判 `[stale]`：原口径「除 docs 与 tests/golden 外一律算来源」把门禁脚本也算进来 | §4 第 2、4 条改为显式受监视路径（含 `tools/**/*.gd`、不含 `tools/**/*.py`），唯一真源指向 `tools/compare_golden.py` 常量；`tools/compare_golden.py` 判据与 `--self-test`（7 → 10 例）同批落地；§12 第 11 条 | 用户裁定方案 A + 本对话实测（`6e5bd0c` 后 `[stale]`） |
 | 2026-11-28 | 编辑事故当时只有流程约束、没有机器判据（用户要求「登记后添加」） | `tools/check_doc_refs.py` 增判据 8（正文草稿标记）+ `--self-test` 4 例；台账 §9 加寿命行、`docs/tools.md` 同步、§13.13 第 2 条改为「机器兜底 + read 回看」 | 用户 m01519 + §9「新机制必须登记寿命」 |
+| 2026-11-28 | 一笔文档提交（含审计带入的 `assets/README.md` 与 BUG-109 删除的 `.gitkeep`）落在 `assets/` 前缀下 → golden 判 `[stale]` exit 2：按目录名的口径把说明文件也当来源 | §4 第 2 条补扩展名维度；`tools/compare_golden.py` 增 `UNWATCHED_SUFFIXES` 并补 2 例反向 self-test（10 → 12）；§12 第 12 条；`docs/tools.md` 同步 | 本对话实测（`b2bdcfb` 后 `[stale]`），与 §12 第 11 条同型的第二次收窄 |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）
 

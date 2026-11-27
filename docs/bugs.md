@@ -77,7 +77,7 @@
 | BUG-100 | B 组衍生：坑是 `kind` 的一个值（`"pit"`），只有 `test_room` 认它，`graybox_level` 对所有 kind 无条件建碰撞 → 把 pit 写进任何 graybox 关卡就复刻 BUG-085；`debug_pit`/`debug_backdrop` 被门禁要求必填却只有 `test_room` 读 | `00f5d8d` | 档案 §3.13 |
 | BUG-101 | 判据 B 用整行子串 `"@required" in 注释行` 判定必填标记 → 在注释里写「本字段不标 @required」就让 18 个段块报缺字段 `hole`（文档措辞能改坏门禁） | `d2c3a01` | 档案 §3.14 |
 | BUG-023..030, 083, 088, 089 | C 组运行时与 UI（检查点重生点初始化 / 面板空指针 / 武器层朝向 / 相机缺省改 0 / `zone_exited` 清零 / overlay 退场 / 检查点保序 / 测试数值改读 `data/` 且物理帧不 `free` / 相机先加抖动再取整 / 面板字段与布局 / 保存改写 `user://tuning/`） | `6dfdd0e` / `a7b72a2` | 提交 + 本文 §3.5（验收原文留档 `out/handoff/C-batch-report.md`，未入库） |
-| BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，受监视路径脏即拒写；比对时 `captured_commit..HEAD` 出现受监视路径改动或缺字段 → `[stale]` exit 2（口径 2026-11-28 收窄为显式受监视路径，见 `docs/fix_strategy.md` §4 与 §12 第 11 条）；`--self-test` 10 例；重采 516 → 528 | `0b3c6c8` / `df0e0b4` | 本文 §3.8 |
+| BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，受监视路径脏即拒写；比对时 `captured_commit..HEAD` 出现受监视路径改动或缺字段 → `[stale]` exit 2（口径 2026-11-28 收窄为显式受监视路径，见 `docs/fix_strategy.md` §4 与 §12 第 11 条）；`--self-test` 12 例；重采 516 → 528 | `0b3c6c8` / `df0e0b4` | 本文 §3.8 |
 | BUG-105 | `checkpoint_keep` 日志行加非数值判别键 `state=kept`，与 `goal_reached` 分属不同行标识 → 该行标识下的 `x`（goal 3150）恢复比对（改前它与 goal 撞标识、降级为 variable，断言静默失效） | `9b11c7a` | 本文 §3.8 |
 | BUG-109 | 仓库卫生：`assets/sprites/boss/.gitkeep` 是旧路径空占位（0 B，Boss 素材实际在 `assets/sprites/enemies/boss/`）→ 用户授权后 `git rm` 该文件并删空目录；未改任何 PNG / `.import` / md5 | 本笔（2026-11-28；`git log --grep BUG-109` 可定位） | 本文 §3.7 |
 

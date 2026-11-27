@@ -74,7 +74,7 @@
 | BUG-100 | B 组衍生：坑是 `kind` 的一个值（`"pit"`），只有 `test_room` 认它，`graybox_level` 对所有 kind 无条件建碰撞 → 把 pit 写进任何 graybox 关卡就复刻 BUG-085；`debug_pit`/`debug_backdrop` 被门禁要求必填却只有 `test_room` 读 | `00f5d8d` | 档案 §3.13 |
 | BUG-101 | 判据 B 用整行子串 `"@required" in 注释行` 判定必填标记 → 在注释里写「本字段不标 @required」就让 18 个段块报缺字段 `hole`（文档措辞能改坏门禁） | `d2c3a01` | 档案 §3.14 |
 | BUG-023..030, 083, 088, 089 | C 组运行时与 UI（检查点重生点初始化 / 面板空指针 / 武器层朝向 / 相机缺省改 0 / `zone_exited` 清零 / overlay 退场 / 检查点保序 / 测试数值改读 `data/` 且物理帧不 `free` / 相机先加抖动再取整 / 面板字段与布局 / 保存改写 `user://tuning/`） | `6dfdd0e` / `a7b72a2` | `out/handoff/C-batch-report.md` |
-| BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，来源路径脏即拒写；比对时 `captured_commit..HEAD` 出现来源路径改动或缺字段 → `[stale]` exit 2；`--self-test` 7 例；重采 516 → 528 | `0b3c6c8` / `df0e0b4` | 本文 §3.8 |
+| BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，受监视路径脏即拒写；比对时 `captured_commit..HEAD` 出现受监视路径改动或缺字段 → `[stale]` exit 2（口径 2026-11-28 收窄为显式受监视路径，见 `docs/fix_strategy.md` §4 与 §12 第 11 条）；`--self-test` 10 例；重采 516 → 528 | `0b3c6c8` / `df0e0b4` | 本文 §3.8 |
 | BUG-105 | `checkpoint_keep` 日志行加非数值判别键 `state=kept`，与 `goal_reached` 分属不同行标识 → 该行标识下的 `x`（goal 3150）恢复比对（改前它与 goal 撞标识、降级为 variable，断言静默失效） | `9b11c7a` | 本文 §3.8 |
 
 ### 2.3 初版编号对照
@@ -202,11 +202,11 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 ## 3.10 G 组（渲染与终点，BUG-080..085）
 
-080（`PROP_Z=-1` 道具 z 序）、081（通关即锁 + `Settlement` 结算 + 掉出界兜底）、082（注释标签）、084（`[level] respawn`）已修，详情见档案 §3.10；以下两条未修：
+080（`PROP_Z=-1` 道具 z 序）、081（通关即锁 + `Settlement` 结算 + 掉出界兜底）、082（注释标签）、084（`[level] respawn`）已修，详情见档案 §3.10；BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）；以下仅剩 BUG-087 未修（`feel_test` 坑底，见 §2.1）：
 
-#### BUG-083 相机抖动期非整数像素（P3，等 M3）
+#### BUG-083 相机抖动期非整数像素（P3，已修 `6dfdd0e`）
 
-`scripts/camera/follow_camera.gd:51` `global_position = Vector2(_center_x, room_height * 0.5).round() + shake_offset` —— 先 `round()` 再加抖动，抖动期是非整数像素，违背同函数注释「整数对齐避免半像素闪烁（GDD §2.6 P0）」。当前 `shake_offset` 无写入者（要 M3 受击/重击才写），**等 M3 实装抖动时一起改**（改成 `(... + shake_offset).round()` 并补断言）。
+已修（`6dfdd0e`）：`scripts/camera/follow_camera.gd:71` 改为 `global_position = (Vector2(_center_x, room_height * 0.5) + shake_offset).round()` —— 先加抖动偏移再取整，抖动期仍为整数像素；`tests/c2b_probe.gd` 用 `shake_offset=(0.5,0.5)` 断言最终位置为整数。原「等 M3 实装抖动时一起改」不再成立。
 
 #### BUG-085 test_room / feel_test 重生分支不可达（P3，**test_room 半已修**，feel_test 拆分见 BUG-087）
 
@@ -264,7 +264,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 > 现序（模式2，用户 2026-11-16 批准）：**D 文档 ✅ → G 渲染/终点（插队已修）→ B 数据契约 → F 测试判据 → E 工具 → C 运行时**（风险递增，文档先对账以免按错口径改代码；运行时最后，每条先写复现）。
 
 1. ~~**D 文档对账（BUG-031..036）**~~ ✅ 2026-11-16 已修，见 §3.6。
-2. ~~**G 组渲染/终点体验（BUG-080/081/082/084）**~~ ✅ 2026-11-16 已修，见 §3.10（用户裁定 BUG-081 走方案1「通关即锁 + 结算」）；**BUG-083 等 M3 实装相机抖动时一起改**，**BUG-085 并入第 3 步的 B 组**（与 BUG-019 同改 `test_room`）。
+2. ~~**G 组渲染/终点体验（BUG-080/081/082/084）**~~ ✅ 2026-11-16 已修，见 §3.10（用户裁定 BUG-081 走方案1「通关即锁 + 结算」）；**BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）**，**BUG-085 并入第 3 步的 B 组**（与 BUG-019 同改 `test_room`；`feel_test` 半拆 BUG-087）。
 3. ~~**B 组数据契约 + BUG-004 宪法判据**~~ ✅ **2026-11-16 已修，见 §3.4**（`test_room` 的坑随之改真坑，BUG-085 的 `feel_test` 一半拆为 BUG-087）。原计划：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 6 个 debug 色、把 Boss 43 帧补进 `anim_table`（同时扩 `anim_contract_test` 的 `KNOWN_LAYERS`/`SCENE_GUARDS`）、重写 `test_room` 读 layout、删 `player_tuning_2026-11-09-*.tres`；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
 4. **F 测试判据（BUG-076 / 087 / 104 / 105）**：104（golden 绑定源版本）与 105（`checkpoint_keep` 撞行标识）✅ 2026-11-27 已修（`0b3c6c8` / `9b11c7a` / `df0e0b4`，基线 516 → 528）；剩 076（判据抗抖动：`MIN_FPS=56` + `MIN_AVG_FPS=59.5`）与 087（`feel_test` 坑底实心）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
 5. **E 工具（BUG-042..052）**：`max_white_block` 语义、`sprite_frames_builder` 帧数整除校验、`build_sprite_frames.gd` 与 runner 口径、`recolor_tiles` 双槽、生成器幂等与硬编码、`__pycache__` 残留清理；BUG-095（豁免表无反向判据）并入对话 3，BUG-096 / 102 / 103 归对话 7。
@@ -357,7 +357,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | BLOCKED 状态 + 「未验证 N 项」汇总行 | A 组 | 区分「没量过」与「量过没过」（`Q4=A`） | 永久 | — |
 | `tools/check_doc_refs.py` + `tools/doc_refs_allow.txt` | 护栏（`1ae03a6`） | 文档引用：脚本/参数/路径/表格结构/机制登记 | 永久 | 豁免超 40 条或出现误报时复查 |
 | `tools/check_doc_refs.py` 判据 8（正文草稿标记，2026-11-28 增） | 监管（队长自身失误复盘） | `docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL；fenced 块与反引号 span 内不计；`--self-test` 4 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 真实仓零红） | 永久 | 引述这些词一律放进反引号或 fenced；真实仓误报先改写法，确需放行再扩 allow（当前 0 条） |
-| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 528 指标数值回归；基线带 `captured_commit`，过期即 `[stale]` exit 2（BUG-104） | 永久 | 场景增删或源码改动后在全绿状态 `--write` 重建；基线必须单独一笔提交 |
+| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 528 指标数值回归；基线带 `captured_commit`，受监视路径有改动即 `[stale]` exit 2（BUG-104） | 永久 | 场景增删或受监视路径改动后在全绿状态 `--write` 重建；基线必须单独一笔提交 |
 | `docs/evidence/rk023_l1_art_320x180.png` 等入册证据 | A 组 | M2/M3/M12 读的入库件（不读被忽略的 `out/`） | 永久 | 换图须重拍并记 sha256 |
 | `docs/history/bugs-archive-*.md` | 压缩（本批） | 已修 BUG 详情归档 | 永久（只追加） | 每批新建一个日期文件 |
 | `player.gd` 的 `lock_control()` + `Settlement` 结算层 | G 组 | 通关即锁与结算（M3 死亡/过场复用） | 永久 | M3 接入死亡/过场时复核，不要另开 `_dead` 门闩 |

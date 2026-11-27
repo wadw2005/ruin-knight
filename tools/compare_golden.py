@@ -22,9 +22,15 @@
 基线绑定源版本（docs/fix_strategy.md §4 / §7.1.4）
 ------------------------------------------------
 --write 在基线顶层写 captured_commit / captured_dirty / captured_at；采集时
-来源路径（脚本、场景、数据、测试、工具、资产）有未提交改动则拒绝写入并退出 2。
+有「会影响场景日志」的未提交改动则拒绝写入并退出 2。受监视路径 = 可能改变
+日志内容的来源：scripts/ scenes/ data/ tests/ autoload/ assets/、project.godot，
+以及 tools/ 下的 .gd（有场景 preload：graybox_dump / level_data_check /
+build_sprite_frames_runner / sprite_frames_builder）。不计入的两类：docs/ 与
+tests/golden/（只改文档或基线不会改日志，且基线自身入库必然让工作区变脏）、
+tools/ 下的 .py（Python 门禁，Godot 不加载；把它算进来会让「动一次门禁就得
+全量重采 19 场景」，实际后果是有人用 --allow-stale 糊过去，反而丢掉这道判据）。
 比对时若字段缺失、commit 不可解析 / 非 HEAD 祖先、或 captured_commit..HEAD
-含来源路径改动，打一行 [stale] 并退出 2（fail-closed）；--allow-stale 仅供
+含受监视路径改动，打一行 [stale] 并退出 2（fail-closed）；--allow-stale 仅供
 排查历史差异，其输出不得作为签收证据。
 
 指标提取规则（自动，不写死清单）
@@ -57,8 +63,11 @@ DEFAULT_LOGS = Path("out/logs")
 DEFAULT_BASELINE = Path("tests/golden/scene_metrics.json")
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# docs/fix_strategy.md §4 第 2、4 条：只有这两类路径的未提交改动不改变日志内容。
-ALLOWED_SOURCE_PREFIXES = ("docs/", "tests/golden/")
+# docs/fix_strategy.md §4 第 4 条：受监视路径 = 改动它就可能改变场景日志的来源。
+# docs/ 与 tests/golden/ 永不改变日志；tools/ 下只有 .gd 会被场景 preload。
+WATCHED_PREFIXES = ("scripts/", "scenes/", "data/", "tests/", "autoload/", "assets/")
+UNWATCHED_PREFIXES = ("tests/golden/", "docs/")
+WATCHED_FILES = ("project.godot",)
 
 NOISE_LINE = re.compile(r"\[perf\] t=|\[debug\] fps=|t_ms=")
 NOISE_KEYS = {"fps", "fps_min", "fps_max", "fps_avg", "wall_avg", "samples", "t"}
@@ -187,8 +196,15 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def is_allowed_source(path: str) -> bool:
-    return path.startswith(ALLOWED_SOURCE_PREFIXES)
+def affects_output(path: str) -> bool:
+    """该路径的改动是否可能改变场景日志（§4 受监视路径）。"""
+    if path.startswith(UNWATCHED_PREFIXES):
+        return False
+    if path.startswith("tools/"):
+        return path.endswith(".gd")
+    if path in WATCHED_FILES:
+        return True
+    return path.startswith(WATCHED_PREFIXES)
 
 
 def dirty_paths(root: Path = REPO_ROOT) -> list[str]:
@@ -220,9 +236,9 @@ def capture_metadata(root: Path = REPO_ROOT) -> tuple[dict | None, list[str]]:
         dirty = dirty_paths(root)
     except RuntimeError as exc:
         return None, [str(exc)]
-    illegal = [p for p in dirty if not is_allowed_source(p)]
+    illegal = [p for p in dirty if affects_output(p)]
     if illegal:
-        return None, [f"来源路径有未提交改动：{illegal[0]}（共 {len(illegal)} 个）"]
+        return None, [f"受监视路径有未提交改动：{illegal[0]}（共 {len(illegal)} 个）"]
     head = _git(root, "rev-parse", "HEAD")
     if head.returncode != 0:
         return None, [f"git rev-parse HEAD 失败：{head.stderr.strip()}"]
@@ -253,9 +269,9 @@ def source_problems(payload: dict, root: Path = REPO_ROOT) -> list[str]:
     if not isinstance(dirty, list) or any(not isinstance(p, str) for p in dirty):
         problems.append("captured_dirty 不是字符串列表")
     else:
-        illegal = [p for p in dirty if not is_allowed_source(p)]
+        illegal = [p for p in dirty if affects_output(p)]
         if illegal:
-            problems.append(f"captured_dirty 含来源路径：{illegal[0]}（共 {len(illegal)} 个）")
+            problems.append(f"captured_dirty 含受监视路径：{illegal[0]}（共 {len(illegal)} 个）")
     if problems:
         return problems
     verify = _git(root, "rev-parse", "--verify", f"{commit}^{{commit}}")
@@ -271,9 +287,9 @@ def source_problems(payload: dict, root: Path = REPO_ROOT) -> list[str]:
     if diff.returncode != 0:
         return [f"git diff 失败：{diff.stderr.strip()}"]
     changed = [p.strip() for p in diff.stdout.splitlines() if p.strip()]
-    illegal = [p for p in changed if not is_allowed_source(p)]
+    illegal = [p for p in changed if affects_output(p)]
     if illegal:
-        return [f"自采集以来有来源路径改动：{illegal[0]}（共 {len(illegal)} 个）"]
+        return [f"自采集以来有受监视路径改动：{illegal[0]}（共 {len(illegal)} 个）"]
     return []
 
 
@@ -422,10 +438,32 @@ def run_self_test() -> int:
     (repo / "scripts" / "dirty.gd").write_text("var dirty := true\n", encoding="utf-8")
     meta, problems = capture_metadata(repo)
     check("write_rejects_dirty", meta is None and bool(problems), f"problems={problems}")
+    (repo / "scripts" / "dirty.gd").unlink()
 
     (logs / "tests__y.log").write_text("### stdout\n[test] value=2\n", encoding="utf-8")
     problems = validate_complete(logs)
     check("write_rejects_incomplete_log", bool(problems), f"problems={problems}")
+
+    # §4 受监视路径口径：tools/*.py 不算（门禁不进入 Godot），tools/*.gd 算（场景 preload）。
+    (repo / "tools").mkdir()
+    (repo / "tools" / "gate.py").write_text("print('gate')\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "c4 tools py")
+    c4 = git("rev-parse", "HEAD").stdout.strip()
+    problems = source_problems(payload(c3), repo)
+    code = compare_payload(payload(c3), data, repo, allow_stale=False, quiet=True)
+    check("gate_py_not_watched", not problems and code == EXIT_OK, f"problems={problems} exit={code}")
+
+    (repo / "tools" / "tool_scene.gd").write_text("extends Node\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "c5 tools gd")
+    problems = source_problems(payload(c4), repo)
+    code = compare_payload(payload(c4), data, repo, allow_stale=False, quiet=True)
+    check("tool_gd_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
+
+    (repo / "docs" / "note.md").write_text("v3\n", encoding="utf-8")
+    meta, problems = capture_metadata(repo)
+    check("write_allows_docs_dirty", meta is not None and not problems, f"problems={problems}")
 
     failed = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:

@@ -199,7 +199,7 @@ commit message 规则见 `AGENTS.md`：首行「类型: 结论」，中间按文
 | 引用类 | 路径、参数、脚本名 | 旧引用仍存在 | 旧引用 0 命中 + 新引用能被工具解析 | `--self-test` + allow 表 |
 | 数值类 | golden 指标、门禁阈值 | 出现预期外差异 | 差异恰为预期条数，且新增指标数可解释 | `compare_golden` + 基线文件 |
 | 共享值 | 枚举值 / 共享字段的新增与改名 | 把新值喂给另一个消费者：出现副作用（碰撞、贴图、数值变化）或静默回落 | 该消费者副作用为 0，或命中显式错误文本 | 运行时断言 + `--self-test`（§11.4–§11.5） |
-| 快照型 | golden 基线、派生指标表、截图度量 | 用当前 HEAD 重采一次：出现预期之外的差异；或快照未记录源版本 | 重采差异恰为预期条数，且按「来源路径白名单」判据未过期（见本节末第 4 条） | 基线自带源字段 + 采集入口唯一（见本节末） |
+| 快照型 | golden 基线、派生指标表、截图度量 | 用当前 HEAD 重采一次：出现预期之外的差异；或快照未记录源版本 | 重采差异恰为预期条数，且按「受监视路径」判据未过期（见本节末第 4 条） | 基线自带源字段 + 采集入口唯一（见本节末） |
 
 **三条防自欺（实测踩过）**：
 
@@ -223,15 +223,19 @@ fail-open 是判据在不该通过时通过；这一种是判据通过、**所�
 
 1. **快照自带源**：采集时写入 `captured_commit`（`git rev-parse HEAD`）、`captured_dirty`（按第 2 条口径算出的脏路径，
    空列表 = 干净）、`captured_at`。缺任一项按「未验证」处理，不得当证据。
-2. **采集前置（脏路径口径）**：采集时 `git status --porcelain -uall` 的脏路径只许落在 `docs/**` 与 `tests/golden/**`；
-   凡 `scripts/`、`scenes/`、`data/`、`tests/`（`tests/golden/` 除外）、`tools/`、`assets/`、`art_source/`、
-   `project.godot`、`*.import`、`*.uid` 有未提交改动 → 不许采集。判据是「会不会改变日志内容」：
-   `docs/**` 不产生日志，`tests/golden/**` 是被写对象本身；`out/` 已 gitignore，不计入。
+2. **采集前置（脏路径口径）**：采集时 `git status --porcelain -uall` 的脏路径只许落在**非受监视路径**上；
+   凡受监视路径有未提交改动 → 不许采集。判据是「会不会改变日志内容」：`docs/**` 不产生日志，
+   `tests/golden/**` 是被写对象本身，`tools/**/*.py` 是 Python 门禁（Godot 不加载），`out/` 已 gitignore（不计入）。
+   **受监视路径**（2026-11-28 收窄，见 §12 第 11 条）= `scripts/`、`scenes/`、`data/`、`tests/`（`tests/golden/` 除外）、
+   `autoload/`、`assets/`、`project.godot`，以及 `tools/` 下的 `.gd`（有场景 preload：`graybox_dump` /
+   `level_data_check` / `build_sprite_frames_runner` / `sprite_frames_builder`）。唯一实现真源是
+   `tools/compare_golden.py` 的 `WATCHED_PREFIXES` / `UNWATCHED_PREFIXES` / `WATCHED_FILES`，
+   本节只解释口径、不复述清单——两处清单必然走偏（根因 ②）。
 3. **提交顺序**：基线必须**在代码提交之后单独成一次提交**（可与 `docs/**` 同批），不得与「会影响采集内容的改动」
    放在同一提交。否则 `captured_commit..HEAD` 必然含源码 diff，按第 4 条会永远判过期。
-4. **新鲜度判据（替代「HEAD 相等」）**：`git diff --name-only captured_commit..HEAD` 的结果必须全部落在
-   `docs/**` 与 `tests/golden/**`；出现其他路径即「快照过期」。`captured_commit` 无法解析、或不是 `HEAD` 的祖先，
-   直接判「未验证」。等价说法：**自采集以来没有能改变日志的改动**。
+4. **新鲜度判据（替代「HEAD 相等」）**：`git diff --name-only captured_commit..HEAD` 中出现任何**受监视路径**
+   （按第 2 条口径）即「快照过期」。`captured_commit` 无法解析、或不是 `HEAD` 的祖先，直接判「未验证」。
+   等价说法：**自采集以来没有能改变日志的改动**。`[stale]` 行必须写出触发的具体路径，便于判断是真回归还是口径噪音。
 5. **比对 fail-closed**：字段缺失或判定过期时，`tools/compare_golden.py` 必须打显式过期行并返回 2（不是 0）；
    只有显式加 `--allow-stale`（仅用于排查历史差异）时才继续比对，且此时输出**不得**作为签收证据。
    字段与判据必须同批落地：只加第 5 条不补字段，仓库会立刻变红；只补字段不加第 5 条，等于没有判据。
@@ -456,7 +460,7 @@ golden：`feel_test` 改后重采应与基线一致（普通跑不掉坑，指�
 1. `--write` 在基线顶层写 `captured_commit`（`git rev-parse HEAD`）、`captured_dirty`（按 §4 第 2 条口径算的脏路径，
    空列表 = 干净）、`captured_at`（ISO 时间）。采集时来源路径脏（按 §4 第 2 条）→ `--write` 必须拒绝并 exit 2，
    不许「先写进去再说」。兼容性已确认：现行比对只读 `["scenes"]`，多出的顶层键不影响旧基线。
-2. 比对时执行 §4 第 4 条：`git diff --name-only captured_commit..HEAD` 必须全部落在 `docs/**` 与 `tests/golden/**`；
+2. 比对时执行 §4 第 4 条：`git diff --name-only captured_commit..HEAD` 不得出现受监视路径（§4 第 2 条口径）；
    字段缺失、提交对不上、或出现来源路径 diff → 打一行 `[stale] …` 并 **return 2**。
    排查历史差异的开关按 §4 第 5 条叫 `--allow-stale`，默认关闭；用它的输出不得进汇报。
 3. 故障注入（改前必红，三条，落成 `--self-test`）：把 `captured_commit` 改成上一个提交 → 必须 `[stale]` exit 2；
@@ -553,7 +557,7 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 - `docs/credits.md` §3 历史裁定表不得整段删除或重排；
 - 检查点重生点 `(x - trigger_offset.x, floor_y)`（左偏 24px）是有意设计，不是 BUG；
 - 缺口 G-01..G-08 是功能缺口，不是 BUG，不进修复队列；
-- BUG-083（相机抖动非整数像素）等 M3 有写入者再改，不单独开对话。
+- BUG-083（相机抖动非整数像素）已随 C 批 `6dfdd0e` 修好（先加抖动再取整），不再等 M3；M3 接入抖动后只需复核取整顺序。
 
 ---
 
@@ -822,6 +826,17 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
     采集入口裁定为方案 A（沿用 `docs/tools.md` §2.4 人工流程，不新增采集脚本），理由见该节：本机 Godot 只能经
     `godot_*` 工具启动，脚本在沙箱内不可执行，新增它只是多一条登记了却无人能跑的机制。
 
+11. **修订（2026-11-28，实测触发）**：§4「快照型判据」第 2、4 条的路径口径由「除 `docs/**` 与
+    `tests/golden/**` 之外一律算来源」收窄为显式**受监视路径**（§4 第 2 条列全，唯一真源是
+    `tools/compare_golden.py` 的三个常量）。触发事实：`6e5bd0c` 只改了 Python 门禁
+    `tools/check_doc_refs.py`，基线即被判 `[stale]` exit 2——而该文件不被 Godot 加载，不可能改变任何指标。
+    若照原口径，每动一次门禁就得全量重采 19 场景，实际后果是有人用 `--allow-stale` 或直接忽略这一绿，
+    反而丢掉这条判据（与 §1.2 根因 ④c 的教训同型：判据的**噪音成本**也是判据寿命的一部分）。
+    同批实测：`scenes/tests/graybox_dump.tscn:3`、`level_data_check.tscn:3`、`sprite_frames_build.tscn:3`、
+    `tests/data_contract_runtime_test.gd:19` 加载 `tools/*.gd`，而**无任何场景加载 `tools/*.py`**，
+    故 `tools/` 只监视 `.gd`。`--self-test` 由 7 例扩到 10 例（新增「`tools/*.py` 改动不算过期」
+    「`tools/*.gd` 改动算过期」「只有 `docs/**` 脏时允许 `--write`」）。
+
 ---
 
 ## 13. 监管协议（2026-11-17 新增；本对话角色 = 监管者）
@@ -842,6 +857,15 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 **2026-11-17 修订（队长制）**：台账回填与 BUG 编号分配从修复侧收归队长，理由见 §13.8——
 每批都要回填同一文件，若由成员各写一次，`docs/bugs.md` 就是全局唯一写点，所有批次被迫串行；
 收归一个人后成员之间才可能并行，也才有唯一的编号发放入口（BUG-036 双占的复发点）。
+
+**2026-11-28 例外（判据自身的缺陷，且无修复窗口在飞）**：当缺口的对象是**护栏/门禁脚本自己的判据**
+（例：`tools/compare_golden.py` 的受监视路径口径太粗），队长可以代改，但四条同时满足：
+① 只碰 `tools/` 下的护栏脚本与其说明文档，不碰 gameplay 代码、`data/`、`assets/`；
+② 在 `docs/supervision_ledger.md` §1 记「写域例外」，写明代改文件与 `git diff --numstat`；
+③ 该批 diff 必须交用户复核——队长不能同时是唯一审查者（自定判据 + 自审 = 没有审查）；
+④ 必须给该判据加 `--self-test` 用例，否则按 H2「探针未沉淀」处理。
+理由：判据缺陷通常只能由判据作者发现，而判据作者就是队长；不许代改会让这类缺口永久悬空，
+但放开又不设篱笆，就等于把「自己改判据让自己过」制度化。
 
 ### 13.2 准入：六项交不齐，不许动第一行代码
 
@@ -908,6 +932,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-27 | C 批复核反馈：初稿「采集时工作区为空」+「HEAD 等于 `captured_commit`」按字面不可执行（基线自身让工作区变脏，提交基线又让 HEAD 前进）；本机 Godot 只能经 `godot_*` 启动 | §4「快照型判据」三条 → 五条（脏路径口径、提交顺序、来源路径判据、fail-closed 比对）+ 新增「采集入口与中断语义」并裁定方案 A（沿用人工流程，不新增采集脚本）；§7.1 补 BUG-104 范围与 §7.1.4；§12 第 10 条 | C 批复核单（缺口一 / 缺口二） |
 | 2026-11-27 | F 批报备：BUG-104 单机制 367 行（`tools/compare_golden.py` 333+34），撞 H3 原 200 行上限；拆两笔后 A 笔仍 215 行且失去 self-test 断言 | H3 上限 200 → 400 行（numstat 新增+删除合计），不可拆的单一机制报备后 ≤600、>600 必须拆；数字只写在 H3 行，§1.3 / §3 停损线 / §13.3 / §13.11 改为指向「H3 上限」；报备四项随准入包并记 `docs/supervision_ledger.md` §1 | F 批报备单（`git diff --numstat` 实测 333/34）+ §7.1.4「代码与字段同笔」 |
 | 2026-11-27 | 队长自己把草稿标签写进台账 §2.1（三处表格行被替换成占位串），而三绿全绿——门禁不覆盖「文档里出现草稿标记」 | 新增 §13.12 文件交接（同时修掉 §13.7 里指向不存在小节的悬空引用）与 §13.13 编辑协议（具名参数、改后读回并扫草稿标记、numstat 对账）；台账新增「监管者自身失误登记」 | 本对话失误复盘（m01453 第 3 条） |
+| 2026-11-28 | 只改 `tools/check_doc_refs.py`（Python 门禁）就让 golden 判 `[stale]`：原口径「除 docs 与 tests/golden 外一律算来源」把门禁脚本也算进来 | §4 第 2、4 条改为显式受监视路径（含 `tools/**/*.gd`、不含 `tools/**/*.py`），唯一真源指向 `tools/compare_golden.py` 常量；`tools/compare_golden.py` 判据与 `--self-test`（7 → 10 例）同批落地；§12 第 11 条 | 用户裁定方案 A + 本对话实测（`6e5bd0c` 后 `[stale]`） |
 | 2026-11-28 | 编辑事故当时只有流程约束、没有机器判据（用户要求「登记后添加」） | `tools/check_doc_refs.py` 增判据 8（正文草稿标记）+ `--self-test` 4 例；台账 §9 加寿命行、`docs/tools.md` 同步、§13.13 第 2 条改为「机器兜底 + read 回看」 | 用户 m01519 + §9「新机制必须登记寿命」 |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）

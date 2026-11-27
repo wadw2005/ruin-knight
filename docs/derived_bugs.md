@@ -87,7 +87,7 @@
 | BUG-088 | P4 | `tuning_panel.gd:13-34` 的 `LABELS`/`ORDER` 只列 11 个字段 → 3 个字段显示英文原名；320×180 下第二列数值被右缘裁掉 | 字段数从 11 增到 14 时面板没跟 | **派生**（暴露于 S8 实机） | 在库已修：`6dfdd0e`（字段补齐 + 布局收进 320×180） |
 | BUG-089 | P4 | `tuning_panel.gd` 的「保存」仍往 `data/` 写带时间戳的 `player_tuning_<ts>.tres` | 只删了历史残留文件，没关掉产生源 | **派生**（清理不彻底） | 在库已修：`6dfdd0e`（保存改写 `user://tuning/`）；白名单残留另立 BUG-103 |
 | BUG-104 | P2 | `tests/golden/scene_metrics.json` 不带源版本、`tools/compare_golden.py` 不校验来源 → C 批改完相机后，旧日志对旧基线仍 PASS（实测 7 场景 / 28 键过期） | 快照型判据没绑定源版本（`docs/fix_strategy.md` §1.2 ④c） | **派生** | 在库已修：`0b3c6c8` 加 `captured_*` 字段与 `[stale]` exit 2，`df0e0b4` 重采 528 |
-| BUG-105 | P3 | `graybox_level.gd:554` 的 `checkpoint_keep` 行没有字符串键 → `line_id` 退化为 `level` 加空标签，与 `goal_reached` 撞车，该标识下的 `x` 变 variable，goal 3150 断言静默失效 | 日志行只加数值键（比对器的行标识规则没被告知） | **暴露**（F 批验收发现） | 在库已修：`9b11c7a` 加 `state=kept` |
+| BUG-105 | P3 | `graybox_level.gd:554` 的 `checkpoint_keep` 行没有字符串键 → `line_id` 退化为 `level` 加空标签，与 `goal_reached` 撞车，该标识下的 `x` 变 variable，goal 3150 断言静默失效 | 日志行只加数值键（比对器的行标识规则没被告知） | **暴露**（C 批 golden 收口即存在；F 批验收复核发现） | 在库已修：`9b11c7a` 加 `state=kept` |
 
 ---
 

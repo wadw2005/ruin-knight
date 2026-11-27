@@ -52,6 +52,8 @@
 | BUG-087 | P3 | `feel_test.gd:49` 坑底仍是 `GROUND_TOP + TILE`（=176）实心块 → `fall_limit=260` 的重生分支不可达；BUG-085 只修了 `test_room` 一半（衍生自本批） | B→F |
 | BUG-042..052 | P2/P3 | E 工具 11 条（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 口径矛盾、`recolor_tiles` 双槽、生成器非幂等、`__pycache__` 残留等，见 §3.7） | E |
 | BUG-076 | P2 | `art_full_test.gd:15` `MIN_FPS=58` 取单次最小采样，抖动即红（同提交实测 56 FAIL / 59 PASS / 60 PASS） | F |
+| BUG-106 | P2 | `tools/compare_golden.py:89-101` 的 `line_id()` 对无字符串键的行退化为 `模块\|-`，同模块两行会撞车；`--write`（:499-521）不比对旧基线，指标消失无成因也照写 → 断言静默丢失 | F |
+| BUG-107 | P3 | `scripts/camera/follow_camera.gd:38` 在 `_ready()` 打印 `[camera] ready ... room=0x0`，关卡注入 room 在其后 → 7 个场景的 golden 指标名记成 `room=0x0`，与实际房间尺寸脱钩 | F |
 | BUG-095 | P2 | `tools/check_doc_refs.py` 的豁免表只有成员判断（`read_allow()` `:72-81` / `is_allowed()` `:84-87`），没有「豁免必须命中」的反向判据 → 过期豁免永不报红；同仓正例 `tools/check_data_contract.py:292-293` | 3 |
 | BUG-096 | P4 | `.github/workflows/constitution.yml:22` 注释仍写「run_checks 的 7 项口径…不把它算作第 8 项」，与脚本 `CHECKS` 实际项数矛盾（活文档说假话） | 7 |
 | BUG-102 | P2 | CI 只跑 `tools/run_checks.py` 与 `tools/check_doc_refs.py`，runner 无 Godot → `runtime_probes` 恒 SKIP，而 `run_checks` 仍 exit 0 并打印「9 项检查全部通过」→ 运行时探针在 CI 永不执行 | 7 |
@@ -158,11 +160,11 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 **影响面**：仅 `tools/check_constitution.py` 例外表；删除后若仓库残留旧快照，constitution 会立即红，可顺带清残留。
 
 
-### 3.8 F 组：测试判据（批3；BUG-104 / 105 已修，076 / 087 未修）
+### 3.8 F 组：测试判据（批3；BUG-104 / 105 已修，076 / 087 / 106 / 107 未修）
 
 > BUG-104（golden 绑定源版本）与 BUG-105（`checkpoint_keep` 撞行标识）于 2026-11-27 修完，提号与验收见 §2.2；
-> 细案留在 `docs/fix_strategy.md` §7.1.4 与 §7.1.3。BUG-076（FPS 判据抗抖动）与 BUG-087（`feel_test` 坑底实心）
-> 仍未修，是 F 批剩余的两条。
+> 细案留在 `docs/fix_strategy.md` §7.1.4 与 §7.1.3。BUG-076（FPS 判据抗抖动）、BUG-087（`feel_test` 坑底实心）与新增的
+> BUG-106（golden 行标识撞车）、BUG-107（相机 ready 记录 room=0x0）仍未修，是 F 批剩余的四条。
 
 #### BUG-076 60FPS 判据抗抖动不足
 
@@ -171,6 +173,24 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 **风险**：判据本身没错，但「单次最小值」把噪声当回归；M3 起战斗帧率更容易打脸，容易误判为代码回归。
 
 **建议修法（待批3 定）**：改为「重试 3 次取最好一次」或「fps_min >= 56 且 fps_avg >= 59.5」，并把采样窗口写进 docstring；`scenes/tests/scene_contract_test.tscn` 一类的快检场景不受影响。
+
+#### BUG-106 golden 行标识撞车与指标消失无成因（P2，F）
+
+**事实**：`tools/compare_golden.py:89-101` 的 `line_id()` 在整行找不到非数值 `key=value` 时返回 `模块|-`；`parse_scene()` 再把同模块的纯数值行并成 `variable`，于是两行都有 `x=` 时 x 变成多值，稳定断言丢失。`--write`（:499-521）不读取旧基线，指标消失也能写进新基线。红实测：`line_id("[level] foo x=1")` 与 `line_id("[level] bar x=2")` 都返回 `level|-`，`parse_scene()` 得到 `level|-|x: ["1","2"]`。
+
+**风险**：任何新日志行只要没有字符串判别键，就可能与同模块另一行撞车；`--write` 会把这种丢失固化，CI 仍绿。
+
+**建议修法**：无字符串键的行必须显式登记 allowlist；`--write` 遇到稳定指标消失必须要求 `--accept-disappeared <key>=<cause>`，无因由则 exit 2；`--self-test` 加撞车 / 消失 / 合法 untagged 三例。影响仅 `tools/compare_golden.py` 与文档。
+
+**停损**：一次 `--write` 消失超过 5 个稳定键即停手，先查是否同类撞车。
+
+#### BUG-107 相机 ready 日志在房间注入前打印 room=0x0（P3，F）
+
+**事实**：`scripts/camera/follow_camera.gd:38` 在 `_ready()` 打印 `[camera] ready ... room=0x0`；关卡父节点的 `_ready()` 晚于子节点，`room_width/room_height` 由父节点 `set()` 注入，故日志记录的是注入前的 0×0。红实测：`godot_run_headless scenes/levels/l1_graybox.tscn --quit-after 5` → `[camera] ready deadzone=16.0 look_ahead=12.0 start_speed=45 room=0x0`。
+
+**风险**：golden 的 `camera|room=0x0|*` 记录的是注入前值，7 个场景的 28 条指标名与实际房间尺寸脱钩；日志读者会误以为房间是 0×0。
+
+**建议修法**：把 ready 日志移到 `_validate_room()` 的有效分支（注入后只打一次），保留缺尺寸时的 `room_missing`；验收 `room=3200x180` 且无 `room=0x0`。golden 影响 28 条消失 / 28 条新增，指标总数不变；若与 BUG-076 同批重采则按 529 核对。必须在 BUG-076 重采前做，否则 076 会把 0x0 固化进基线。
 
 
 ## 3.9 修复纪律（2026-11-16 立，修任何 BUG 前先读）
@@ -197,7 +217,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 - `tools/check_doc_refs.py` 的豁免必须写进 `tools/doc_refs_allow.txt` 并注明理由（历史稿 Q6=A 正文不改 /
   M3 才建 / 故障注入示例），不许为了变绿而改检查逻辑。
 - golden 基线只在**全绿状态**下重建（先门禁 exit 0、再 11 场景 exit 0），重建后必须复核 diff 无「意外新增指标」。
-- 门禁项数以 `tools/run_checks.py` 为准（当前 8 项）；`check_doc_refs.py` 是 CI 第二步，**不计入 8 项**，
+- 门禁项数以 `tools/run_checks.py` 为准（**8 项静态 + `runtime_probes` 一步**，脚本输出 9 行）；`check_doc_refs.py` 是 CI 第二步，**不计入项数**，
   历史记录（`docs/rk023_audit.md` 的「7 项 PASS」）不回改。
 
 ## 3.10 G 组（渲染与终点，BUG-080..085）
@@ -266,7 +286,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 1. ~~**D 文档对账（BUG-031..036）**~~ ✅ 2026-11-16 已修，见 §3.6。
 2. ~~**G 组渲染/终点体验（BUG-080/081/082/084）**~~ ✅ 2026-11-16 已修，见 §3.10（用户裁定 BUG-081 走方案1「通关即锁 + 结算」）；**BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）**，**BUG-085 并入第 3 步的 B 组**（与 BUG-019 同改 `test_room`；`feel_test` 半拆 BUG-087）。
 3. ~~**B 组数据契约 + BUG-004 宪法判据**~~ ✅ **2026-11-16 已修，见 §3.4**（`test_room` 的坑随之改真坑，BUG-085 的 `feel_test` 一半拆为 BUG-087）。原计划：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 6 个 debug 色、把 Boss 43 帧补进 `anim_table`（同时扩 `anim_contract_test` 的 `KNOWN_LAYERS`/`SCENE_GUARDS`）、重写 `test_room` 读 layout、删 `player_tuning_2026-11-09-*.tres`；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
-4. **F 测试判据（BUG-076 / 087 / 104 / 105）**：104（golden 绑定源版本）与 105（`checkpoint_keep` 撞行标识）✅ 2026-11-27 已修（`0b3c6c8` / `9b11c7a` / `df0e0b4`，基线 516 → 528）；剩 076（判据抗抖动：`MIN_FPS=56` + `MIN_AVG_FPS=59.5`）与 087（`feel_test` 坑底实心）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
+4. **F 测试判据（BUG-076 / 087 / 104 / 105 / 106 / 107）**：104（golden 绑定源版本）与 105（`checkpoint_keep` 撞行标识）✅ 2026-11-27 已修（`0b3c6c8` / `9b11c7a` / `df0e0b4`，基线 516 → 528）；剩 076（判据抗抖动：`MIN_FPS=56` + `MIN_AVG_FPS=59.5`）、087（`feel_test` 坑底实心）、106（golden 行标识撞车）、107（相机 ready 记录 room=0x0）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
 5. **E 工具（BUG-042..052）**：`max_white_block` 语义、`sprite_frames_builder` 帧数整除校验、`build_sprite_frames.gd` 与 runner 口径、`recolor_tiles` 双槽、生成器幂等与硬编码、`__pycache__` 残留清理；BUG-095（豁免表无反向判据）并入对话 3，BUG-096 / 102 / 103 归对话 7。
 6. ~~**C 组运行时（BUG-023..030 / 083 / 088 / 089）**~~ ✅ 2026-11-27 已修（`6dfdd0e` / `a7b72a2`），见 §3.5；顺序原为 BUG-023 重生点 → 024 F1 崩溃 → 025 朝向 → 026 相机缺省 → 027 区域退出 → 029 检查点顺序 → 028/030。
 7. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ `tools/check_doc_refs.py` + `tools/compare_golden.py` + 11 个 headless 回归 + 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。

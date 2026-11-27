@@ -46,7 +46,7 @@ func _ready() -> void:
 	for span: Vector2 in GROUND_SPANS:
 		_build_block(span.x, span.y, GROUND_TOP, 40.0, COLOR_GROUND)
 	for pit: Vector3 in PITS:
-		_build_block(pit.x, pit.y, GROUND_TOP + TILE, 24.0, COLOR_PIT)
+		_build_pit_visual(pit.x, pit.y)
 		_add_label("%d 格坑" % int(pit.z), Vector2((pit.x + pit.y) * 0.5 - 10.0, GROUND_TOP + 4.0), COLOR_TEXT)
 	_build_pillars()
 	_build_stairs()
@@ -149,6 +149,22 @@ func _build_block(x0: float, x1: float, top: float, height: float, color: Color)
 	])
 	body.add_child(visual)
 	add_child(body)
+
+
+## 坑只画不建碰撞（BUG-087）：坑底若建实心块，玩家停在 y≈176，永远到不了 fall_limit=260，
+## 重生分支不可达。视觉从 GROUND_TOP 画到房间底，z=-1 压在网格之上、地面块之下。
+func _build_pit_visual(x0: float, x1: float) -> void:
+	var bottom: float = layout.room_height
+	var visual: Polygon2D = Polygon2D.new()
+	visual.color = COLOR_PIT
+	visual.z_index = -1
+	visual.polygon = PackedVector2Array([
+		Vector2(x0, GROUND_TOP),
+		Vector2(x1, GROUND_TOP),
+		Vector2(x1, bottom),
+		Vector2(x0, bottom)
+	])
+	add_child(visual)
 
 
 func _add_label(text: String, pos: Vector2, color: Color) -> void:

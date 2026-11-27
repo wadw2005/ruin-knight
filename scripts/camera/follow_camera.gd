@@ -35,18 +35,25 @@ var _room_warned: bool = false
 func _ready() -> void:
 	enabled = true
 	_center_x = global_position.x
-	print("[camera] ready deadzone=%.1f look_ahead=%.1f start_speed=%.0f room=%.0fx%.0f" % [deadzone_x, look_ahead, look_ahead_start_speed, room_width, room_height])
 	## 父节点的 _ready 晚于本节点，注入值要等一帧空闲后才是最终值（BUG-026）。
+	## ready 日志也放到 _validate_room()：只有那里读到的才是注入后的真实 room（BUG-107）。
 	call_deferred("_validate_room")
 
 
 ## 房间尺寸校验：0 = 未注入。缺省不再等于 L1 尺寸，忘 set() 时会显式报错并拒绝跟随。
+## 尺寸有效时打印一次 ready（room 取注入后值，BUG-107）；无效时只报一次 room_missing。
 func _validate_room() -> void:
+	var was_valid: bool = _room_valid
 	_room_valid = room_width > 0.0 and room_height > 0.0
-	if _room_valid or _room_warned:
+	if not _room_valid:
+		if _room_warned:
+			return
+		_room_warned = true
+		push_error("[camera] room_missing width=%.0f height=%.0f —— 关卡脚本必须 set(room_width/room_height)" % [room_width, room_height])
 		return
-	_room_warned = true
-	push_error("[camera] room_missing width=%.0f height=%.0f —— 关卡脚本必须 set(room_width/room_height)" % [room_width, room_height])
+	if was_valid:
+		return
+	print("[camera] ready deadzone=%.1f look_ahead=%.1f start_speed=%.0f room=%.0fx%.0f" % [deadzone_x, look_ahead, look_ahead_start_speed, room_width, room_height])
 
 
 func _physics_process(delta: float) -> void:

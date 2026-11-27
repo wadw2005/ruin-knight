@@ -15,6 +15,7 @@
 见 docs/bugs.md 第 0 节），只解析已有日志：
 
     py -3.12 tools/compare_golden.py --write        # 用当前 out/logs 建基线
+    py -3.12 tools/compare_golden.py --write --accept-disappeared "<key>=<cause>"
     py -3.12 tools/compare_golden.py               # 与基线比对
     py -3.12 tools/compare_golden.py --logs <dir> --baseline <file>
     py -3.12 tools/compare_golden.py --self-test   # 故障注入自检
@@ -41,8 +42,13 @@ tools/ 下的 .py（Python 门禁，Godot 不加载；把它算进来会让「�
    [anim] layer=player/body、[data] prop i=5），指标键 = 模块|标识|key；
 4. 同一指标在日志里出现多次且取值不同 → 判为「变量」，只统计不比对；
 5. 只比对数字（整数 / 小数 / 负号 / 科学计数法），其余值不参与。
+6. 整行找不到字符串判别键时行标识退化为 `模块|-`（如 [player] apex frames=21）：
+   这类行产出的指标键必须登记到 ALLOWED_UNTAGGED，否则 exit 2；同模块两行共用标识
+   又共用 key 时指标会降级为「变量」——`--write` 时旧基线里的稳定指标因此消失，
+   必须逐条用 --accept-disappeared <key>=<cause> 注明成因，否则 exit 2（BUG-106）。
 
-退出码: 0 = 与基线一致; 1 = 有差异; 2 = 参数或环境错误（缺日志/缺基线/基线过期）。
+退出码: 0 = 与基线一致; 1 = 有差异; 2 = 参数或环境错误（缺日志/缺基线/基线过期/
+未登记的 untagged 指标/消失指标未注明成因）。
 """
 from __future__ import annotations
 
@@ -81,6 +87,33 @@ KV = re.compile(r"([A-Za-z_][\w]*)=(-?\d+(?:\.\d+)?)")
 TAG = re.compile(r"^\s*\[([^\]]+)\]")
 IDENT = re.compile(r"\b([A-Za-z_]\w*)=([^\s\]]+)")
 
+# BUG-106：整行没有字符串判别键时 line_id 只能退化成 `模块|-`，同模块两行会共用标识。
+# 这类行产出的指标键必须在这里显式登记（稳定/变量都查）。若两行共用标识又共用 key，
+# parse_scene 会把指标降级为「变量」；--write 发现旧基线里的稳定指标因此消失即 exit 2，
+# 必须逐条 --accept-disappeared 注明成因（这是防止断言静默丢失的最后一道闸）。
+ALLOWED_UNTAGGED = frozenset({
+    "anim|-|fails",
+    "anim|-|scene_guards",
+    "data|-|count",
+    "data|-|failed",
+    "level|-|respawns",
+    "level|-|x",
+    "player|-|apex",
+    "player|-|dx",
+    "player|-|elapsed",
+    "player|-|frames",
+    "player|-|height",
+    "player|-|offset",
+    "player|-|slide",
+    "player|-|speed",
+    "player|-|vy",
+    "test|-|dx",
+    "test|-|fails",
+    "test|-|x",
+    "test|-|y",
+    "verify|-|fails",
+})
+
 
 def split_sections(text: str) -> tuple[str, str]:
     """把日志拆成 (stdout, stderr)；采集时用 ### 分隔。"""
@@ -104,6 +137,31 @@ def line_id(line: str) -> str:
             continue
         return f"{tag_s}|{key}={value}"
     return f"{tag_s}|-"
+
+
+def is_untagged_metric(metric: str) -> bool:
+    """该指标是否来自无字符串判别键的行（行标识为 `模块|-`）。"""
+    parts = metric.split("|")
+    return len(parts) >= 3 and parts[1] == "-"
+
+
+def untagged_problems(
+    data: dict[str, dict],
+    allowed: frozenset[str] | None = None,
+) -> list[str]:
+    """BUG-106：未登记到 allowlist 的 untagged 指标（稳定或变量都算）。"""
+    allow = ALLOWED_UNTAGGED if allowed is None else allowed
+    unregistered: dict[str, set[str]] = {}
+    for scene, info in data.items():
+        for bucket in (info.get("metrics", {}), info.get("variable", {})):
+            for metric in bucket:
+                if is_untagged_metric(metric) and metric not in allow:
+                    unregistered.setdefault(metric, set()).add(scene)
+    return [
+        f"无字符串键的行未登记 allowlist：{metric}（{len(scenes)} 个场景；"
+        "登记到 ALLOWED_UNTAGGED 或给该行加判别键）"
+        for metric, scenes in sorted(unregistered.items())
+    ]
 
 
 def parse_scene(text: str) -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -158,6 +216,7 @@ def load_logs(logs: Path) -> tuple[dict[str, dict], list[str]]:
         data[scene] = {"exit_code": exits.get(scene, 0), "metrics": stable, "variable": variable}
     if not data:
         problems.append(f"{logs} 下没有 .log")
+    problems.extend(untagged_problems(data))
     return data, problems
 
 
@@ -364,6 +423,122 @@ def compare_payload(
     return EXIT_DIFF if diffs else EXIT_OK
 
 
+def disappeared_metrics(old: dict, data: dict[str, dict]) -> list[str]:
+    """旧基线里有、本次日志里没有的稳定指标（按完整指标键去重排序）。"""
+    scenes = old.get("scenes") if isinstance(old, dict) else None
+    if not isinstance(scenes, dict):
+        return []
+    gone: set[str] = set()
+    for scene, binfo in scenes.items():
+        current = data.get(scene)
+        for metric in (binfo.get("metrics") or {}):
+            if current is None or metric not in current["metrics"]:
+                gone.add(metric)
+    return sorted(gone)
+
+
+def parse_accept_disappeared(
+    values: list[str], gone: set[str]
+) -> tuple[dict[str, str], list[str]]:
+    """解析 --accept-disappeared <key>=<cause>。
+
+    指标键本身可能含 `=`（如 camera|room=0x0|deadzone），因此逐个 `=` 位置尝试切分，
+    取「左边恰好是这次消失的完整指标键」的第一次匹配；右边必须是非空成因。
+    """
+    accepts: dict[str, str] = {}
+    problems: list[str] = []
+    for raw in values:
+        matched: tuple[str, str] | None = None
+        for index, char in enumerate(raw):
+            if char != "=":
+                continue
+            key, cause = raw[:index], raw[index + 1:]
+            if key in gone and cause.strip():
+                matched = (key, cause.strip())
+                break
+        if matched is None:
+            problems.append(
+                f"--accept-disappeared 无效：{raw}"
+                "（`=` 左边必须是这次确实消失的完整指标键，右边写非空成因）"
+            )
+            continue
+        if matched[0] in accepts:
+            problems.append(f"--accept-disappeared 重复：{matched[0]}")
+            continue
+        accepts[matched[0]] = matched[1]
+    return accepts, problems
+
+
+def write_baseline(
+    logs: Path,
+    baseline: Path,
+    accept_raw: list[str],
+    root: Path = REPO_ROOT,
+) -> int:
+    """--write：日志完整 + 来源干净 + 消失指标逐条注明成因，才写基线（BUG-106）。"""
+    problems = validate_complete(logs)
+    if problems:
+        for problem in problems:
+            print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
+        return EXIT_ARGS
+    data, problems = load_logs(logs)
+    if problems:
+        for problem in problems:
+            print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
+        return EXIT_ARGS
+    old: dict = {}
+    if baseline.is_file():
+        try:
+            old = json.loads(baseline.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"[compare_golden] 拒绝写基线：旧基线不是合法 JSON：{exc}", file=sys.stderr)
+            return EXIT_ARGS
+    gone = disappeared_metrics(old, data)
+    accepts, problems = parse_accept_disappeared(accept_raw, set(gone))
+    if problems:
+        for problem in problems:
+            print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
+        return EXIT_ARGS
+    missing = [metric for metric in gone if metric not in accepts]
+    if missing:
+        print(
+            f"[compare_golden] 拒绝写基线：{len(missing)} 个稳定指标消失且未注明成因"
+            "（停损线 5 个：先查是否有行标识撞车）",
+            file=sys.stderr,
+        )
+        for metric in missing[:10]:
+            print(f"[compare_golden]   消失 {metric}", file=sys.stderr)
+        if len(missing) > 10:
+            print(f"[compare_golden]   ……另有 {len(missing) - 10} 个", file=sys.stderr)
+        return EXIT_ARGS
+    for metric in gone:
+        print(f"[write] accept-disappeared {metric} cause={accepts[metric]}")
+    meta, problems = capture_metadata(root)
+    if meta is None:
+        print(f"[compare_golden] 拒绝写基线：{problems[0]}", file=sys.stderr)
+        return EXIT_ARGS
+    payload = {
+        **meta,
+        "note": "由 tools/compare_golden.py --write 生成；带 captured_commit 供新鲜度判定",
+        "scenes": {
+            scene: {"exit_code": info["exit_code"], "metrics": info["metrics"]}
+            for scene, info in data.items()
+        },
+    }
+    baseline.parent.mkdir(parents=True, exist_ok=True)
+    baseline.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    total = sum(len(info["metrics"]) for info in data.values())
+    print(
+        f"已写入基线 {baseline}：{len(data)} 个场景 / {total} 个稳定指标；"
+        f"消失 {len(gone)} 条（均有成因）；"
+        f"captured_commit={meta['captured_commit']} captured_dirty={len(meta['captured_dirty'])} 项"
+    )
+    return EXIT_OK
+
+
 def run_self_test() -> int:
     """故障注入：三条过期/缺字段路径必须 exit 2，来源脏时 --write 必须拒绝。"""
     tmp = Path(tempfile.mkdtemp(prefix="golden_selftest_"))
@@ -497,9 +672,63 @@ def run_self_test() -> int:
     (repo / "assets" / "sprites" / "hero.png.uid").write_text("uid://selftestuid\n", encoding="utf-8")
     git("add", "-A")
     git("commit", "-q", "-m", "c8 assets uid")
+    c8 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c7), repo)
     code = compare_payload(payload(c7), data, repo, allow_stale=False, quiet=True)
     check("asset_uid_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
+
+    # BUG-106：撞车会把稳定指标降级为「变量」；--write 必须把它当作消失指标拦截。
+    collided_text = "### stdout\n[level] foo x=1\n[level] bar x=2\n### stderr\n"
+    stable_c, variable_c = parse_scene(collided_text)
+    old_collided = {"scenes": {"scenes/tests/x.tscn": {"metrics": {"level|-|x": "1"}}}}
+    gone_collided = disappeared_metrics(
+        old_collided,
+        {"scenes/tests/x.tscn": {"metrics": stable_c, "variable": variable_c}},
+    )
+    check(
+        "untagged_collision",
+        variable_c.get("level|-|x") == ["1", "2"] and gone_collided == ["level|-|x"],
+        f"variable={variable_c} gone={gone_collided}",
+    )
+    legal_text = (
+        "### stdout\n[player] apex frames=21 height=56.0\n[player] apex frames=21 height=56.1\n"
+        "### stderr\n"
+    )
+    stable_legal, variable_legal = parse_scene(legal_text)
+    problems = untagged_problems(
+        {"scenes/tests/x.tscn": {"metrics": stable_legal, "variable": variable_legal}}
+    )
+    check(
+        "legal_untagged",
+        not problems and bool(stable_legal or variable_legal),
+        f"problems={problems} stable={stable_legal} variable={variable_legal}",
+    )
+
+    # BUG-106：--write 遇到旧基线有、本次没有的稳定指标，必须逐条注明成因才允许重建。
+    gone_logs = tmp / "gone_logs"
+    gone_logs.mkdir()
+    (gone_logs / "tests__x.log").write_text(
+        "### stdout\n[test] name=S01 value=1\n### stderr\n", encoding="utf-8"
+    )
+    (gone_logs / "_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    gone_base = tmp / "gone_base.json"
+    old_payload = payload(c8)
+    old_payload["scenes"]["scenes/tests/x.tscn"]["metrics"] = {
+        "test|name=S01|value": "1",
+        "level|-|x": "1",
+    }
+    gone_base.write_text(json.dumps(old_payload), encoding="utf-8")
+    refused = write_baseline(gone_logs, gone_base, [], root=repo)
+    accepted = write_baseline(
+        gone_logs, gone_base, ["level|-|x=自检：该行已迁到带判别键的新格式"], root=repo
+    )
+    rebuilt = json.loads(gone_base.read_text(encoding="utf-8"))
+    gone_now = "level|-|x" not in rebuilt["scenes"]["scenes/tests/x.tscn"]["metrics"]
+    check(
+        "write_requires_disappeared_cause",
+        refused == EXIT_ARGS and accepted == EXIT_OK and gone_now,
+        f"refused={refused} accepted={accepted} gone_now={gone_now}",
+    )
 
     failed = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:
@@ -517,6 +746,13 @@ def main() -> int:
         "--baseline", type=Path, default=DEFAULT_BASELINE, help="基线文件（默认 tests/golden/scene_metrics.json）"
     )
     parser.add_argument("--write", action="store_true", help="用当前日志重建基线（写源版本字段）")
+    parser.add_argument(
+        "--accept-disappeared",
+        action="append",
+        default=[],
+        metavar="KEY=CAUSE",
+        help="--write 时逐条注明消失的稳定指标成因（可重复，如 'level|-|x=行已加判别键'）",
+    )
     parser.add_argument("--allow-stale", action="store_true", help="基线过期时仍比对（仅供排查，结果不得签收）")
     parser.add_argument("--self-test", action="store_true", help="故障注入自检（不读真仓）")
     parser.add_argument("--quiet", action="store_true", help="只打印结论")
@@ -526,35 +762,18 @@ def main() -> int:
     if args.self_test:
         return run_self_test()
 
+    if args.write:
+        return write_baseline(args.logs, args.baseline, args.accept_disappeared, REPO_ROOT)
+
+    if args.accept_disappeared:
+        print("[compare_golden] --accept-disappeared 只能与 --write 同用", file=sys.stderr)
+        return EXIT_ARGS
+
     data, problems = load_logs(args.logs)
     if problems:
         for p in problems:
             print(f"[compare_golden] {p}", file=sys.stderr)
         return EXIT_ARGS
-
-    if args.write:
-        problems = validate_complete(args.logs)
-        if problems:
-            for p in problems:
-                print(f"[compare_golden] 拒绝写基线：{p}", file=sys.stderr)
-            return EXIT_ARGS
-        meta, problems = capture_metadata(REPO_ROOT)
-        if meta is None:
-            print(f"[compare_golden] 拒绝写基线：{problems[0]}", file=sys.stderr)
-            return EXIT_ARGS
-        payload = {
-            **meta,
-            "note": "由 tools/compare_golden.py --write 生成；带 captured_commit 供新鲜度判定",
-            "scenes": {scene: {"exit_code": info["exit_code"], "metrics": info["metrics"]} for scene, info in data.items()},
-        }
-        args.baseline.parent.mkdir(parents=True, exist_ok=True)
-        args.baseline.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        total = sum(len(info["metrics"]) for info in data.values())
-        print(
-            f"已写入基线 {args.baseline}：{len(data)} 个场景 / {total} 个稳定指标；"
-            f"captured_commit={meta['captured_commit']} captured_dirty={len(meta['captured_dirty'])} 项"
-        )
-        return EXIT_OK
 
     if not args.baseline.is_file():
         print(f"[compare_golden] 基线不存在：{args.baseline}（先跑 --write）", file=sys.stderr)

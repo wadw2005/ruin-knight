@@ -68,9 +68,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WATCHED_PREFIXES = ("scripts/", "scenes/", "data/", "tests/", "autoload/", "assets/")
 UNWATCHED_PREFIXES = ("tests/golden/", "docs/")
 WATCHED_FILES = ("project.godot",)
-# Godot 从不加载的扩展名：这类文件改动不可能改变场景日志（assets/README.md、目录占位 .gitkeep、
-# 手工 .txt、门禁 .py、引擎自动生成的 .uid）。漏掉这一条会让一次纯文档改动把整批逼进重采。
-UNWATCHED_SUFFIXES = (".md", ".txt", ".py", ".uid", ".gitkeep")
+# Godot 从不加载的扩展名：这类文件改动不可能改变场景日志（assets/ 下的 README.md、目录占位 .gitkeep、
+# 手工 .txt、门禁 .py）。漏掉这一条会让一次纯文档改动把整批逼进重采。
+# 注意 .uid 不在此列：它是引擎的 UID 旁文件，场景/资源里确有 uid:// 引用（scenes/ 与 data/ 各有多处），
+# 单独改一个 .uid 可能改变资源解析结果，故按受监视处理（2026-11-28 用户指出并更正）。
+UNWATCHED_SUFFIXES = (".md", ".txt", ".py", ".gitkeep")
 
 NOISE_LINE = re.compile(r"\[perf\] t=|\[debug\] fps=|t_ms=")
 NOISE_KEYS = {"fps", "fps_min", "fps_max", "fps_avg", "wall_avg", "samples", "t"}
@@ -486,9 +488,18 @@ def run_self_test() -> int:
     (repo / "assets" / "sprites" / "hero.png").write_bytes(b"\x89PNG\r\n\x1a\n")
     git("add", "-A")
     git("commit", "-q", "-m", "c7 assets png")
+    c7 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c6), repo)
     code = compare_payload(payload(c6), data, repo, allow_stale=False, quiet=True)
     check("asset_png_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
+
+    # .uid 是 UID 旁文件：场景/资源用 uid:// 引用，单独改它也可能改变解析 → 必须判过期。
+    (repo / "assets" / "sprites" / "hero.png.uid").write_text("uid://selftestuid\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "c8 assets uid")
+    problems = source_problems(payload(c7), repo)
+    code = compare_payload(payload(c7), data, repo, allow_stale=False, quiet=True)
+    check("asset_uid_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
 
     failed = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:

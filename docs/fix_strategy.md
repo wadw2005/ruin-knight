@@ -36,7 +36,7 @@
 ### 1.1 可复核的事实
 
 - 2026-11-15 起四个批次（截至 2026-11-16）共产生 **33 条**派生 / 暴露 / 误判，**运行时回归 0 次**：当时 19 个采集场景与 golden 每次都绿。
-  现行总账见 `docs/derived_bugs.md`（截至 2026-11-28 为 45 条，C/F 收口又登记 102/103/106/107）；本段只陈述那四个批次的历史实测，不复述现行数字。
+  现行总账见 `docs/derived_bugs.md`（截至 2026-11-28 为 47 条，含 C/F 收口的 102/103/106/107 与监管发号的 108/109）；本段只陈述那四个批次的历史实测，不复述现行数字。
 - 问题全部集中在「文档、注释、计数、判据口径」这一层，不在游戏逻辑。
 - 密度（条 / 100 行 diff）：A 组 ≈0.5 → D 组 ≈1.6 → G 组 ≈2.2 → B 组两轮 ≈1.4。
   密度没降，但**严重级总体在降**：最早是 P2「门禁说假话」，D/G 之后多为 P3/P4「注释、表格、面板显示」；
@@ -227,7 +227,7 @@ fail-open 是判据在不该通过时通过；这一种是判据通过、**所�
    空列表 = 干净）、`captured_at`。缺任一项按「未验证」处理，不得当证据。
 2. **采集前置（脏路径口径）**：采集时 `git status --porcelain -uall` 的脏路径只许落在**非受监视路径**上；
    凡受监视路径有未提交改动 → 不许采集。判据是「会不会改变日志内容」：`docs/**` 不产生日志，
-   `tests/golden/**` 是被写对象本身，`tools/**/*.py` 是 Python 门禁（Godot 不加载），`out/` 已 gitignore（不计入）；**扩展名层面**同理——Godot 从不加载 `.md` / `.txt` / `.py` / `.uid` / `.gitkeep`，故 `assets/README.md`、目录占位 `.gitkeep` 这类改动即使落在受监视目录下也不算来源（2026-11-28 收窄，见 §12 第 12 条）。
+   `tests/golden/**` 是被写对象本身，`tools/**/*.py` 是 Python 门禁（Godot 不加载），`out/` 已 gitignore（不计入）；**扩展名层面**同理——Godot 不加载 `.md` / `.txt` / `.py` / `.gitkeep`，故 `assets/README.md`、目录占位 `.gitkeep` 这类改动即使落在受监视目录下也不算来源（2026-11-28 收窄，见 §12 第 12 条）。反过来，`.uid` 虽是旁文件却**算受监视**：`scenes/` 与 `data/` 里存在 `uid://` 引用，单独改一个 `.uid` 可能改变解析结果（同日三次修订，见 §12 第 13 条）。
    **受监视路径**（2026-11-28 收窄，见 §12 第 11 条）= `scripts/`、`scenes/`、`data/`、`tests/`（`tests/golden/` 除外）、
    `autoload/`、`assets/`、`project.godot`，以及 `tools/` 下的 `.gd`（有场景 preload：`graybox_dump` /
    `level_data_check` / `build_sprite_frames_runner` / `sprite_frames_builder`）。唯一实现真源是
@@ -839,7 +839,8 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
     故 `tools/` 只监视 `.gd`。`--self-test` 由 7 例扩到 10 例（新增「`tools/*.py` 改动不算过期」
     「`tools/*.gd` 改动算过期」「只有 `docs/**` 脏时允许 `--write`」）。
 
-12. **修订（2026-11-28 二次，实测触发）**：受监视判据再补一维**扩展名**（`UNWATCHED_SUFFIXES` = `.md` / `.txt` / `.py` / `.uid` / `.gitkeep`）。触发事实：上一笔文档提交（含审计带进来的 `assets/README.md` 与 BUG-109 删除的 `assets/sprites/boss/.gitkeep`）都落在 `assets/` 前缀下，提交后 golden 立刻判 `[stale]` exit 2，而这两者都不可能改变任何指标。教训与第 11 条同型：**判据的范围要按「能不能被加载」定义，不能按目录名定义**——按目录名定义时，目录里一旦混进说明文件，判据就退化成「每改一次说明就重采全部场景」。同批 `--self-test` 10 → 12 例（新增「`assets/README.md` + `.gitkeep` 改动不算过期」，以及反向的「`assets/sprites/*.png` 改动算过期」，防止收窄过头）。
+12. **修订（2026-11-28 二次，实测触发）**：受监视判据再补一维**扩展名**（`UNWATCHED_SUFFIXES` = `.md` / `.txt` / `.py` / `.gitkeep`；当时还列了 `.uid`，同日三次修订移出，见第 13 条）。触发事实：上一笔文档提交（含审计带进来的 `assets/README.md` 与 BUG-109 删除的 `assets/sprites/boss/.gitkeep`）都落在 `assets/` 前缀下，提交后 golden 立刻判 `[stale]` exit 2，而这两者都不可能改变任何指标。教训与第 11 条同型：**判据的范围要按「能不能被加载」定义，不能按目录名定义**——按目录名定义时，目录里一旦混进说明文件，判据就退化成「每改一次说明就重采全部场景」。同批 `--self-test` 10 → 12 例（新增「`assets/README.md` + `.gitkeep` 改动不算过期」，以及反向的「`assets/sprites/*.png` 改动算过期」，防止收窄过头）。
+13. **修订（2026-11-28 三次，用户指出）**：`.uid` 从「不加载」移出，改按**受监视**处理。原判据把它当前缀里的噪音文件，但本仓 `scenes/`（2 个文件、6 处）与 `data/`（8 个文件、63 处）以及 `assets/`（2 个文件、6 处）确实存在 `uid://` 引用——`.uid` 是引擎的 UID 旁文件，单独改它就足以改变资源解析，正属「会改变日志内容」的定义。`--self-test` 12 → 13 例（新增「只改某个资产的 `.uid` 旁文件也必须判过期」），与第 12 条的反向断言配对：**该放行的放行、该监视的监视，两边都要有反向用例**。不重采基线：`9b11c7a..HEAD` 无 `.uid` 改动，按新口径仍新鲜。
 
 ---
 
@@ -939,6 +940,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-28 | 只改 `tools/check_doc_refs.py`（Python 门禁）就让 golden 判 `[stale]`：原口径「除 docs 与 tests/golden 外一律算来源」把门禁脚本也算进来 | §4 第 2、4 条改为显式受监视路径（含 `tools/**/*.gd`、不含 `tools/**/*.py`），唯一真源指向 `tools/compare_golden.py` 常量；`tools/compare_golden.py` 判据与 `--self-test`（7 → 10 例）同批落地；§12 第 11 条 | 用户裁定方案 A + 本对话实测（`6e5bd0c` 后 `[stale]`） |
 | 2026-11-28 | 编辑事故当时只有流程约束、没有机器判据（用户要求「登记后添加」） | `tools/check_doc_refs.py` 增判据 8（正文草稿标记）+ `--self-test` 4 例；台账 §9 加寿命行、`docs/tools.md` 同步、§13.13 第 2 条改为「机器兜底 + read 回看」 | 用户 m01519 + §9「新机制必须登记寿命」 |
 | 2026-11-28 | 一笔文档提交（含审计带入的 `assets/README.md` 与 BUG-109 删除的 `.gitkeep`）落在 `assets/` 前缀下 → golden 判 `[stale]` exit 2：按目录名的口径把说明文件也当来源 | §4 第 2 条补扩展名维度；`tools/compare_golden.py` 增 `UNWATCHED_SUFFIXES` 并补 2 例反向 self-test（10 → 12）；§12 第 12 条；`docs/tools.md` 同步 | 本对话实测（`b2bdcfb` 后 `[stale]`），与 §12 第 11 条同型的第二次收窄 |
+| 2026-11-28 | 扩展名收窄把 `.uid` 也划成噪音，而本仓 `scenes/`（2 个文件 / 6 处）与 `data/`（8 个文件 / 63 处）确有 `uid://` 引用：改旁文件会改解析 | `.uid` 移出 `UNWATCHED_SUFFIXES`，按受监视处理；`--self-test` 12 → 13（新增「只改某个资产的 `.uid` 旁文件也必须判过期」）；§4 第 2 条与 §12 第 13 条、`docs/tools.md` 同步 | 用户 2026-11-28 指出；不重采（`9b11c7a..HEAD` 无 `.uid` 改动） |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）
 

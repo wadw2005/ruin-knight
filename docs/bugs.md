@@ -3,7 +3,11 @@
 > 用途：新对话接手时逐条检查、修复。本文只登记事实与证据；修复方案是建议不是命令，动手前按宪法 §7 先给计划。
 > 初版 2026-11-15 22:50，基线 `5372ca8`。**2026-11-16 20:5x 压缩整理**：已修条目压成一行，详情逐字迁入 `docs/history/bugs-archive-2026-11-16.md`。逐批修订记录见该档案文件头与 git log。
 > 编号约定：初版 `B-01..B-10` 保留为历史编号，现行统一 `BUG-001` 起；对照见 §2.3。
-> **本文的写法（2026-11-16 立）**：一行一条；已修不展开（进档案）；未修 ≤15 行；正文 ≤260 行（不含空行），超出先归档；新增机制必须登记 §9（阶段 + 寿命 + 淘汰条件）。
+> **本文的写法（2026-11-16 立；2026-11-27 放宽上限）**：一行一条；已修不展开（进档案）；未修 ≤30 行；正文 ≤320 行（不含空行），超出先归档；新增机制必须登记 §9（阶段 + 寿命 + 淘汰条件）。
+
+> 上限放宽依据（2026-11-27）：原「未修 ≤15 行 / 正文 ≤260 行」在批3 期间被顶破——补登 BUG-095/096/102/103/104 时实测未修 19 行、正文 273 非空行，且每批仍在产生衍生条目。
+> 上限的作用是逼归档，不是逼人不登记，所以按实测留约 1.5 倍余量重设（≤30 行 / ≤320 行）。
+> 超限处置不变：先把已修明细迁 `docs/history/`，再写新内容；**不许为凑行数把不同组的 BUG 并成一行**（那会让按组派生失效）。
 
 ---
 
@@ -57,6 +61,11 @@
 | BUG-042..052 | P2/P3 | E 工具 11 条（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 口径矛盾、`recolor_tiles` 双槽、生成器非幂等、`__pycache__` 残留等，见 §3.7） | E |
 | BUG-076 | P2 | `art_full_test.gd:15` `MIN_FPS=58` 取单次最小采样，抖动即红（同提交实测 56 FAIL / 59 PASS / 60 PASS） | F |
 | BUG-083 | P3 | `follow_camera.gd:51` 先 `round()` 再加 `shake_offset` → 抖动期非整数像素（当前无写入者，等 M3） | G |
+| BUG-095 | P2 | `tools/check_doc_refs.py` 的豁免表只有成员判断（`read_allow()` `:72-81` / `is_allowed()` `:84-87`），没有「豁免必须命中」的反向判据 → 过期豁免永不报红；同仓正例 `tools/check_data_contract.py:292-293` | 3 |
+| BUG-096 | P4 | `.github/workflows/constitution.yml:22` 注释仍写「run_checks 的 7 项口径…不把它算作第 8 项」，与脚本 `CHECKS` 实际项数矛盾（活文档说假话） | 7 |
+| BUG-102 | P2 | CI 只跑 `tools/run_checks.py` 与 `tools/check_doc_refs.py`，runner 无 Godot → `runtime_probes` 恒 SKIP，而 `run_checks` 仍 exit 0 并打印「9 项检查全部通过」→ 运行时探针在 CI 永不执行 | 7 |
+| BUG-103 | P4 | `tools/check_constitution.py:47-49` 的 `TUNING_SAVE` 白名单无条件放行 `player_tuning_<ts>.tres`，注释写「允许保留在 data/ 下」，与 BUG-089「快照不入库」的决定相反 | 3 |
+| BUG-104 | P2 | `tests/golden/scene_metrics.json` 无源版本字段、`tools/compare_golden.py` 不校验快照来源 → 旧日志对旧基线仍 PASS（C 批后实测 7 场景 / 28 键过期）；修法见 `docs/fix_strategy.md` §7.1.4 | F |
 
 ### 2.2 已修（详情在档案，本节不展开）
 

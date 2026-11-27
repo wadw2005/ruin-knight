@@ -31,3 +31,6 @@ docs/credits.md :: docs/handoff_rk018_terrain.md
 docs/credits.md :: docs/handoff_rk019_boss.md
 docs/credits.md :: docs/handoff_rk021.md
 docs/history/bugs-archive-2026-11-16.md :: docs/m1_handoff.md
+# === 已删除文件的历史记录（与 Q6=A 同型：删除动作本身要留档，路径实体不再存在） ===
+# BUG-109：assets/sprites/boss/.gitkeep 2026-11-28 经用户授权删除，台账 §2.2/§3.7 保留记录
+assets/sprites/boss/.gitkeep

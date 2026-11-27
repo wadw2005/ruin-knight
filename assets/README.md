@@ -1,6 +1,6 @@
 # assets/ 素材目录说明
 
-> 上级依据：[`docs/style-bible.md`](../docs/style-bible.md) v0.4（像素规则）、[`docs/GDD.md`](../docs/GDD.md) v1.3（玩法数值）。
+> 上级依据：[`docs/style-bible.md`](../docs/style-bible.md) v0.5（像素规则）、[`docs/GDD.md`](../docs/GDD.md) v1.4（玩法数值）。
 > 本文件只说明「东西放哪、叫什么」，**像素规则一律以 style-bible 为准**。
 
 ## 1. 目录与内容
@@ -11,7 +11,7 @@
 | `sprites/enemies/mossguard/` | 苔甲卫（32×32 画布，身体 24×24） | `mossguard_sweep_sheet_2f_32x32.png` |
 | `sprites/enemies/weeping_idol/` | 泣石像（32×32 画布，身体 16×20） | `weeping_idol_charge_sheet_4f_32x32.png` |
 | `sprites/enemies/moss_crow/` | 苔鸦（32×32 画布，身体 16×12） | `moss_crow_dive_sheet_2f_32x32.png` |
-| `sprites/boss/` | Boss 身体动画条带（64×64 画布，身体 48×64） | `boss_phase_shift_sheet_8f_64x64.png` |
+| `sprites/enemies/boss/` | Boss 身体动画条带（64×64 画布，身体 48×64） | `boss_phase_shift_sheet_8f_64x64.png` |
 | `sprites/fx/` | 刀光、落点虚影、弹丸、落石、命中火花（独立精灵） | `fx_hit_spark_sheet_4f_16x16.png` |
 | `sprites/weapon/` | 独立武器/锤头/剑刃，**不并入身体帧** | `weapon_mossguard_hammer_sheet_3f_56x32.png` |
 | `sprites/props/` | 非 16×16 的场景物件（**前缀必须 `props_`**）：检查点柱 16×40、SAVE 标记 8×16、石碑 12×28、终点门 32×64、石柱 24×64、碎石平台 48×8、回血泉 24×24、崩塌石台 16×8 | `props_checkpoint_pillar_light_sheet_3f_16x40.png` |
@@ -84,7 +84,7 @@
   ```bash
   py -3.12 tools/check_appendix_a.py --quiet   # 附录 A 十二问（人工项读 tools/human_signoff.txt）
   py -3.12 tools/check_asset_names.py          # 命名 / 条带帧宽 / 尺寸后缀 / 前缀（扫全部 assets/）
-  py -3.12 tools/run_checks.py                 # 提交前全量，exit 0 才可提交（CI 同口径）
+  py -3.12 tools/run_checks.py                 # 提交前全量，exit 0 才可提交（CI 的 runtime_probes 无 Godot 时会 SKIP，见 docs/bugs.md 的 BUG-102）
   ```
 
   退出码 `0` 通过、`1` 不合规、`2` 参数或环境错误（扫描集为空也算 2）。

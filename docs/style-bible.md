@@ -68,7 +68,7 @@
 | 1.14 | 禁止动态模糊、景深、泛光、色差（GDD §1） | 画面无模糊/光晕/色边；镜头抖动、闪白、Dissolve 属运行时，允许 |
 | 1.15 | 阶段 0 色块占位阶段豁免本文件；入库前必须过检（GDD §9.2） | 占位图不进 `assets/` 成品目录，或单独标记 |
 
-> 待办（不在本文档改）：`project.godot` 目前没有 320×180 viewport、1280×720 override、`scale_mode="integer"`、`default_texture_filter=0`。按宪法 §8，改前先关编辑器。
+> 已完成（2026-11-28 复核）：`project.godot` 已有 320×180 viewport、1280×720 override、`stretch/mode="canvas_items"` + `scale_mode="integer"`、`default_texture_filter=0`。
 
 ### 1.2 帧画布与可见像素框
 
@@ -558,7 +558,7 @@ AI 模型普遍**不擅长**精确像素网格、精确帧数和条带切分。�
 | 9 | GDD 地面/平台 y=148/132/116/84 | 瓦片网格原点 y=4；不要按 y=0 铺 |
 | 10 | 48×8 平台、24×64 石柱、6×6 弹丸、12×12 落石 | 按 props/FX 处理，不进 16×16 tileset |
 | 11 | GDD 未定义 L2 断旗颜色 | 旧布米白 + 暗红小面积，不撞 5.4 |
-| 12 | `project.godot` 缺 320×180 / 1280×720 / 整数缩放 / Nearest | 待办；改前先关 Godot 编辑器（宪法 §8） |
+| 12 | `project.godot` 缺 320×180 / 1280×720 / 整数缩放 / Nearest | **已落地**（2026-11-28 复核；四项均在 `project.godot`） |
 | 13 | Endesga 商用许可 | 发布前复核，写入 `docs/credits.md` |
-| 14 | `docs/credits.md` | 尚未创建，建议随第一批外部素材一起建 |
+| 14 | `docs/credits.md` | **已创建**（2026-11-28 复核） |
 | 15 | 音频规格（GDD §9.3/§9.4） | 不在本文档范围 |

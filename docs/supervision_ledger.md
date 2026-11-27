@@ -28,7 +28,10 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 3. 衍生未编号 + `runtime_probes` 未进 `docs/bugs.md` §9 → 登记 BUG-102 / 103。
 4. 「8 项」口径已与脚本不符（实际输出 9 行）→ 已随活文档回填。
 
-**F 批（BUG-076 / 087 / 104 / 105）尚未交验收包**：104 / 105 已由 `0b3c6c8` / `9b11c7a` / `df0e0b4` 落地，作为 C 批退回的整改项记在上面那一行，**不单独签收**；076 / 087 未动手（`tests/art_full_test.gd:15` 仍 `MIN_FPS: int = 58`，`scripts/levels/feel_test.gd:49` 坑底仍建碰撞）。
+> **2026-11-28 整改复验（监管窗口）**：上述 1–4 项均已闭合——①台账已回填 `docs/bugs.md` §2.2；②golden 已由 `0b3c6c8` 绑定源版本、`df0e0b4` 重采为 19 场景 / 528 指标（采集 HEAD `9b11c7a`）；③衍生 102/103/104/105 已有正式编号，106/107 于 2026-11-28 登记、108/109 同日由监管窗口发号；④门禁统一为 9 行 = 8 项静态 + `runtime_probes`（无 Godot 时 SKIP；CI 恒 SKIP 仍是 BUG-102）。C 批代码证据：`6dfdd0e` / `a7b72a2`。
+> 表内「结论」列保留 2026-11-27 的**退回**不改写（历史签收记录）；就代码与证据本身而言，整改后可视为**已闭合**，剩余 076/087/106/107 归 F 批，不由 C 批承担。
+
+**F 批（BUG-076 / 087 / 104 / 105 / 106 / 107）尚未交验收包**：104 / 105 已由 `0b3c6c8` / `9b11c7a` / `df0e0b4` 落地，作为 C 批退回的整改项记在上面那一行，**不单独签收**；076 / 087 / 106 / 107 未动手（`tests/art_full_test.gd:15` 仍 `MIN_FPS: int = 58`；`scripts/levels/feel_test.gd:49` 坑底仍建碰撞；`tools/compare_golden.py` 的 `line_id()` 仍未修 BUG-106；`scripts/camera/follow_camera.gd:38` 仍打印 `room=0x0`）。
 
 ---
 
@@ -89,7 +92,7 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 现象（命令 + 原文） | BUG-026 把相机缺省改 0 后，7 个场景 28 个 camera 行里 room=3200x180 那组键失效，而 `compare_golden` 只比「上次采集的日志 vs 基线」、不重跑场景也不看 HEAD → 仍打 `PASS: 19 个场景 / 516 个指标与基线一致` |
 | 根因分类 | ④c（派生快照未绑定源版本，见 §1.2 增补） |
 | 为什么策略没拦住 | 旧 §4 只有四类探针，没有「快照型」；三绿里这一绿被当成「本 HEAD 的数值回归结论」引用 |
-| 建议新增判据 | 快照自带 `captured_commit` / `captured_dirty` / `captured_at`；新鲜度窗口；缺字段或过期 return 2（已落 §4「快照型判据」五条 + 工具 `--self-test` 7 例） |
+| 建议新增判据 | 快照自带 `captured_commit` / `captured_dirty` / `captured_at`；新鲜度窗口；缺字段或过期 return 2（已落 §4「快照型判据」五条 + 工具 `--self-test` 10 例，2026-11-28 由 7 例扩到 10） |
 | 影响面 | 所有依赖 golden 的「绿」；不影响运行时 |
 
 #### 2.2.4 BUG-105 日志行缺判别键，撞行标识（已修）
@@ -104,6 +107,19 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 为什么策略没拦住 | 日志门禁只在重采时暴露；§4 没有「日志行判别键必须唯一且含字符串键」的条款 |
 | 建议新增判据 | 新增日志行时 grep 同模块已有行，确认第一个非噪声非数值 key 唯一；每行至少放一个字符串判别键（如 `state=kept`） |
 | 影响面 | 只在 golden 采集时暴露；运行时无影响 |
+
+#### 2.2.5 BUG-108 沙箱内设 `RK_GODOT` 时 `runtime_probes` 假红（2026-11-28 发号）
+
+| 字段 | 内容 |
+|---|---|
+| 编号 | BUG-108（未修；登记 `docs/bugs.md` §2.1 与 §3.7） |
+| 产生批次 | C 批收口 / 2026-11-28 全仓审计 |
+| 触发动作 | 在 DSH 文件沙箱内设 `RK_GODOT` 后跑 `py -3.12 tools/run_checks.py` |
+| 现象（命令 + 原文） | `FAIL: runtime_probes`、`FAIL scenes/tests/c2a_probe.tscn exit=1 tail=[probe] check tag=089 ok=false … loadable=false`、`FAIL: 1 项未通过（runtime_probes）` RC=1；同一场景经 `godot_run_headless` 为 `ok=true` exit 0；py 子进程 stderr：`ERROR: Cannot save file 'user://tuning/player_tuning_2026-11-28-01-00-06.tres'`、`[tune] save … result=19` |
+| 根因分类 | ④（判据只覆盖「找不到 Godot」与「跑完」，没有「找到但 `user://` 被拦」）+ ③（台账原文写「设 `RK_GODOT` 即 PASS」） |
+| 为什么策略没拦住 | C 批验收一律走 `godot_*` 工具通道；BUG-102 的反向证据来自沙箱外且未附原文，也没把「宿主沙箱拦 `user://`」接到 `run_checks` 的 `RK_GODOT` 分支 |
+| 建议新增判据 | `run_checks` 加 `user://` 预检或识别 `Cannot save file 'user://` 特征 → 打 `runtime_probes BLOCKED reason=user_write_denied` 计「未验证」，不把环境限制算成探针 FAIL；文档侧把复现句限定为「沙箱外 / 正常桌面环境」 |
+| 影响面 | 任何在 DSH 内按台账复跑门禁的人都会得到假红；不涉及 gameplay、资产、`data/*.tres` |
 
 ### 2.3 监管者自身失误登记（2026-11-27 增）
 
@@ -125,7 +141,8 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 日期 | 事项 | 为什么需要裁决 | 状态 |
 |---|---|---|---|
 | 2026-11-27 | CI 是否装 Godot 以真正执行 `runtime_probes`（BUG-102） | 要改 CI 与门禁口径，属红线级 | 待裁决 |
-| 2026-11-27 | C 批退回后是否重开卡复验（11 条代码已实修，缺口在台账与口径） | 是否再走一轮验收由用户定 | 待裁决 |
+| 2026-11-27 | C 批退回后是否重开卡复验（11 条代码已实修，缺口在台账与口径） | 是否再走一轮验收由用户定 | 待裁决（2026-11-28 整改复验四项已闭合，见 §1 C 行下说明） |
+| 2026-11-28 | 删除 `assets/sprites/boss/.gitkeep`（BUG-109，旧路径空占位，Boss 实际在 `assets/sprites/enemies/boss/`） | 删除属 `assets/` 写域（`docs/bugs.md` §5 红线），需用户授权才能动 | 已裁决：用户 2026-11-28 回「109删除」，随同日文档提交执行；未动 PNG / `.import` |
 
 ---
 

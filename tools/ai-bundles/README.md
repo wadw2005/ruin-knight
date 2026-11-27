@@ -36,8 +36,8 @@ plugin_manager(action="set_bundle", target="@ruin-knight/elevenlabs-mcp", enable
 
 ## M2 期间的使用纪律
 
-- 先跑通 **RK-013**（`tools/check_palette.py` 还没写）+ `tools/pixelize.py` 的后处理链，再开始批量生成。验收口径是 `bad=0`。
-- 玩家 36 帧先做——它是后面所有敌人的 `style_image` 锚点。顺序错了后面全部返工。
+- 先跑通 **RK-013**（`tools/check_palette.py` 已入库）+ `tools/pixelize.py` 的后处理链，再开始批量生成。验收口径是 `bad=0`。
+- 玩家 32 帧先做——它是后面所有敌人的 `style_image` 锚点。顺序错了后面全部返工。
 - 每次生成都要落一条 `art_source/prompts/` 记录（参数、种子、日期、后处理命令），RK-023 会查。
 - PixelLab **不产出 `.aseprite`**。`docs/style-bible.md:323` 的命名表里有一条「源文件 → `art_source/{subject}_{state}.aseprite`」，但**它不进入库门槛**——附录 A「单张图 12 问」第 12 条只要求"来源已记录"，没有要求源文件格式。所以可以只留 PNG 源 + `prompts/` 记录；想让 `art_source/` 里真有 `.aseprite`，需人工在 Aseprite 里重描一遍。
 

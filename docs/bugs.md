@@ -24,7 +24,7 @@
 
 ## 1. 基线（修 BUG 时不得回退）
 
-| 项目 | 当前值（2026-11-16 终点体验批次后实测，与 D 组/A 组重做时数值一致） | 复跑命令 |
+| 项目 | 当前值（2026-11-28 全仓审计复跑） | 复跑命令 |
 |---|---|---|
 | 统一自检 | 9 行 = 8 项 PASS + `runtime_probes` SKIP（C 组接入；B 组起含 `data_contract`），**未验证 2 条（M10 BLOCKED、无 Godot 时 `runtime_probes`）**，exit 0 | `py -3.12 tools/run_checks.py` |
 | 素材规模 | 126 PNG / 126 `.import` | `py -3.12 tools/check_imports.py` |
@@ -32,14 +32,14 @@
 | 附录 A | 126 张 0「否」；Q12 126/126；**人工 204 处已签收**（`tools/human_signoff.txt`） | `py -3.12 tools/check_appendix_a.py --quiet` |
 | 附录 B | WARN 0；M1–M9 PASS；**M10 BLOCKED**（运行时未接线）；**M11 PASS**（机器判据）；**M12 PASS**（读签核）；M2 石族 0.9531 / M3 E 0.0000 | `py -3.12 tools/check_art_metrics.py --quiet` |
 | 60 FPS | `samples=33 fps_min=60 fps_max=60 fps_avg=60.0 goal=true frames=2108` | 窗口跑 `scenes/tests/art_full_test.tscn` |
-| headless 回归 | 11 个 `scenes/tests/*.tscn` 全部 exit 0；19 个 `.tscn`（含 8 个关卡/预览场景）冒烟 exit 0 | `godot_run_headless --scene <scene>` |
+| headless 回归 | 11 个旧回归 `scenes/tests/*.tscn` exit 0；`scenes/tests/` 现 16 个（另 4 个 C 批探针 + `data_contract_runtime_test`，无 Godot 时 `runtime_probes` SKIP）；golden 采集 19 个场景（11 tests + 8 关卡/预览） | `godot_run_headless --scene <scene>` |
 | 数值回归（golden） | **19 场景 / 528 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-27 重采 516 → 528，见下方 C 批注；基线自带 `captured_commit`，采集 HEAD `9b11c7a`） | `py -3.12 tools/compare_golden.py` |
 
 > 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表前 8 项 PASS 现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
 > D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；护栏 `py -3.12 tools/check_doc_refs.py` 的扫描篇数与引用数由脚本自己打印（本文不复制这些数字，避免改一处就过期），**DOC=0** 才算过。
 > 终点体验批次（2026-11-16，BUG-080/081/082/084）只改 5 个脚本，`data/` 与 `assets/` 零改动；golden 基线由 504 → **507** 指标（新增 `level|-|respawns` 与 jump_height 的 `fall_frames`，都是本轮日志里本来就有、上一版因抖动没被判稳定的项）。
 > B 组（2026-11-16，BUG-004/014..022/085）golden 基线 507 → **516** 指标，重采后先 FAIL 18 处、逐条确认全是本批**预期差异**后才 `--write`：`anim|-|scene_guards 2→3`（S5 给 `SCENE_GUARDS` 加了 `scenes/enemies/boss.tscn`）、`build_sprite_frames|mode=dry_run|files 6→8`（新增 boss/body + boss/weapon 两层）、以及 `scenes/tests/level_data_check.tscn` 的 16 条 `data|*|frames 1→0` / `data|*|idle_fps 1.0→0.0`（S2 把 `prop_def.gd` 的 `frames`/`idle_fps` 默认值清零，非 checkpoint 道具本就不该有动画帧，dump 只如实打印字段）。
-> C 组运行时（2026-11-27，BUG-023..030/083/088/089，`6dfdd0e` / `a7b72a2`）与 F 批验收（`0b3c6c8` / `9b11c7a` / `df0e0b4`）让 golden 516 → **528**，两条来源：①`follow_camera` 缺省改 0（BUG-026）后 7 个场景的 `camera|room=3200x180|*` 28 键整组改名；②BUG-105 给 `checkpoint_keep` 加 `state=kept` 判别键后 2 个场景各多 3 键，同时 `movement_test` 的 6 个 `expect_*` 首次被判稳定。基线同时开始记录 `captured_commit` / `captured_dirty` / `captured_at`（BUG-104）：来源路径脏或快照过期即打印 `[stale]` 并 exit 2。
+> C 组运行时（2026-11-27，BUG-023..030/083/088/089，`6dfdd0e` / `a7b72a2`）与 F 批验收（`0b3c6c8` / `9b11c7a` / `df0e0b4`）让 golden 516 → **528**，三处来源：①`follow_camera` 缺省改 0（BUG-026）后 7 个场景的 `camera|room=3200x180|*` 28 键整组改名；②BUG-105 给 `checkpoint_keep` 加 `state=kept` 判别键后 2 个场景各多 3 键；③`movement_test` 的 6 个 `expect_*` 首次被判稳定。基线同时开始记录 `captured_commit` / `captured_dirty` / `captured_at`（BUG-104）：来源路径脏或快照过期即打印 `[stale]` 并 exit 2。
 
 ---
 
@@ -50,13 +50,14 @@
 | ID | P | 一句话（详情见 §3） | 组 |
 |---|---|---|---|
 | BUG-087 | P3 | `feel_test.gd:49` 坑底仍是 `GROUND_TOP + TILE`（=176）实心块 → `fall_limit=260` 的重生分支不可达；BUG-085 只修了 `test_room` 一半（衍生自本批） | B→F |
-| BUG-042..052 | P2/P3 | E 工具 11 条（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 口径矛盾、`recolor_tiles` 双槽、生成器非幂等、`__pycache__` 残留等，见 §3.7） | E |
 | BUG-076 | P2 | `art_full_test.gd:15` `MIN_FPS=58` 取单次最小采样，抖动即红（同提交实测 56 FAIL / 59 PASS / 60 PASS） | F |
 | BUG-106 | P2 | `tools/compare_golden.py:89-101` 的 `line_id()` 对无字符串键的行退化为 `模块\|-`，同模块两行会撞车；`--write`（:499-521）不比对旧基线，指标消失无成因也照写 → 断言静默丢失 | F |
 | BUG-107 | P3 | `scripts/camera/follow_camera.gd:38` 在 `_ready()` 打印 `[camera] ready ... room=0x0`，关卡注入 room 在其后 → 7 个场景的 golden 指标名记成 `room=0x0`，与实际房间尺寸脱钩 | F |
+| BUG-042..052 | P2/P3 | E 工具 11 条（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 口径矛盾、`recolor_tiles` 双槽、生成器非幂等、`__pycache__` 残留等，见 §3.7） | E |
 | BUG-095 | P2 | `tools/check_doc_refs.py` 的豁免表只有成员判断（`read_allow()` `:72-81` / `is_allowed()` `:84-87`），没有「豁免必须命中」的反向判据 → 过期豁免永不报红；同仓正例 `tools/check_data_contract.py:292-293` | 3 |
 | BUG-096 | P4 | `.github/workflows/constitution.yml:22` 注释仍写「run_checks 的 7 项口径…不把它算作第 8 项」，与脚本 `CHECKS` 实际项数矛盾（活文档说假话） | 7 |
 | BUG-102 | P2 | CI 只跑 `tools/run_checks.py` 与 `tools/check_doc_refs.py`，runner 无 Godot → `runtime_probes` 恒 SKIP，而 `run_checks` 仍 exit 0 并打印「9 项检查全部通过」→ 运行时探针在 CI 永不执行 | 7 |
+| BUG-108 | P3 | 沙箱内设 `RK_GODOT` 跑 `run_checks` 时 `runtime_probes` 假红（`c2a_probe` 的 089 因 `user://` 被宿主拦拿到 `result=19`；同一场景经 `godot_*` 为 exit 0），且台账原写「设 `RK_GODOT` 即 PASS」 | 7 |
 | BUG-103 | P4 | `tools/check_constitution.py:47-49` 的 `TUNING_SAVE` 白名单无条件放行 `player_tuning_<ts>.tres`，注释写「允许保留在 data/ 下」，与 BUG-089「快照不入库」的决定相反 | 3 |
 
 ### 2.2 已修（详情在档案，本节不展开）
@@ -70,14 +71,15 @@
 | BUG-077..079, 086 | D 组衍生（3 处表格竖线转义、`§2.1`→`§2.4`、10 个 = 自动 8 + 护栏 2、字模字符集竖线） | `c2110d5` / `5c9ad69` | 档案 §3.6b |
 | BUG-080..082, 084 | G 组（`PROP_Z=-1` 道具 z 序、通关即锁 + `Settlement` 结算 + 掉出界 `_keep_in_arena()`、`jump_meter` 注释、`[level] respawn`） | `5c9ad69` | 档案 §3.10 |
 | BUG-004, 014..022, 085 | B 组数据契约（默认值清零 + `## @required` 契约 + 14 个 tuning 值/6+6 色/5 段/6 props 落盘 + 删快照 + Boss 16 条入 `anim_table` + `test_room` 读 layout 且坑改真坑 + 新增 `check_data_contract.py` 门禁） | `1b40afa` | 本文 §3.4 |
-| BUG-097 | B 组补证 B-2a：`check_data_contract.py` 增 `--self-test`（6 例 `tempfile` fixture：S0 合法仓必绿、S1/S2/S3/S5 必红、S4 空目录 exit 2）+ 台账命令块 + §9 寿命更新 | `8b533d5` | 档案 §3.15 |
+| BUG-097 | B 组补证 B-2a：`check_data_contract.py` 增 `--self-test`（7 例 `tempfile` fixture：S0 合法仓必绿、S1/S2/S3/S5 必红、S4 空目录 exit 2、S6 注释句里的 `@required` 不算标记）+ 台账命令块 + §9 寿命更新 | `8b533d5` | 档案 §3.15 |
 | BUG-099 | B 组补证 B-2b：三个运行时探针固化成 `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn`（P1 检查点 light fps 守护 / P2 `test_room` 真坑 / P3 sprite_frames parity），12 项断言（BUG-100 后扩到 18）+ 三例反向注入 | `8b533d5` | 档案 §3.12 |
 | BUG-098 | B 组补证 B-2c：档案 §3.11 原本只有「事实/修法/验收」，缺三类断言（正向/反向/引用）；`docs/fix_plan_all_bugs.md` §2 待修条数写 32（实测 24）、§3 对话 1 行未标 ✅ 与实际文件数 | `8b533d5` | 档案 §3.11 |
 | BUG-100 | B 组衍生：坑是 `kind` 的一个值（`"pit"`），只有 `test_room` 认它，`graybox_level` 对所有 kind 无条件建碰撞 → 把 pit 写进任何 graybox 关卡就复刻 BUG-085；`debug_pit`/`debug_backdrop` 被门禁要求必填却只有 `test_room` 读 | `00f5d8d` | 档案 §3.13 |
 | BUG-101 | 判据 B 用整行子串 `"@required" in 注释行` 判定必填标记 → 在注释里写「本字段不标 @required」就让 18 个段块报缺字段 `hole`（文档措辞能改坏门禁） | `d2c3a01` | 档案 §3.14 |
-| BUG-023..030, 083, 088, 089 | C 组运行时与 UI（检查点重生点初始化 / 面板空指针 / 武器层朝向 / 相机缺省改 0 / `zone_exited` 清零 / overlay 退场 / 检查点保序 / 测试数值改读 `data/` 且物理帧不 `free` / 相机先加抖动再取整 / 面板字段与布局 / 保存改写 `user://tuning/`） | `6dfdd0e` / `a7b72a2` | `out/handoff/C-batch-report.md` |
+| BUG-023..030, 083, 088, 089 | C 组运行时与 UI（检查点重生点初始化 / 面板空指针 / 武器层朝向 / 相机缺省改 0 / `zone_exited` 清零 / overlay 退场 / 检查点保序 / 测试数值改读 `data/` 且物理帧不 `free` / 相机先加抖动再取整 / 面板字段与布局 / 保存改写 `user://tuning/`） | `6dfdd0e` / `a7b72a2` | 提交 + 本文 §3.5（验收原文留档 `out/handoff/C-batch-report.md`，未入库） |
 | BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，受监视路径脏即拒写；比对时 `captured_commit..HEAD` 出现受监视路径改动或缺字段 → `[stale]` exit 2（口径 2026-11-28 收窄为显式受监视路径，见 `docs/fix_strategy.md` §4 与 §12 第 11 条）；`--self-test` 10 例；重采 516 → 528 | `0b3c6c8` / `df0e0b4` | 本文 §3.8 |
 | BUG-105 | `checkpoint_keep` 日志行加非数值判别键 `state=kept`，与 `goal_reached` 分属不同行标识 → 该行标识下的 `x`（goal 3150）恢复比对（改前它与 goal 撞标识、降级为 variable，断言静默失效） | `9b11c7a` | 本文 §3.8 |
+| BUG-109 | 仓库卫生：`assets/sprites/boss/.gitkeep` 是旧路径空占位（0 B，Boss 素材实际在 `assets/sprites/enemies/boss/`）→ 用户授权后 `git rm` 该文件并删空目录；未改任何 PNG / `.import` / md5 | 本笔（2026-11-28；`git log --grep BUG-109` 可定位） | 本文 §3.7 |
 
 ### 2.3 初版编号对照
 
@@ -97,7 +99,7 @@
 
 ### 3.1 A 组（门禁）：已修 → 档案 §3.1
 
-BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E 0.0000、M11 PASS、M10 BLOCKED）。**BUG-004 未修**，见 §2.1。
+BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E 0.0000、M11 PASS、M10 BLOCKED）。**BUG-004 已修**（`1b40afa`），见 §2.2。
 
 ### 3.3 批1 衍生（BUG-053..060 + 072..075）：已处理 → 档案 §3.3
 
@@ -113,9 +115,9 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 > B-2a 的 7 例 fixture、B-2b 的 18 项断言与全部反向注入原文已迁 `docs/history/bugs-archive-2026-11-16.md` §3.15（本文件有非空行上限，明细不再留在这里）。
 
 
-### 3.5 C 组：运行时（批3，2026-11-27 已修 → `6dfdd0e` / `a7b72a2`，验收见 `out/handoff/C-batch-report.md`）
+### 3.5 C 组：运行时（批3，2026-11-27 已修 → `6dfdd0e` / `a7b72a2`，验收见提交与本节；原文留档 `out/handoff/C-batch-report.md`，未入库）
 
-> 11 条全部修完，红→绿原文与三类断言在 `out/handoff/C-batch-report.md`，逐条事实与根因见 `docs/derived_bugs.md` §3。
+> 11 条全部修完，红→绿原文与三类断言留档在 `out/handoff/C-batch-report.md`（未入库）；在库证据是 `6dfdd0e` / `a7b72a2` 与本节。逐条事实与根因见 `docs/derived_bugs.md` §3。
 > **本节不保留修复前的行号**：C 组改动已让那些偏移失效，留旧行号就是「引用没跟」（§1.2 ① 的同型错误）。
 > 修完后的关键行为：重生点按「(x − trigger_offset.x, floor_y)」初始化（设计如此，见 §5 红线）；回访区域重打 `zone_enter`；
 > 回碰低号检查点不再静默（留 `checkpoint_keep` 行，见 §3.8 BUG-105）；相机缺省改 0、必须显式注入；
@@ -139,7 +141,9 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **事实**：C 批把 4 个探针场景接入 `tools/run_checks.py` 的 `runtime_probes` 步骤，Godot 发现顺序为 `RK_GODOT` → PATH `godot`/`godot4`；找不到时打「未验证: runtime_probes …」并返回 SKIP/exit 0。本机实测 `runtime_probes SKIP exit=0`；`.github/workflows/constitution.yml` 只跑 `python tools/check_constitution.py`，无 Godot 安装步骤 → CI 上该步骤永远 SKIP，门禁「通过」与「探针真跑过」解耦。
 
-**复现**：`py -3.12 tools/run_checks.py --quiet` → `runtime_probes  SKIP  exit=0` + `未验证: runtime_probes（未找到 Godot…）`；反向：本机设 `RK_GODOT` 指向真实 Godot 后同一命令输出 `runtime_probes PASS`。
+**复现**：`py -3.12 tools/run_checks.py --quiet` → `runtime_probes  SKIP  exit=0` + `未验证: runtime_probes（未找到 Godot…）`；反向（**沙箱外 / 正常桌面环境**）：设 `RK_GODOT` 指向真实 Godot 后同一命令输出 `runtime_probes PASS`；DSH 沙箱内会误报 FAIL，见下条补充与 BUG-108。
+
+**2026-11-28 审计补充**：在 DSH 文件沙箱内设 `RK_GODOT` 跑同一命令，`runtime_probes` 反而 `FAIL exit=1`——`c2a_probe.tscn` 的 089 在 `ResourceSaver.save` 处 `result=19`（stderr `ERROR: Cannot save file 'user://tuning/...'`），因为 py 子进程里的 Godot 写 `user://` 被沙箱拦；同一场景经 `godot_run_headless` 跑为 `ok=true`、exit 0。该差异已按衍生单八字段上报监管窗口，2026-11-28 发号 **BUG-108**（见下）；编号落地前，不把「设 `RK_GODOT` 必 PASS」当成本机验收口径。
 
 **根因分类**：④ 判据只覆盖一部分（覆盖「本机没装」，未覆盖「CI 永远没装」）。
 
@@ -159,12 +163,34 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **影响面**：仅 `tools/check_constitution.py` 例外表；删除后若仓库残留旧快照，constitution 会立即红，可顺带清残留。
 
+#### BUG-108（衍生自 C 批验收，2026-11-28 发号）：沙箱内设 `RK_GODOT` 跑门禁时 `runtime_probes` 假红
+
+**事实**：`tools/run_checks.py` 用 `subprocess` 起 Godot 跑 4 个探针场景；在 DSH 文件沙箱内设 `RK_GODOT` 指向真实 Godot 时，`scenes/tests/c2a_probe.tscn` 的 089 断言在 `ResourceSaver.save` 处拿到 `result=19`（stderr `ERROR: Cannot save file 'user://tuning/…'`）→ `[probe] check tag=089 ok=false` → `runtime_probes FAIL exit=1`。同一场景经 `godot_run_headless`（工具通道）跑为 `ok=true`、exit 0。根因不是探针代码，而是宿主沙箱拦了 py 子进程的 `user://` 写入。
+
+**复现**：设 `RK_GODOT` 后 `py -3.12 tools/run_checks.py` → `FAIL: 1 项未通过（runtime_probes）` RC=1；对照 `godot_run_headless scenes/tests/c2a_probe.tscn` → exit 0。
+
+**根因分类**：④ 判据只覆盖一部分（只区分「找不到 Godot → SKIP」与「跑完 → PASS/FAIL」，没有「找到但写 `user://` 被拦」这一态）+ ③ 文档与实测相反（上方 BUG-102 原有「设 `RK_GODOT` 即 PASS」的复现句，已限定为沙箱外）。完整八字段见 `docs/supervision_ledger.md` §2.2.5。
+
+**建议修法（待对话 7 定）**：①代码侧给 `run_checks` 加 `user://` 预检或识别 `Cannot save file 'user://` 特征，命中时打 `runtime_probes BLOCKED reason=user_write_denied` 并计入「未验证」，不把环境限制算成探针 FAIL；②若保留 FAIL 语义，必须同时打印「Godot 已找到但 `user://` 不可写」的可判别行；③文档侧沙箱内改走 `godot_*` 逐场景跑并贴 exit 0 原文（已随本条改）。
+
+**影响面**：仅本地在 DSH 沙箱内按台账复跑门禁的人；不涉及 gameplay、资产、`data/*.tres`。CI 无 Godot 仍恒 SKIP（BUG-102），两者独立。
+
+#### BUG-109（仓库卫生，2026-11-28 发号并当日修）：`assets/sprites/boss/.gitkeep` 是旧路径空占位
+
+**事实**：`assets/sprites/boss/.gitkeep`（0 B，已跟踪）是 Boss 目录迁到 `assets/sprites/enemies/boss/` 之前的占位；现行 Boss 素材在后者（`boss_idle_sheet_4f_64x64.png` 等 16 条帧）。
+
+**授权**：删除属 `assets/` 写域（§5 红线），2026-11-28 用户明确回「109删除」后才执行；全程未动任何 PNG、`.import`、md5。
+
+**修法（本笔）**：`git rm assets/sprites/boss/.gitkeep` 并删空目录；Boss 素材仍在 `assets/sprites/enemies/boss/`（16 条帧 + 各自 `.import`，零改动）。
+
+**影响面**：零运行时影响；仅仓库卫生，以及「同一实体两条路径」的观感风险。
+
 
 ### 3.8 F 组：测试判据（批3；BUG-104 / 105 已修，076 / 087 / 106 / 107 未修）
 
 > BUG-104（golden 绑定源版本）与 BUG-105（`checkpoint_keep` 撞行标识）于 2026-11-27 修完，提号与验收见 §2.2；
 > 细案留在 `docs/fix_strategy.md` §7.1.4 与 §7.1.3。BUG-076（FPS 判据抗抖动）、BUG-087（`feel_test` 坑底实心）与新增的
-> BUG-106（golden 行标识撞车）、BUG-107（相机 ready 记录 room=0x0）仍未修，是 F 批剩余的四条。
+> BUG-106（golden 行标识撞车）、BUG-107（相机 ready 记录 room=0x0）仍未修，与 BUG-076/087 合计为 F 批剩余四条。
 
 #### BUG-076 60FPS 判据抗抖动不足
 
@@ -216,13 +242,13 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 - `tools/check_doc_refs.py` 的豁免必须写进 `tools/doc_refs_allow.txt` 并注明理由（历史稿 Q6=A 正文不改 /
   M3 才建 / 故障注入示例），不许为了变绿而改检查逻辑。
-- golden 基线只在**全绿状态**下重建（先门禁 exit 0、再 11 场景 exit 0），重建后必须复核 diff 无「意外新增指标」。
+- golden 基线只在**全绿状态**下重建（先门禁 exit 0、再 19 个采集场景 exit 0），重建后必须复核 diff 无「意外新增指标」。
 - 门禁项数以 `tools/run_checks.py` 为准（**8 项静态 + `runtime_probes` 一步**，脚本输出 9 行）；`check_doc_refs.py` 是 CI 第二步，**不计入项数**，
   历史记录（`docs/rk023_audit.md` 的「7 项 PASS」）不回改。
 
 ## 3.10 G 组（渲染与终点，BUG-080..085）
 
-080（`PROP_Z=-1` 道具 z 序）、081（通关即锁 + `Settlement` 结算 + 掉出界兜底）、082（注释标签）、084（`[level] respawn`）已修，详情见档案 §3.10；BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）；以下仅剩 BUG-087 未修（`feel_test` 坑底，见 §2.1）：
+080（`PROP_Z=-1` 道具 z 序）、081（通关即锁 + `Settlement` 结算 + 掉出界兜底）、082（注释标签）、084（`[level] respawn`）已修，详情见档案 §3.10；BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）；G 组仅剩 BUG-087 未修（`feel_test` 坑底，见 §2.1）：
 
 #### BUG-083 相机抖动期非整数像素（P3，已修 `6dfdd0e`）
 
@@ -286,10 +312,10 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 1. ~~**D 文档对账（BUG-031..036）**~~ ✅ 2026-11-16 已修，见 §3.6。
 2. ~~**G 组渲染/终点体验（BUG-080/081/082/084）**~~ ✅ 2026-11-16 已修，见 §3.10（用户裁定 BUG-081 走方案1「通关即锁 + 结算」）；**BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）**，**BUG-085 并入第 3 步的 B 组**（与 BUG-019 同改 `test_room`；`feel_test` 半拆 BUG-087）。
 3. ~~**B 组数据契约 + BUG-004 宪法判据**~~ ✅ **2026-11-16 已修，见 §3.4**（`test_room` 的坑随之改真坑，BUG-085 的 `feel_test` 一半拆为 BUG-087）。原计划：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 6 个 debug 色、把 Boss 43 帧补进 `anim_table`（同时扩 `anim_contract_test` 的 `KNOWN_LAYERS`/`SCENE_GUARDS`）、重写 `test_room` 读 layout、删 `player_tuning_2026-11-09-*.tres`；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
-4. **F 测试判据（BUG-076 / 087 / 104 / 105 / 106 / 107）**：104（golden 绑定源版本）与 105（`checkpoint_keep` 撞行标识）✅ 2026-11-27 已修（`0b3c6c8` / `9b11c7a` / `df0e0b4`，基线 516 → 528）；剩 076（判据抗抖动：`MIN_FPS=56` + `MIN_AVG_FPS=59.5`）、087（`feel_test` 坑底实心）、106（golden 行标识撞车）、107（相机 ready 记录 room=0x0）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
+4. **F 测试判据（BUG-076 / 087 / 104 / 105 / 106 / 107）**：104（golden 绑定源版本）与 105（`checkpoint_keep` 撞行标识）✅ 2026-11-27 已修（`0b3c6c8` / `9b11c7a` / `df0e0b4`，基线 516 → 528）；剩 076（判据抗抖动：拟改 `MIN_FPS=56` + 新增 `MIN_AVG_FPS=59.5`，尚未落地）、087（`feel_test` 坑底实心）、106（golden 行标识撞车）、107（相机 ready 记录 room=0x0）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
 5. **E 工具（BUG-042..052）**：`max_white_block` 语义、`sprite_frames_builder` 帧数整除校验、`build_sprite_frames.gd` 与 runner 口径、`recolor_tiles` 双槽、生成器幂等与硬编码、`__pycache__` 残留清理；BUG-095（豁免表无反向判据）并入对话 3，BUG-096 / 102 / 103 归对话 7。
 6. ~~**C 组运行时（BUG-023..030 / 083 / 088 / 089）**~~ ✅ 2026-11-27 已修（`6dfdd0e` / `a7b72a2`），见 §3.5；顺序原为 BUG-023 重生点 → 024 F1 崩溃 → 025 朝向 → 026 相机缺省 → 027 区域退出 → 029 检查点顺序 → 028/030。
-7. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ `tools/check_doc_refs.py` + `tools/compare_golden.py` + 11 个 headless 回归 + 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
+7. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ `tools/check_doc_refs.py` + `tools/compare_golden.py` + 11 个旧回归 + 4 个 C 批探针（有 Godot 时；无 Godot 时 `runtime_probes` SKIP）+ 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
 
 
 ---
@@ -331,7 +357,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 #   把玩家传到 x=3150 → 期望 [level] goal_settled respawns=0、控制锁住、出现 TEMPLE CLEARED 结算
 #   再把玩家丢到 (600,400) → 期望回到 (3150,148)，[level] settle_guard x=3150，respawn_count 不涨
 
-# 11 个 headless 回归（feel_test 必须 --quit-after 120）
+# 11 个旧 headless 回归（feel_test 必须 --quit-after 120；C 批 4 个探针另由 runtime_probes 跑）
 #   scenes/tests/{movement,l1_traversal,scene_contract,jump_height,anim_contract,
 #                 level_data_check,tile_palette,graybox_dump,sprite_frames_build,
 #                 art_full,feel_test}.tscn
@@ -348,7 +374,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 - 2026-11-16 终点体验批次（§3.10）引入了**统一的控制锁** `player.gd` 的 `lock_control()`：M3 做死亡/结算/过场时一律走它，不要在 `player.gd` 里另开 `_dead`/`_game_over` 门闩，否则两套锁互相打架；通关后的兜底 `_keep_in_arena()` 只对 `_goal_reached` 生效，别把它当成全局防坠。
 - `Settlement` 是运行时 `CanvasLayer`（`SETTLE_LAYER=10`），不在场景文件里；要在编辑器里看它，得实机通关或临时 eval 调 `_play_settlement()`。
 - D 组修完后的**读文档顺序**：`docs/tools.md` §2 三段（门禁 11 / 工作流 8 / 美术生成器 16 个，共 35 个全登记，不再凭记忆猜脚本）+ §2.4 护栏用法；`docs/credits.md` §0 口径（`tools/` 已入库可复跑 vs `out/` 未入库不可复跑）+ §3 带日期复核记录不回改；历史稿看 `docs/audit-2026-11-12.md` 的勘误 E1/E2 与 `docs/rk023_audit.md` §7 E1–E5。
-- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；剩余问题集中在数据契约（B）、测试判据（F）、工具（E）与运行时逻辑（C）。
+- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；剩余问题集中在测试判据（F）、工具（E）与仓库卫生（对话 7）；B/C 已收口。
 - 若新对话修复了本文任一条，请同步更新对应行（加「已修 + 提交号 + 日期」），避免台账再次变成假话。
 
 ## 9. 机制登记（寿命表，2026-11-16 立）
@@ -359,7 +385,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | 机制 | 引入阶段 | 用途 | 寿命 | 复查 / 淘汰条件 |
 |---|---|---|---|---|
 | `tools/run_checks.py` | A 组 | 统一自检入口（8 项静态 + `runtime_probes`，B 组起含 `data_contract`）+ 三态 + 汇总首行「未验证 N 条」 | 永久 | `CHECKS` 项数上限 10（运行时探针是独立的第 9 步，不占该名额），超了先合并再新增 |
-| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 4 个探针场景（`c1` / `c2a` / `c2b` / `c2c_probe`）+ 4 个回归场景；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 有 Godot 的环境必须 PASS；CI 上恒 SKIP 即 BUG-102，接好 Godot 后改为必跑 |
+| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 4 个探针场景（`c1` / `c2a` / `c2b` / `c2c_probe`）+ 4 个回归场景；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 上恒 SKIP 即 BUG-102，接好 Godot 后改为必跑 |
 | `tools/check_data_contract.py` | B 组 | 数据契约判据 A（`scripts/resources/*.gd` 的 `@export` 默认值必须为空）+ 判据 B（`## @required` 字段必须写进 `.tres`）；`--self-test` 7 例 fixture 防「恒绿 / 恒红」（B 组补证 B-2a；S6 = 注释句子里出现 `@required` 不算标记，BUG-101） | 永久 | 新增资源脚本必须带 `## @required`；换判定口径要先改注释与白名单；必填标记只认行首 `## @required` |
 | `tools/data_contract_allow.txt` | B 组 | 判据 A 的枚举哨兵豁免（`none`/`body`/`feet`/`ground`/`warm` 共 5 条，未命中即 FAIL） | 永久 | 枚举默认值变更时同步，只许减不许滥加 |
 | `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn` | B 组补证 B-2b | 四个运行时探针固化（P1 检查点 light fps 守护 / P2 `test_room` 真坑重生 / P3 `anim_table`→SpriteFrames parity / P4 `hole` 段在两个建造器里都无碰撞不换皮），18 项断言 + 四类反向注入；不采入 golden | 永久 | 新增运行时不变式先加探针再改行为；产物层数变化同步 `EXPECTED_LAYERS`；共享值语义变更同步 P4 |

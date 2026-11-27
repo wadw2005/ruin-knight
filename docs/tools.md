@@ -41,9 +41,9 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/check_art_source.py` | art_source 原图命名、prompts 记录字段、开工六问、报废小节 | 1 | style-bible §10.1 / AGENTS.md |
 | `tools/check_appendix_a.py` | 附录 A 十二问：Q1 尺寸 / Q2 色板 / Q3 alpha / Q4 外轮廓 / Q7 脚底 / Q8 条带等宽 / Q11 命名 / Q12 来源 机器判定；Q5 Q6 Q9 Q10 人工项按 `tools/human_signoff.txt` 的数量对账，Q7 的 na 名单读 `tools/appendix_a_na.txt`；扫描集为空时返回 2（`--md` 出逐图表，`--silhouette` 出 Q9 盲测图） | 1（2=环境/空集） | style-bible 附录 A |
 | `tools/check_art_metrics.py` | 附录 B 十二项：M1/M4–M9 自动量测；M2 主调石族 / M3 E 读入册截图 `docs/evidence/rk023_l1_art_320x180.png`（**缺图或尺寸≠320×180 直接 FAIL**）；M10 苔鸦首帧多停 = 数据 + 运行时校验，运行时未接线时记 **BLOCKED**；M11 检查点亮起读 `data/props/checkpoint_pillar.tres` 与 `graybox_level.gd` 判 PASS；M12 读 `tools/human_signoff.txt` | 1（2=环境/空集） | style-bible 附录 B |
-| `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」 | 1=FAIL / 2=ENV | 本文件 |
+| `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总，末尾再跑 `runtime_probes`（4 个探针 + 4 个回归场景，需 Godot；找不到时 SKIP 并计入「未验证」）；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」 | 1=FAIL / 2=ENV | 本文件 |
 | `tools/check_doc_refs.py` | **文档引用自检**：docs/ 里出现的 `tools/*.py` 必须存在；同一命令片段里的 `--flag` 必须是该脚本真实认得的参数（argparse 与 `"in sys.argv"` 两种写法都认）；反引号里的仓库路径必须存在；表格列数与表头一致、单元格内反引号成对（裸竖线会被当列分隔符）；`tools/` 脚本反向登记齐全；门禁脚本必须在 `docs/bugs.md` §9 登记寿命。豁免逐行登记在 `tools/doc_refs_allow.txt`（历史稿按裁定不改，但必须留痕） | 1（2=空集） | 本文件 §2 / §2.4 |
-| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 516 个指标）。`--write` 重建基线，默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线） | 本文件 §2.4 |
+| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 528 个指标）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，来源路径改动或快照过期即打印 `[stale]` 并 exit 2（`--allow-stale` 只供排查）；`--write` 重建基线（来源路径脏时拒写），默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线） | 本文件 §2.4 |
 
 **没有 `--fast`**（2026-11-15 删除）：它跳过 `check_art_metrics.py`，导致 CI 里附录 B 阈值从未被执行。现在 CI 与本地同一口径，全量跑。为兼容历史文档里的旧命令，参数仍被识别，但只打印「已删除，请全量运行」并以 `2` 退出（`EXIT_ARGS`），不会静默跳过任何检查。
 
@@ -107,7 +107,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 场景清单 19 个：11 个 `scenes/tests/*`（`feel_test` 需 `--quit-after`）+ `l1_graybox` / `test_room` / `l2_temple` / `player` / `parallax_bg` / `mossguard` / `boss` / `hello`。
 指标涵盖跳跃（`v0=320.0`、`apex frames=21 height=56.1`、`land vy=402.3`）、三段攻击（`damage=8/9/18`、`combo_window=0.20`）、L1 通关（`frames=2108 x=3132.9 goal=true respawns=0`）、道具与检查点、动画表（各层动画数）、生成器 dry-run 结果等。
 
-**② 文档引用回归** —— `tools/check_doc_refs.py`，CI 第二步（`run_checks` 为 8 项口径，历史记录不回改）。它拦的正是 A 组出现过的尾巴：`--fast` 删了文档还写、证据图目录改名后引用没跟、生成器改成 dry-run 后文档仍教人直接写盘。
+**② 文档引用回归** —— `tools/check_doc_refs.py`，CI 第二步（它不计入 `run_checks` 的输出行，历史记录不回改）。它拦的正是 A 组出现过的尾巴：`--fast` 删了文档还写、证据图目录改名后引用没跟、生成器改成 dry-run 后文档仍教人直接写盘。
 
 ## 3. 常用命令
 
@@ -158,7 +158,7 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 
 1. `pip install -r tools/requirements.txt`
 2. `python tools/run_checks.py`（**全量**，含附录 B 初值度量）
-3. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 run_checks，保持其 8 项口径）
+3. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
 
 即与本地全量完全同口径，避免「本机过、CI 不过」。2026-11-15 之前 CI 跑的是
 `--fast`（跳过度量），附录 B 的阈值在 CI 里从未执行过——这是 B-05。

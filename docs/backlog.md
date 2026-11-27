@@ -251,7 +251,7 @@
 
 复跑（2026-11-15，RK-023 起统一入口）：
 ```bash
-py -3.12 tools/run_checks.py             # RK-023 起统一入口：8 项全量（B 组起含 data_contract；附录 B 的 M2/M3 读 docs/evidence 入册截图）
+py -3.12 tools/run_checks.py             # RK-023 起统一入口：全量（8 项静态 + runtime_probes；B 组起含 data_contract；附录 B 的 M2/M3 读 docs/evidence 入册截图）
 # 注：--fast 已于 2026-11-15 删除（它跳过度量，CI 因此从未执行附录 B 阈值）
 py -3.12 tools/check_palette.py --strict # 单项：调色板/alpha/描边（126 张，FX/瓦片/背景免描边）
 py -3.12 tools/check_art_source.py --strict

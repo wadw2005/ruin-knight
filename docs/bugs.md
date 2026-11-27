@@ -58,7 +58,7 @@
 | BUG-096 | P4 | `.github/workflows/constitution.yml:22` 注释仍写「run_checks 的 7 项口径…不把它算作第 8 项」，与脚本 `CHECKS` 实际项数矛盾（活文档说假话） | 7 |
 | BUG-102 | P2 | CI 只跑 `tools/run_checks.py` 与 `tools/check_doc_refs.py`，runner 无 Godot → `runtime_probes` 恒 SKIP，而 `run_checks` 仍 exit 0 并打印「9 项检查全部通过」→ 运行时探针在 CI 永不执行 | 7 |
 | BUG-108 | P3 | 沙箱内设 `RK_GODOT` 跑 `run_checks` 时 `runtime_probes` 假红（`c2a_probe` 的 089 因 `user://` 被宿主拦拿到 `result=19`；同一场景经 `godot_*` 为 exit 0），且台账原写「设 `RK_GODOT` 即 PASS」 | 7 |
-| BUG-103 | P4 | `tools/check_constitution.py:47-49` 的 `TUNING_SAVE` 白名单无条件放行 `player_tuning_<ts>.tres`，注释写「允许保留在 data/ 下」，与 BUG-089「快照不入库」的决定相反 | 3 |
+| BUG-103 | P4 | `tools/check_constitution.py:47-49` 的 `TUNING_SAVE` 白名单无条件放行 `player_tuning_<ts>.tres`，注释写「允许保留在 data/ 下」，与 BUG-089「快照不入库」的决定相反 | 7 |
 
 ### 2.2 已修（详情在档案，本节不展开）
 
@@ -313,7 +313,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 2. ~~**G 组渲染/终点体验（BUG-080/081/082/084）**~~ ✅ 2026-11-16 已修，见 §3.10（用户裁定 BUG-081 走方案1「通关即锁 + 结算」）；**BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）**，**BUG-085 并入第 3 步的 B 组**（与 BUG-019 同改 `test_room`；`feel_test` 半拆 BUG-087）。
 3. ~~**B 组数据契约 + BUG-004 宪法判据**~~ ✅ **2026-11-16 已修，见 §3.4**（`test_room` 的坑随之改真坑，BUG-085 的 `feel_test` 一半拆为 BUG-087）。原计划：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 6 个 debug 色、把 Boss 43 帧补进 `anim_table`（同时扩 `anim_contract_test` 的 `KNOWN_LAYERS`/`SCENE_GUARDS`）、重写 `test_room` 读 layout、删 `player_tuning_2026-11-09-*.tres`；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
 4. **F 测试判据（BUG-076 / 087 / 104 / 105 / 106 / 107）**：104（golden 绑定源版本）与 105（`checkpoint_keep` 撞行标识）✅ 2026-11-27 已修（`0b3c6c8` / `9b11c7a` / `df0e0b4`，基线 516 → 528）；剩 076（判据抗抖动：拟改 `MIN_FPS=56` + 新增 `MIN_AVG_FPS=59.5`，尚未落地）、087（`feel_test` 坑底实心）、106（golden 行标识撞车）、107（相机 ready 记录 room=0x0）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
-5. **E 工具（BUG-042..052）**：`max_white_block` 语义、`sprite_frames_builder` 帧数整除校验、`build_sprite_frames.gd` 与 runner 口径、`recolor_tiles` 双槽、生成器幂等与硬编码、`__pycache__` 残留清理；BUG-095（豁免表无反向判据）并入对话 3，BUG-096 / 102 / 103 归对话 7。
+5. **E 工具（BUG-042..052）**：`max_white_block` 语义、`sprite_frames_builder` 帧数整除校验、`build_sprite_frames.gd` 与 runner 口径、`recolor_tiles` 双槽、生成器幂等与硬编码、`__pycache__` 残留清理；BUG-095（豁免表无反向判据）并入对话 3，BUG-096 / 102 / 103 / 108 归对话 7。
 6. ~~**C 组运行时（BUG-023..030 / 083 / 088 / 089）**~~ ✅ 2026-11-27 已修（`6dfdd0e` / `a7b72a2`），见 §3.5；顺序原为 BUG-023 重生点 → 024 F1 崩溃 → 025 朝向 → 026 相机缺省 → 027 区域退出 → 029 检查点顺序 → 028/030。
 7. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ `tools/check_doc_refs.py` + `tools/compare_golden.py` + 11 个旧回归 + 4 个 C 批探针（有 Godot 时；无 Godot 时 `runtime_probes` SKIP）+ 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
 

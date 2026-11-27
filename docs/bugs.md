@@ -136,6 +136,30 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 - `tools/bg_gen/compose_bg_mid.py:120` 以已入库成品为底板再叠（非幂等）；`hand_edits.py` 盲写像素无断言；`recover_ctex.py:1,6` 读 `.godot/imported` 且硬编码前缀 `20261114`。
 - `tools/__pycache__/check_background.cpython-312.pyc` 残留（`check_background.py` 已不存在）；`graybox_dump.gd:19` 默认写 `res://out/`；`level_data_check.gd:2` docstring 仍称「与权威表逐行比对」但实现只 load+print。
 
+#### BUG-0NN-待编号（衍生自 C 批，2026-11-27）：`runtime_probes` 门禁在 CI 永不执行
+
+**事实**：C 批把 4 个探针场景接入 `tools/run_checks.py` 的 `runtime_probes` 步骤，Godot 发现顺序为 `RK_GODOT` → PATH `godot`/`godot4`；找不到时打「未验证: runtime_probes …」并返回 SKIP/exit 0。本机实测 `runtime_probes SKIP exit=0`；`.github/workflows/constitution.yml` 只跑 `python tools/check_constitution.py`，无 Godot 安装步骤 → CI 上该步骤永远 SKIP，门禁「通过」与「探针真跑过」解耦。
+
+**复现**：`py -3.12 tools/run_checks.py --quiet` → `runtime_probes  SKIP  exit=0` + `未验证: runtime_probes（未找到 Godot…）`；反向：本机设 `RK_GODOT` 指向真实 Godot 后同一命令输出 `runtime_probes PASS`。
+
+**根因分类**：④ 判据只覆盖一部分（覆盖「本机没装」，未覆盖「CI 永远没装」）。
+
+**建议修法（待批3 定）**：`run_checks.py` 增加 `--require-godot`（或 `RK_CI=1` 时把该步骤的 SKIP 视为 FAIL）；CI 侧安装 Godot 并带该开关，或在 workflow 里显式声明「探针只在本机执行」并把声明纳入文档检查。
+
+**影响面**：仅 `tools/run_checks.py` 与 CI workflow；不影响 gameplay 与现有 8 项检查。
+
+#### BUG-0NN-待编号-2（衍生自 C 批，2026-11-27）：`check_constitution.py` 白名单仍放行 `player_tuning_<ts>.tres`
+
+**事实**：BUG-089 已把 F1 面板保存目录固定为 `user://tuning/`，`res://data/` 不再产生新快照；但 `tools/check_constitution.py:47-49` 的例外表仍白名单放行 `data/player_tuning_<ts>.tres`，注释写「允许保留」，与 BUG-020/089「消除生成源」相反。文件已不再生成，例外条目失去对应 BUG 行，属残留判据。
+
+**复现**：`git grep -n "player_tuning_" tools/check_constitution.py` → 命中 3 行；`py -3.12 tools/run_checks.py --quiet` 绿，说明该例外当前无人触发、也无报警。
+
+**根因分类**：② 同一事实写多处 + ③ 注释与判据相反（例外表未绑定未修 BUG 行）。
+
+**建议修法（待批3 定）**：删除 `player_tuning_` 例外；例外表每条须注明对应未修 BUG 编号，关闭后 CI 报警。
+
+**影响面**：仅 `tools/check_constitution.py` 例外表；删除后若仓库残留旧快照，constitution 会立即红，可顺带清残留。
+
 
 ### 3.8 F 组：测试判据（批3，未修）
 

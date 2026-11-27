@@ -16,11 +16,7 @@ var _last_serial: int = -1
 
 func _ready() -> void:
 	if not OS.is_debug_build():
-		## BUG-028：queue_free() 只是排进队列，本帧仍在树里；先停掉回调，
-		## 否则同帧的任何输入/process 访问都会碰到还没建的 UI。
-		set_process(false)
-		set_process_unhandled_input(false)
-		queue_free()
+		_shutdown_for_release()
 		return
 	_build_ui()
 	_meter = get_tree().get_first_node_in_group("jump_meter")
@@ -29,6 +25,15 @@ func _ready() -> void:
 	else:
 		print("[feel_overlay] ready meter=%s" % _meter.get_parent().name)
 	_refresh()
+
+
+## BUG-028：release 构建下整层退场。queue_free() 只是排进队列，本帧仍在树里；
+## 先停掉回调，否则同帧的任何输入/process 访问都会碰到还没建的 UI。
+## 抽成独立方法是为了让探针能动态跑到这条真实路径（验收强度：非 debug 分支不再只有静态断言）。
+func _shutdown_for_release() -> void:
+	set_process(false)
+	set_process_unhandled_input(false)
+	queue_free()
 
 
 func _process(_delta: float) -> void:

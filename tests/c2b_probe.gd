@@ -51,23 +51,30 @@ func _p_025() -> void:
 	await _step(2)
 
 
-## BUG-028：非 debug build 的 _ready 提前 queue_free 后 _panel 恒 null，F2 不许崩；
-## 同时 queue_free 后必须停掉 _process / _unhandled_input，不能当帧继续被访问。
+## BUG-028：release 构建下 _ready 走 _shutdown_for_release()。queue_free() 当帧仍在树里，
+## 必须已停掉 _process / _unhandled_input。静态钉住「_ready 调该方法、方法里先停后 free」，
+## 动态把这条真实退场路径跑一遍：停用标志、仍在树、已排队、下一帧真的消失。
 func _p_028() -> void:
 	var source: String = FileAccess.get_file_as_string("res://scripts/ui/feel_overlay.gd")
-	var free_at: int = source.find("queue_free()")
-	var stop_at: int = source.find("set_process(false)", free_at)
-	var stops_ok: bool = free_at >= 0 and stop_at > free_at
-	var overlay: CanvasLayer = (load("res://scripts/ui/feel_overlay.gd") as GDScript).new()
-	var event: InputEventKey = InputEventKey.new()
-	event.keycode = KEY_F2
-	event.physical_keycode = KEY_F2
-	event.pressed = true
-	overlay.call("_unhandled_input", event)
+	var guard_at: int = source.find("if not OS.is_debug_build():")
+	var call_at: int = source.find("_shutdown_for_release()", guard_at)
+	var stop_at: int = source.find("\tset_process(false)", call_at)
+	var free_at: int = source.find("\tqueue_free()", call_at)
+	var static_ok: bool = guard_at >= 0 and call_at > guard_at and stop_at > call_at and free_at > stop_at
+	var overlay: CanvasLayer = (load("res://scripts/ui/feel_overlay.gd") as GDScript).new() as CanvasLayer
+	add_child(overlay)
 	await _step(1)
-	var panel_null: bool = overlay.get("_panel") == null
-	overlay.free()
-	_check("028", stops_ok and panel_null, "guarded=%s panel_null=%s" % [str(stops_ok), str(panel_null)])
+	var panel_built: bool = overlay.get("_panel") != null
+	overlay.call("_shutdown_for_release")
+	var in_tree: bool = overlay.is_inside_tree()
+	var stops_ok: bool = (not overlay.is_processing()) and (not overlay.is_processing_unhandled_input())
+	var queued: bool = overlay.is_queued_for_deletion()
+	var alive: WeakRef = weakref(overlay)
+	await _step(2)
+	var gone: bool = alive.get_ref() == null
+	_check("028", static_ok and panel_built and in_tree and stops_ok and queued and gone,
+		"static_ok=%s panel_built=%s in_tree=%s stops=%s queued=%s gone=%s" % [
+			str(static_ok), str(panel_built), str(in_tree), str(stops_ok), str(queued), str(gone)])
 
 
 ## BUG-083：抖动偏移必须参与取整，最终位置是整数像素。

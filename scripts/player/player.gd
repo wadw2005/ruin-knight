@@ -226,7 +226,10 @@ func _play_state(state: String) -> void:
 		if _weapon_sprite.sprite_frames.has_animation(state):
 			if _weapon_sprite.animation != StringName(state):
 				_weapon_sprite.play(state)
-		_body_sprite.flip_h = _facing_left
+	## BUG-025：朝向是身体动画的属性，与武器层是否有资源无关；
+	## 武器层缺 sprite_frames 时也照样翻转，否则人物「背对移动方向」。
+	_body_sprite.flip_h = _facing_left
+	if _weapon_sprite != null:
 		_weapon_sprite.flip_h = _facing_left
 
 

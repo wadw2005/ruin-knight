@@ -1,9 +1,10 @@
 extends Node
-## 跳跃高度实测：干净平地连续实跳 5 次，落地时输出 apex_height 并与设计值 56px 比较。
+## 跳跃高度实测：干净平地连续实跳 5 次，落地时输出 apex_height 并与设计值比较。
+## BUG-030：目标高度从 data/player_tuning.tres 读，测试不复制设计数值。
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+const TUNING_PATH: String = "res://data/player_tuning.tres"
 const JUMP_TIMES: int = 5
-const DESIGN_HEIGHT: float = 56.0
 const TOLERANCE: float = 3.0
 const ACTIONS: Array[String] = ["move_left", "move_right", "jump", "attack", "block", "pause"]
 
@@ -11,9 +12,16 @@ var _player: CharacterBody2D
 var _world: Node2D
 var _heights: Array[float] = []
 var _fails: int = 0
+var _target_height: float = 0.0
 
 
 func _ready() -> void:
+	var tuning: Resource = load(TUNING_PATH)
+	if tuning == null:
+		push_error("[test] jump_height tuning_missing path=%s" % TUNING_PATH)
+		get_tree().quit(1)
+		return
+	_target_height = float(tuning.get("jump_height"))
 	_player = PLAYER_SCENE.instantiate() as CharacterBody2D
 	add_child(_player)
 	_world = Node2D.new()
@@ -48,8 +56,8 @@ func _run_jumps() -> void:
 			fall_frames += 1
 		await _step(2)
 		_heights.append(apex_height)
-		var deviation: float = apex_height - DESIGN_HEIGHT
-		print("[test] land n=%d apex_height=%.2f target=%.1f deviation=%+.2f apex_frames=%d fall_frames=%d land_vy=%.1f" % [i + 1, apex_height, DESIGN_HEIGHT, deviation, apex_frames, fall_frames, _player.last_land_vy])
+		var deviation: float = apex_height - _target_height
+		print("[test] land n=%d apex_height=%.2f target=%.1f deviation=%+.2f apex_frames=%d fall_frames=%d land_vy=%.1f" % [i + 1, apex_height, _target_height, deviation, apex_frames, fall_frames, _player.last_land_vy])
 		if absf(deviation) > TOLERANCE:
 			_fails += 1
 			print("[test] jump_height FAIL n=%d deviation=%+.2f tolerance=%.1f" % [i + 1, deviation, TOLERANCE])
@@ -64,8 +72,8 @@ func _report() -> void:
 		minimum = minf(minimum, height)
 		maximum = maxf(maximum, height)
 	var mean: float = total / float(_heights.size())
-	var mean_deviation: float = mean - DESIGN_HEIGHT
-	print("[test] jump_height summary n=%d min=%.2f max=%.2f mean=%.2f target=%.2f mean_deviation=%+.2f percent=%.1f%% tolerance=%.1f" % [_heights.size(), minimum, maximum, mean, DESIGN_HEIGHT, mean_deviation, mean_deviation / DESIGN_HEIGHT * 100.0, TOLERANCE])
+	var mean_deviation: float = mean - _target_height
+	print("[test] jump_height summary n=%d min=%.2f max=%.2f mean=%.2f target=%.2f mean_deviation=%+.2f percent=%.1f%% tolerance=%.1f" % [_heights.size(), minimum, maximum, mean, _target_height, mean_deviation, mean_deviation / _target_height * 100.0, TOLERANCE])
 	if _fails == 0:
 		print("[test] jump_height PASS")
 	else:

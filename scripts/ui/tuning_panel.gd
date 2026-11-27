@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## 游戏内调参面板：F1 开关；滑块由玩家 tuning 资源的 @export_range 自动生成，
-## 拖动即时写入运行时资源（下一条起跳立即生效）；「保存」另存带时间戳的 .tres，
-## 编辑器/调试运行写 res://data，导出运行写 user://，绝不覆盖 data/player_tuning.tres；
+## 拖动即时写入运行时资源（下一条起跳立即生效）；「保存」另存带时间戳的 .tres 到
+## user://tuning/，绝不写 res://data（BUG-089：仓库里不许出现运行期快照），也不覆盖
+## data/player_tuning.tres；
 ## 「重置」回到面板创建时的初始值。不新增输入动作，不改 project.godot。
 
 const TUNING_PATH: String = "res://data/player_tuning.tres"
@@ -22,6 +23,9 @@ const LABELS: Dictionary = {
 	"coyote_time": "土狼时间",
 	"jump_buffer_time": "跳跃缓冲",
 	"corner_correction": "拐角修正",
+	"denial_reason_grace": "拒绝宽限",
+	"block_enter_delay": "格挡延迟",
+	"block_move_mult": "格挡移速",
 }
 
 const ORDER: Array[String] = [
@@ -30,7 +34,8 @@ const ORDER: Array[String] = [
 	"max_fall_speed", "jump_height",
 	"time_to_apex", "fall_gravity_multiplier",
 	"coyote_time", "jump_buffer_time",
-	"corner_correction",
+	"corner_correction", "denial_reason_grace",
+	"block_enter_delay", "block_move_mult",
 ]
 
 var _panel: PanelContainer
@@ -42,6 +47,8 @@ var _defaults: Dictionary = {}
 var _props: Array[Dictionary] = []
 var _tuning: Resource = null
 var _building: bool = false
+## 最近一次保存的落点（user://），供探针与排障取事实；空串表示还没保存过。
+var _last_save_path: String = ""
 
 
 func _ready() -> void:
@@ -78,6 +85,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo:
 		return
 	if key_event.keycode == KEY_F1 or key_event.physical_keycode == KEY_F1:
+		## BUG-024：_ready 因 player_missing / tuning_missing 提前 return 时 _panel 恒 null；
+		## F1 是全局输入回调，必须先判空，否则一次按键就把整局打崩。
+		if _panel == null:
+			print("[tune] toggle_ignored reason=ui_missing")
+			return
 		_panel.visible = not _panel.visible
 		print("[tune] panel visible=%s" % str(_panel.visible))
 		get_viewport().set_input_as_handled()
@@ -234,12 +246,14 @@ func _on_save_pressed() -> void:
 	if _tuning == null:
 		return
 	var stamp: String = Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "-")
-	var dir: String = "res://data" if OS.has_feature("editor") else "user://"
+	## BUG-089：固定写 user://tuning/——res://data 是仓库内容，运行期快照会把工作区弄脏。
+	var dir: String = "user://tuning"
 	if not DirAccess.dir_exists_absolute(dir):
 		DirAccess.make_dir_recursive_absolute(dir)
 	var path: String = "%s/player_tuning_%s.tres" % [dir, stamp]
 	var copy: Resource = _tuning.duplicate()
 	var err: int = ResourceSaver.save(copy, path)
+	_last_save_path = path if err == OK else ""
 	print("[tune] save path=%s result=%d" % [path, err])
 	if err == OK:
 		_status.text = "已保存 %s" % path.get_file()

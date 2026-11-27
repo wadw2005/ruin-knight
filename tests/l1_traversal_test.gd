@@ -9,6 +9,10 @@ var _player: CharacterBody2D
 var _camera: Camera2D
 var _probe: RayCast2D
 var _camera_violations: int = 0
+## 相机允许范围由注入后的房间尺寸与半屏宽推导（BUG-030：测试不复制关卡数值）。
+var _min_camera_x: float = 0.0
+var _max_camera_x: float = 0.0
+var _camera_y: float = 0.0
 
 
 func _ready() -> void:
@@ -23,6 +27,15 @@ func _ready() -> void:
 	_probe.collision_mask = 1
 	_probe.enabled = true
 	_player.add_child(_probe)
+	## 相机在关卡 _ready 里被 set(room_width/room_height/...) 注入，这里读回真实值推导边界。
+	var zoom_x: float = absf(_camera.zoom.x)
+	var half_width: float = get_viewport().get_visible_rect().size.x * 0.5
+	if zoom_x > 0.001:
+		half_width /= zoom_x
+	var room_width: float = float(_camera.get("room_width"))
+	_min_camera_x = half_width
+	_max_camera_x = maxf(room_width - half_width, half_width)
+	_camera_y = float(_camera.get("room_height")) * 0.5
 	await _run()
 
 
@@ -42,7 +55,7 @@ func _run() -> void:
 			Input.action_release("jump")
 		Input.action_press("move_right")
 		await get_tree().physics_frame
-		if _camera.global_position.x < 159.9 or _camera.global_position.x > 3040.1 or absf(_camera.global_position.y - 90.0) > 0.1:
+		if _camera.global_position.x < _min_camera_x - 0.1 or _camera.global_position.x > _max_camera_x + 0.1 or absf(_camera.global_position.y - _camera_y) > 0.1:
 			_camera_violations += 1
 		if _level.is_goal_reached():
 			break

@@ -1,15 +1,23 @@
 extends Node
 ## S01-S12 自动化验收：在 headless 下注入输入，测量玩家状态并断言。
+## BUG-030：阈值从 data/player_tuning.tres 推导，测试不复制设计数值。
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+const TUNING_PATH: String = "res://data/player_tuning.tres"
 const ACTIONS: Array[String] = ["move_left", "move_right", "jump", "attack", "block", "pause"]
 
 var _player: CharacterBody2D
 var _world: Node2D
 var _fails: int = 0
+var _tuning: Resource = null
 
 
 func _ready() -> void:
+	_tuning = load(TUNING_PATH)
+	if _tuning == null:
+		push_error("[test] movement tuning_missing path=%s" % TUNING_PATH)
+		get_tree().quit(1)
+		return
 	_player = PLAYER_SCENE.instantiate() as CharacterBody2D
 	add_child(_player)
 	_world = Node2D.new()
@@ -47,7 +55,13 @@ func _release_all() -> void:
 
 func _new_world() -> void:
 	for child: Node in _world.get_children():
-		child.free()
+		## BUG-030：物理帧内不许 free()（会打断正在进行的物理查询），用 queue_free。
+		child.queue_free()
+
+
+## 从调参资源取一个 gameplay 数值；测试只做「推导」，不复制设计值。
+func _t(prop_name: String) -> float:
+	return float(_tuning.get(prop_name))
 
 
 func _add_floor(x: float, w: float, top: float) -> void:
@@ -87,7 +101,10 @@ func _test_s01() -> void:
 	await _step(6)
 	var vx: float = _player.velocity.x
 	var dx: float = _player.global_position.x - x0
-	_check("S01", absf(vx - 90.0) <= 1.8 and absf(dx - 4.5) <= 1.0, "vx=%.2f dx=%.2f" % [vx, dx])
+	## 匀加速位移 = v²/(2a)；60Hz 离散积分会差一帧量级，容差 ±1px（缺陷单 D6 记录）。
+	var expect_dx: float = _t("max_speed") * _t("max_speed") / (2.0 * _t("acceleration"))
+	_check("S01", absf(vx - _t("max_speed")) <= 1.8 and absf(dx - expect_dx) <= 1.0,
+			"vx=%.2f dx=%.2f expect_dx=%.2f" % [vx, dx, expect_dx])
 	Input.action_release("move_right")
 
 
@@ -103,7 +120,10 @@ func _test_s02() -> void:
 	await _step(6)
 	var vx: float = _player.velocity.x
 	var slide: float = _player.global_position.x - x0
-	_check("S02", absf(vx) <= 0.1 and slide >= 2.4 and slide <= 4.4, "vx=%.2f slide=%.2f" % [vx, slide])
+	## 摩擦匀减速滑行 = v²/(2·friction)；同样留 ±1px 离散容差。
+	var expect_slide: float = _t("max_speed") * _t("max_speed") / (2.0 * _t("friction"))
+	_check("S02", absf(vx) <= 0.1 and absf(slide - expect_slide) <= 1.0,
+			"vx=%.2f slide=%.2f expect_slide=%.2f" % [vx, slide, expect_slide])
 
 
 func _test_s03_s05() -> void:
@@ -127,10 +147,16 @@ func _test_s03_s05() -> void:
 		fall_frames += 1
 	await _step(2)
 	var land_vy: float = _player.last_land_vy
-	_check("S03", absi(apex_frames - 21) <= 1, "apex_frames=%d" % apex_frames)
-	_check("S04", absf(apex_height - 56.0) <= 3.0, "apex_height=%.2f" % apex_height)
+	var fall_gravity: float = float(_tuning.call("get_fall_gravity"))
+	var expect_apex_frames: int = roundi(_t("time_to_apex") * 60.0)
+	## 从跳跃高度与下落重力推导滞空时间与落地速度：t=√(2h/g)，vy=g·t。
+	var expect_fall: float = sqrt(2.0 * _t("jump_height") / fall_gravity)
+	var expect_land_vy: float = fall_gravity * expect_fall
+	_check("S03", absi(apex_frames - expect_apex_frames) <= 1, "apex_frames=%d expect=%d" % [apex_frames, expect_apex_frames])
+	_check("S04", absf(apex_height - _t("jump_height")) <= 3.0, "apex_height=%.2f target=%.2f" % [apex_height, _t("jump_height")])
 	var fall_seconds: float = float(fall_frames) / 60.0
-	_check("S05", absf(fall_seconds - 0.28) <= 0.03 and absf(land_vy - 405.0) <= 405.0 * 0.03, "fall=%.3fs land_vy=%.1f" % [fall_seconds, land_vy])
+	_check("S05", absf(fall_seconds - expect_fall) <= 0.03 and absf(land_vy - expect_land_vy) <= expect_land_vy * 0.03,
+			"fall=%.3fs expect=%.3fs land_vy=%.1f expect_vy=%.1f" % [fall_seconds, expect_fall, land_vy, expect_land_vy])
 
 
 func _test_s06() -> void:
@@ -230,7 +256,7 @@ func _test_s09() -> void:
 
 
 func _test_s10() -> void:
-	await _ledge_world(56.0)
+	await _ledge_world(_t("jump_height"))
 	await _reset(-30.0, 0.0)
 	Input.action_press("move_right")
 	var guard: int = 0
@@ -240,7 +266,7 @@ func _test_s10() -> void:
 		guard += 1
 		if _player.velocity.y > 0.0:
 			var predicted: float = _player.global_position.y + absf(_player.velocity.y) * 0.09
-			if predicted >= 56.0:
+			if predicted >= _t("jump_height"):
 				_player.last_buffered_elapsed = 0.0
 				Input.action_press("jump")
 				pressed = true
@@ -302,7 +328,7 @@ func _test_s12() -> void:
 func _test_corner_correction() -> void:
 	_new_world()
 	_add_floor(-200.0, 600.0, 0.0)
-	_add_floor(100.0, 200.0, -56.0)
+	_add_floor(100.0, 200.0, -_t("jump_height"))
 	await _reset(97.0, 0.0)
 	Input.action_press("jump")
 	await _step(1)

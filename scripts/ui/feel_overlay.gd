@@ -16,6 +16,10 @@ var _last_serial: int = -1
 
 func _ready() -> void:
 	if not OS.is_debug_build():
+		## BUG-028：queue_free() 只是排进队列，本帧仍在树里；先停掉回调，
+		## 否则同帧的任何输入/process 访问都会碰到还没建的 UI。
+		set_process(false)
+		set_process_unhandled_input(false)
 		queue_free()
 		return
 	_build_ui()
@@ -43,6 +47,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo:
 		return
 	if key_event.keycode == KEY_F2 or key_event.physical_keycode == KEY_F2:
+		## BUG-028：非 debug build / UI 未建时 _panel 恒 null，F2 必须先判空。
+		if _panel == null:
+			print("[feel_overlay] toggle_ignored reason=ui_missing")
+			return
 		_panel.visible = not _panel.visible
 		get_viewport().set_input_as_handled()
 

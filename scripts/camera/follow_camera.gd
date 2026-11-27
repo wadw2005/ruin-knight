@@ -13,10 +13,10 @@ extends Camera2D
 @export_range(0.0, 400.0, 1.0, "suffix:px/s") var look_ahead_start_speed: float = 45.0
 ## 朝向前瞻缓动速度（px/s）：换方向时相机滑到另一侧的速度
 @export_range(1.0, 600.0, 1.0, "suffix:px/s") var look_ahead_speed: float = 100.0
-## 房间总宽（px），关卡脚本通过 set() 注入
-@export var room_width: float = 3200.0
-## 房间高（px），同时作为垂直锁定线：y = room_height * 0.5
-@export var room_height: float = 180.0
+## 房间总宽（px），关卡脚本通过 set() 注入；0 = 未注入（BUG-026：缺省不许等于 L1 尺寸）
+@export var room_width: float = 0.0
+## 房间高（px），同时作为垂直锁定线：y = room_height * 0.5；0 = 未注入
+@export var room_height: float = 0.0
 
 var target: Node2D = null
 ## 屏幕震动偏移（px）：外部系统（如 Boss 演出）每帧写入，叠加到最终位置；默认零
@@ -26,15 +26,34 @@ var shake_offset: Vector2 = Vector2.ZERO
 var _center_x: float = 0.0
 ## 朝向前瞻的浮点值，offset.x 由它取整得到
 var _look_ahead_x: float = 0.0
+## 房间尺寸是否已注入（两个都 > 0）；未注入时拒绝跟随，不许静默套用旧缺省
+var _room_valid: bool = false
+## room_missing 只报一次，避免每帧刷屏
+var _room_warned: bool = false
 
 
 func _ready() -> void:
 	enabled = true
 	_center_x = global_position.x
 	print("[camera] ready deadzone=%.1f look_ahead=%.1f start_speed=%.0f room=%.0fx%.0f" % [deadzone_x, look_ahead, look_ahead_start_speed, room_width, room_height])
+	## 父节点的 _ready 晚于本节点，注入值要等一帧空闲后才是最终值（BUG-026）。
+	call_deferred("_validate_room")
+
+
+## 房间尺寸校验：0 = 未注入。缺省不再等于 L1 尺寸，忘 set() 时会显式报错并拒绝跟随。
+func _validate_room() -> void:
+	_room_valid = room_width > 0.0 and room_height > 0.0
+	if _room_valid or _room_warned:
+		return
+	_room_warned = true
+	push_error("[camera] room_missing width=%.0f height=%.0f —— 关卡脚本必须 set(room_width/room_height)" % [room_width, room_height])
 
 
 func _physics_process(delta: float) -> void:
+	if not _room_valid:
+		_validate_room()
+		if not _room_valid:
+			return
 	if target == null:
 		return
 	var half_width: float = _half_view_width()
@@ -48,7 +67,8 @@ func _physics_process(delta: float) -> void:
 	_center_x = clampf(_center_x, min_center, max_center)
 	_update_look_ahead(delta, min_center, max_center)
 	## 整数对齐：避免 16x16 瓦片滚动时半像素闪烁（GDD §2.6 P0）
-	global_position = Vector2(_center_x, room_height * 0.5).round() + shake_offset
+	## BUG-083：先加震动偏移再取整，否则抖动期出现半像素（(160.5, 90.5)）。
+	global_position = (Vector2(_center_x, room_height * 0.5) + shake_offset).round()
 
 
 ## 立即清零朝向前瞻与震动，并把镜头中心对准目标：
@@ -57,7 +77,7 @@ func reset_look_ahead() -> void:
 	_look_ahead_x = 0.0
 	offset.x = 0.0
 	shake_offset = Vector2.ZERO
-	if target == null:
+	if not _room_valid or target == null:
 		return
 	var half_width: float = _half_view_width()
 	var min_center: float = half_width

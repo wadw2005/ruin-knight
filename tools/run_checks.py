@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +46,25 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
 
 UNVERIFIED_PREFIX = "未验证"
 
+# 运行时探针（C 批，缺陷单 D1）：headless 跑 tests 的探针场景与回归场景。
+# 探针靠退出码与「[probe] summary fails=0」判定；回归场景要求退出码 0。
+# Godot 发现顺序：环境变量 RK_GODOT → PATH 上的 godot / godot4；找不到时打「未验证」行
+# 并保持退出码 0（BLOCKED）。本地 DSH 沙箱会拦截 Godot 的 user:// 写入，探针必须由
+# godot_* 工具启动，不能在这里子进程拉起；CI / 有 Godot 的开发机由本步骤真跑。
+RUNTIME_PROBE_SCENES: tuple[str, ...] = (
+    "scenes/tests/c1_probe.tscn",
+    "scenes/tests/c2a_probe.tscn",
+    "scenes/tests/c2b_probe.tscn",
+    "scenes/tests/c2c_probe.tscn",
+)
+RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
+    "scenes/tests/movement_test.tscn",
+    "scenes/tests/jump_height_test.tscn",
+    "scenes/tests/l1_traversal_test.tscn",
+    "scenes/tests/data_contract_runtime_test.tscn",
+)
+RUNTIME_TIMEOUT_S = 180
+
 
 def run_check(name: str, script: str, args: tuple[str, ...], allow_missing: bool) -> tuple[str, int, str]:
     """跑一个检查，返回 (状态, 退出码, 输出)。"""
@@ -69,6 +89,61 @@ def run_check(name: str, script: str, args: tuple[str, ...], allow_missing: bool
     )
     status = STATUS_BY_CODE.get(proc.returncode, "FAIL")
     return status, proc.returncode, (proc.stdout or "").rstrip()
+
+
+def find_godot() -> str:
+    """按 RK_GODOT → PATH 顺序找 Godot；找不到返回空串（BLOCKED，不当作 FAIL）。"""
+    candidates: list[str] = []
+    env_path = os.environ.get("RK_GODOT", "")
+    if env_path:
+        candidates.append(env_path)
+    for name in ("godot", "godot4"):
+        found = shutil.which(name)
+        if found:
+            candidates.append(found)
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return ""
+
+
+def run_runtime_probes() -> tuple[str, int, str]:
+    """headless 跑探针与回归场景；输出沿用子检查的 PASS/FAIL 行格式。"""
+    godot = find_godot()
+    if not godot:
+        return "SKIP", 0, (
+            "未验证: runtime_probes（未找到 Godot：设 RK_GODOT 或把 godot 加入 PATH；"
+            "本地沙箱请用 godot_* 工具跑同一批场景）"
+        )
+    failures: list[str] = []
+    scenes = [(scene, True) for scene in RUNTIME_PROBE_SCENES]
+    scenes += [(scene, False) for scene in RUNTIME_REGRESSION_SCENES]
+    for scene, expect_probe in scenes:
+        cmd = [godot, "--headless", "--path", str(ROOT), "--scene", scene]
+        try:
+            proc = subprocess.run(
+                cmd,
+                cwd=str(ROOT),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=RUNTIME_TIMEOUT_S,
+            )
+        except subprocess.TimeoutExpired:
+            failures.append(f"{scene} TIMEOUT>{RUNTIME_TIMEOUT_S}s")
+            continue
+        output = proc.stdout or ""
+        if proc.returncode != 0:
+            tail = [line for line in output.splitlines() if line.strip()][-3:]
+            failures.append(f"{scene} exit={proc.returncode} tail={' | '.join(tail)}")
+        elif expect_probe and "[probe] summary fails=0" not in output:
+            failures.append(f"{scene} 缺少 '[probe] summary fails=0'")
+    total = len(scenes)
+    if failures:
+        return "FAIL", 1, "FAIL: runtime_probes\n" + "\n".join("FAIL " + item for item in failures)
+    return "PASS", 0, f"PASS: runtime_probes {total} 个场景全部通过"
 
 
 def unverified_lines(output: str) -> list[str]:
@@ -110,6 +185,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(output)
             print()
 
+    probe_status, probe_code, probe_output = run_runtime_probes()
+    rows.append(("runtime_probes", probe_status, probe_code))
+    unverified.extend(unverified_lines(probe_output))
+    if not args.quiet:
+        print("== runtime_probes ==")
+        print(probe_output)
+        print()
+
     # 「未验证」行先于汇总表打印，--quiet 也不省略：绿勾不等于验过。
     if unverified:
         print(f"未验证汇总（{len(unverified)} 条，已登记 docs/bugs.md，不影响退出码）：")
@@ -117,7 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  {line}")
         print()
 
-    width = max(len(name) for name, _, _, _ in CHECKS)
+    width = max(len(name) for name, _, _ in rows)
     print("=" * (width + 10))
     for name, status, code in rows:
         print(f"{name.ljust(width)}  {status}  exit={code}")

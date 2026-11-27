@@ -84,7 +84,10 @@ func _ready() -> void:
 	_build_zones()
 	_build_checkpoints()
 	_build_goal()
-	_player.global_position = layout.player_spawn
+	## BUG-023：未过存档点时的重生点就是关卡出生点（不是 (0,0)）；
+	## 过存档点后由 _on_checkpoint_body_entered 覆盖。
+	_checkpoint_position = layout.player_spawn
+	_player.global_position = _checkpoint_position
 	_camera.set("target", _player)
 	_camera.set("room_width", layout.level_width)
 	_camera.set("room_height", layout.room_height)
@@ -338,6 +341,9 @@ func _add_zone(zone_name: String, area_rect: Rect2) -> void:
 	shape_node.shape = rect
 	area.add_child(shape_node)
 	area.body_entered.connect(_on_zone_body_entered.bind(zone_name))
+	## BUG-027：离开区域要清零 _active_zone，否则回访时 body_entered 被
+	## `_active_zone == zone_name` 吞掉、zone_enter 不再打点。
+	area.body_exited.connect(_on_zone_body_exited.bind(zone_name))
 	add_child(area)
 
 
@@ -348,6 +354,15 @@ func _on_zone_body_entered(body: Node2D, zone_name: String) -> void:
 		return
 	_active_zone = zone_name
 	print("[level] zone_enter name=%s" % zone_name)
+
+
+func _on_zone_body_exited(body: Node2D, zone_name: String) -> void:
+	if body != _player:
+		return
+	if _active_zone != zone_name:
+		return
+	_active_zone = ""
+	print("[level] zone_exit name=%s" % zone_name)
 
 
 # --- 摆放项 -----------------------------------------------------------------
@@ -533,9 +548,20 @@ func _on_checkpoint_body_entered(body: Node2D, id: int, x: float, floor_y: float
 	if body != _player:
 		return
 	if _checkpoint_count >= id:
+		## BUG-029：回碰低号检查点不静默——重生点保持最高 id 不回退（设计），
+		## 但灯要亮并留下 checkpoint_keep 日志，玩家能看到「已激活」反馈。
+		_light_checkpoint(id, prop)
+		print("[level] checkpoint_keep id=%d active_id=%d x=%.0f" % [id, _checkpoint_count, x])
 		return
 	_checkpoint_count = id
 	_checkpoint_position = Vector2(x - offset.x, floor_y)
+	_light_checkpoint(id, prop)
+	print("[level] checkpoint id=%d x=%.0f active=true" % [id, x])
+
+
+## 点亮检查点柱：换皮走 light 动画（帧率 <= 0 守护），灰盒改色；
+## 激活与回访共用这一处，避免两条路径各写一份点亮逻辑（BUG-029）。
+func _light_checkpoint(id: int, prop: PropDefRes) -> void:
 	var pillar: Node = get_node_or_null("CheckpointPillar%d" % id)
 	if pillar is AnimatedSprite2D:
 		var pillar_sprite: AnimatedSprite2D = pillar
@@ -553,7 +579,6 @@ func _on_checkpoint_body_entered(body: Node2D, id: int, x: float, floor_y: float
 					% [id, light_count, light_fps, float(light_count) / light_fps])
 	elif pillar is Polygon2D:
 		(pillar as Polygon2D).color = prop.debug_color_on
-	print("[level] checkpoint id=%d x=%.0f active=true" % [id, x])
 
 
 func _build_goal() -> void:

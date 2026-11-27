@@ -356,6 +356,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | `tools/appendix_a_na.txt` | A 组 | Q7 na 名单（`moss_crow`） | 永久 | 名单变更时同步 |
 | BLOCKED 状态 + 「未验证 N 项」汇总行 | A 组 | 区分「没量过」与「量过没过」（`Q4=A`） | 永久 | — |
 | `tools/check_doc_refs.py` + `tools/doc_refs_allow.txt` | 护栏（`1ae03a6`） | 文档引用：脚本/参数/路径/表格结构/机制登记 | 永久 | 豁免超 40 条或出现误报时复查 |
+| `tools/check_doc_refs.py` 判据 8（正文草稿标记，2026-11-28 增） | 监管（队长自身失误复盘） | `docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL；fenced 块与反引号 span 内不计；`--self-test` 4 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 真实仓零红） | 永久 | 引述这些词一律放进反引号或 fenced；真实仓误报先改写法，确需放行再扩 allow（当前 0 条） |
 | `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 528 指标数值回归；基线带 `captured_commit`，过期即 `[stale]` exit 2（BUG-104） | 永久 | 场景增删或源码改动后在全绿状态 `--write` 重建；基线必须单独一笔提交 |
 | `docs/evidence/rk023_l1_art_320x180.png` 等入册证据 | A 组 | M2/M3/M12 读的入库件（不读被忽略的 `out/`） | 永久 | 换图须重拍并记 sha256 |
 | `docs/history/bugs-archive-*.md` | 压缩（本批） | 已修 BUG 详情归档 | 永久（只追加） | 每批新建一个日期文件 |

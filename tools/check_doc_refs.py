@@ -22,6 +22,10 @@ A 组修复后出现过几条「文档尾巴」：删掉的 CLI 参数仍写在�
    历史 BUG-032 一次漏登记 22 个）；
 7. 寿命登记：每个门禁脚本（check_*.py / run_checks.py / compare_golden.py）
    必须在 docs/bugs.md §9 机制登记表里出现（没有寿命的机制不许长期留在 CI）。
+8. 草稿标记：docs/ 正文（fenced 块与反引号 span 内不计）出现 `-del-` / `-tmp-` /
+   `-wip-` / `BUG-0N…` / TODO / FIXME / TBD / XXX 即 FAIL（2026-11-28 增：队长曾把
+   「§2.1-del-…」这类占位串写进台账，而旧判据全绿）。引述这些词要放进反引号或
+   fenced 块；`--self-test` 覆盖「正文命中必红 / 反引号与 fenced 内不算 / 真实仓零红」。
 
 退出码: 0 = 全部成立; 1 = 有失效引用; 2 = 参数或环境错误（docs/ 为空等）。
 """
@@ -54,6 +58,7 @@ TOOLS_DOC = "docs/tools.md"
 LEDGER = "docs/bugs.md"
 LIFESPAN_HEADING = "## 9. 机制登记"
 SKIP_DIRS = {"__pycache__", ".godot", "out"}
+SCRATCH_RE = re.compile(r"-(?:del|tmp|wip)-|\bBUG-0N+\b|\b(?:TODO|FIXME|TBD|XXX)\b")
 COL_SPLIT_RE = re.compile(r"(?<!\\)\|")
 SEP_CELL_RE = re.compile(r"^:?-{2,}:?$")
 
@@ -129,6 +134,27 @@ def check_tables(text: str) -> list[str]:
     return bad
 
 
+def check_scratch_marks(text: str) -> list[str]:
+    """正文里的草稿标记（占位串 / 临时标签）。fenced 块与反引号 span 内不计。"""
+    bad: list[str] = []
+    in_fence = False
+    for idx, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if line.startswith(FENCE):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        body = CODE_SPAN_RE.sub(" ", raw)
+        hits = sorted({m.group(0) for m in SCRATCH_RE.finditer(body)})
+        if hits:
+            bad.append(
+                f"第 {idx} 行：正文里有草稿标记 {'、'.join(hits)}"
+                f"（占位串不许入库；引述请放进反引号或 fenced 块）"
+            )
+    return bad
+
+
 def check_registration(root: Path, tools_doc: str, ledger: str) -> list[str]:
     """tools/ 脚本必须在 docs/tools.md 登记；门禁脚本必须在台账 §9 寿命表登记。"""
     bad: list[str] = []
@@ -153,12 +179,15 @@ def check_registration(root: Path, tools_doc: str, ledger: str) -> list[str]:
     return bad
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="文档引用自检")
     parser.add_argument("--root", type=Path, default=Path("."), help="仓库根（默认当前目录）")
     parser.add_argument("--quiet", action="store_true", help="只打印结论")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
-    args = parser.parse_args()
+    parser.add_argument("--self-test", action="store_true", help="跑 4 例夹具自测（判据 8 的防恒绿）")
+    args = parser.parse_args(argv)
+    if args.self_test:
+        return run_self_test()
     root: Path = args.root.resolve()
     docs = root / "docs"
     if not docs.is_dir():
@@ -223,6 +252,9 @@ def main() -> int:
         for msg in check_tables(text):
             report(f"{rel_md}: {msg}")
 
+        for msg in check_scratch_marks(text):
+            report(f"{rel_md}: {msg}")
+
     tools_doc = ""
     ledger = ""
     tools_doc_path = root / TOOLS_DOC
@@ -267,6 +299,47 @@ def main() -> int:
     else:
         print(f"PASS: doc_refs {len(md_files)} 篇")
     return EXIT_OK
+
+
+def run_self_test() -> int:
+    """4 例：正文命中必红 / 反引号内引述不算 / fenced 块内不算 / 真实仓零红。"""
+    import contextlib
+    import io
+    import tempfile
+
+    def run(root: Path) -> int:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            return main(["--root", str(root), "--quiet"])
+
+    def fixture(doc_body: str) -> Path:
+        base = Path(tempfile.mkdtemp(prefix="docrefs_self_"))
+        (base / "docs").mkdir()
+        (base / "tools").mkdir()
+        (base / "tools" / "check_fixture.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+        (base / "docs" / "tools.md").write_text("tools/check_fixture.py\n", encoding="utf-8")
+        (base / "docs" / "bugs.md").write_text(
+            "## 9. 机制登记\n\n| tools/check_fixture.py | 永久 |\n", encoding="utf-8"
+        )
+        (base / "docs" / "a.md").write_text(doc_body, encoding="utf-8")
+        return base
+
+    planted = "§2.1-del-023..030"
+    fence_body = FENCE + "text\n" + planted + "\nTODO\n" + FENCE + "\n"
+    cases = [
+        ("正文草稿标记必红", fixture(planted + " 然后 TODO 收尾\n"), EXIT_FAIL),
+        ("反引号内引述不算", fixture(BT + planted + BT + " 与 " + BT + "TODO" + BT + " 只是引述\n"), EXIT_OK),
+        ("fenced 块内不算", fixture(fence_body), EXIT_OK),
+        ("真实仓零红", Path(__file__).resolve().parents[1], EXIT_OK),
+    ]
+    failed = 0
+    for name, root, want in cases:
+        got = run(root)
+        ok = got == want
+        print(f"[self-test] {name}: {'PASS' if ok else 'FAIL'}（want {want} got {got}）")
+        failed += 0 if ok else 1
+    print(f"[self-test] {'PASS' if not failed else 'FAIL'}: {len(cases) - failed}/{len(cases)} 例")
+    return EXIT_OK if not failed else EXIT_FAIL
 
 
 if __name__ == "__main__":

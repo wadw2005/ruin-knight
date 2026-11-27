@@ -264,7 +264,7 @@ C 批把相机缺省改成 0 后，7 个场景的相机就绪行由 `3200x180` �
 | golden 场景数 / 指标数 | `py -3.12 tools/compare_golden.py` 的 PASS 行 | `tests/golden/scene_metrics.json` |
 | 文档篇数 / 豁免条数 | `py -3.12 tools/check_doc_refs.py --quiet` 的 PASS 行 / allow 文件行数 | 工具输出 |
 | 未修条数 | 数 `docs/bugs.md` §2.1 表格行 | 台账 |
-| 台账非空行 | 下方「非空行统计」命令 | 台账 §0 / §9 上限 |
+| 台账非空行 | 下方「非空行统计」命令 | `docs/bugs.md` 文件头「本文的写法」 |
 | `.tres` 资源块 / `@export` 数 | `py -3.12 tools/check_data_contract.py` 的两行报告 | 工具输出 |
 
 规则：
@@ -276,7 +276,7 @@ C 批把相机缺省改成 0 后，7 个场景的相机就绪行由 `3200x180` �
 4. 豁免只能写进 `tools/doc_refs_allow.txt`，一行一条并注明理由（历史稿 / 阶段未建 / 故障注入示例）；
    **不许为了变绿而改检查逻辑**，也不许放宽阈值（尤其 FPS 与 golden）。
 
-非空行统计（台账 §9 的上限口径，含标题行与表头）：
+非空行统计（上限与口径的唯一真源 = `docs/bugs.md` 文件头「本文的写法」；本命令含标题行与表头）：
 
 ```powershell
 $env:PYTHONIOENCODING='utf-8'

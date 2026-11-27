@@ -551,7 +551,7 @@ func _on_checkpoint_body_entered(body: Node2D, id: int, x: float, floor_y: float
 		## BUG-029：回碰低号检查点不静默——重生点保持最高 id 不回退（设计），
 		## 但灯要亮并留下 checkpoint_keep 日志，玩家能看到「已激活」反馈。
 		_light_checkpoint(id, prop)
-		print("[level] checkpoint_keep id=%d active_id=%d x=%.0f" % [id, _checkpoint_count, x])
+		print("[level] checkpoint_keep state=kept id=%d active_id=%d x=%.0f" % [id, _checkpoint_count, x])
 		return
 	_checkpoint_count = id
 	_checkpoint_position = Vector2(x - offset.x, floor_y)

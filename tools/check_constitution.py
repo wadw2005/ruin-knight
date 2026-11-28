@@ -2,8 +2,9 @@
 """项目宪法机械检查（ruin-knight）。
 
 用法:
-    python tools/check_constitution.py            # 检查整个项目
-    python tools/check_constitution.py --quiet    # 只输出结论行
+    python tools/check_constitution.py              # 检查整个项目
+    python tools/check_constitution.py --quiet      # 只输出结论行
+    python tools/check_constitution.py --self-test  # 故障注入：时间戳调参快照必须判红
 
 退出码: 0 = 全部通过; 1 = 有违反项。
 对应 .github/copilot-instructions.md 的 §3 §4 §5 §6 §7 §8。
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,9 +46,9 @@ UNTYPED_VAR = re.compile(r"^(?P<indent>\s*)var\s+(?P<name>[A-Za-z_]\w*)\s*=(?!=)
 ALLOWED_UNTYPED = {"_unused"}
 
 SNAKE_CASE = re.compile(r"^[a-z][a-z0-9_]*\.(gd|tscn|tres|py|md)$")
-# §4 例外：调参面板「保存」按时间戳另存的实验存档（scripts/ui/tuning_panel.gd 生成），
-# 属于可回溯的手感测试用例，允许保留在 data/ 下。
-TUNING_SAVE = re.compile(r"^player_tuning_\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.tres$")
+# 2026-11-28 BUG-103：删除 player_tuning_<时间戳>.tres 的无条件白名单。
+# 该例外会让任意时间戳快照绕过 §4 命名检查；调参面板的临时存档应写在 user:// 或 out/，
+# 不应靠白名单混进 data/。
 
 # 检查范围（tools/ 里的 .gd 生成器与运行器同样是项目代码，必须落在同一套写法约束里；
 # autoload/ 只有 Godot 运行时单例，另由 check_autoload_registered 校验注册关系）
@@ -128,18 +130,24 @@ def check_typed_vars(rep: Report, files: list[Path]) -> None:
     rep.check("§5 全部类型标注", not hits, "; ".join(hits[:10]))
 
 
-def check_snake_case(rep: Report) -> None:
+def snake_case_hits(root: Path = ROOT) -> list[str]:
+    """返回命名不合规的文件（相对 root）；抽出来供 --self-test 注入临时目录。"""
     hits: list[str] = []
     for d in ["scripts", "scenes", "data", "tests"]:
-        base = ROOT / d
+        base = root / d
         if not base.exists():
             continue
         for p in sorted(base.rglob("*")):
             if not p.is_file() or p.suffix not in SCAN_SUFFIXES:
                 continue
-            if SNAKE_CASE.match(p.name) or TUNING_SAVE.match(p.name):
+            if SNAKE_CASE.match(p.name):
                 continue
-            hits.append(p.relative_to(ROOT).as_posix())
+            hits.append(p.relative_to(root).as_posix())
+    return hits
+
+
+def check_snake_case(rep: Report, root: Path = ROOT) -> None:
+    hits = snake_case_hits(root)
     rep.check("§4 目录/文件 snake_case", not hits, "; ".join(hits[:10]))
 
 
@@ -253,7 +261,27 @@ def check_constitution_sections(rep: Report) -> None:
     rep.check("§1 宪法结构完整", not problems, "; ".join(problems))
 
 
+def run_self_test() -> int:
+    """BUG-103 故障注入：时间戳调参快照必须判红，普通 snake_case 快照不红。"""
+    tmp = Path(tempfile.mkdtemp(prefix="constitution_selftest_"))
+    data = tmp / "data"
+    data.mkdir()
+    bad = data / "player_tuning_2026-11-28-01-02-03.tres"
+    good = data / "player_tuning.tres"
+    bad.write_text("[gd_resource]\n", encoding="utf-8")
+    good.write_text("[gd_resource]\n", encoding="utf-8")
+    hits = snake_case_hits(tmp)
+    bad_flagged = "data/player_tuning_2026-11-28-01-02-03.tres" in hits
+    good_flagged = "data/player_tuning.tres" in hits
+    print(f"[self-test] timestamp_snapshot_flagged={bad_flagged} normal_snapshot_flagged={good_flagged} hits={hits}")
+    ok = bad_flagged and not good_flagged
+    print(f"[self-test] {'PASS' if ok else 'FAIL'}")
+    return 0 if ok else 1
+
+
 def main() -> int:
+    if "--self-test" in sys.argv:
+        return run_self_test()
     quiet = "--quiet" in sys.argv
     rep = Report()
 

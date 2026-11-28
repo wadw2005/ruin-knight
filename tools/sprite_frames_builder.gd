@@ -8,7 +8,8 @@ extends RefCounted
 ## 把生成脚本放进门禁/回归会静默污染工作区，所以写盘必须显式 write=true。
 ## 写盘时先 load 已存在的 .tres 再原地覆盖，并在保存后把 gd_resource 头与每条 ext_resource 的
 ## uid 写回去（ResourceSaver 在无编辑器导入缓存时不写 uid）。**剩下的已知差异**：Godot 为
-## sub_resource 重新生成的随机 id（AtlasTexture_xxxx），语义等价、不被外部引用，属预期噪声。
+## sub_resource 重新生成的随机 id（AtlasTexture_xxxx）与动画数组顺序（按 anim_table 条目顺序重建），
+## 语义等价、不被外部引用，属预期噪声。
 
 const AnimTableRes = preload("res://scripts/resources/anim_table.gd")
 ## 帧率允许集唯一来源（BUG-112）：与运行时/合同测试/门禁共用 scripts/shared/anim_consts.gd。

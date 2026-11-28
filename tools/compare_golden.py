@@ -30,9 +30,10 @@ build_sprite_frames_runner / sprite_frames_builder）。不计入的两类：doc
 tests/golden/（只改文档或基线不会改日志，且基线自身入库必然让工作区变脏）、
 tools/ 下的 .py（Python 门禁，Godot 不加载；把它算进来会让「动一次门禁就得
 全量重采 19 场景」，实际后果是有人用 --allow-stale 糊过去，反而丢掉这道判据）。
-比对时若字段缺失、commit 不可解析 / 非 HEAD 祖先、或 captured_commit..HEAD
-含受监视路径改动，打一行 [stale] 并退出 2（fail-closed）；--allow-stale 仅供
-排查历史差异，其输出不得作为签收证据。
+比对时若字段缺失、commit 不可解析 / 非 HEAD 祖先、captured_commit..HEAD
+含受监视路径改动，或当前工作树有受监视路径未提交改动，打一行 [stale] 并退出 2
+（fail-closed，BUG-114 补工作树）；--allow-stale 仅供排查历史差异，其输出不得
+作为签收证据。
 
 指标提取规则（自动，不写死清单）
 ------------------------------
@@ -371,6 +372,15 @@ def source_problems(payload: dict, root: Path = REPO_ROOT) -> list[str]:
     illegal = [p for p in changed if affects_output(p)]
     if illegal:
         return [f"自采集以来有受监视路径改动：{illegal[0]}（共 {len(illegal)} 个）"]
+    # BUG-114：历史 diff 干净不代表当前工作树干净。基线采集后未提交的受监视改动
+    # 同样会改变日志，必须 fail-closed，否则「工作树改了但仍 PASS」可被签收。
+    try:
+        dirty_now = dirty_paths(root)
+    except RuntimeError as exc:
+        return [f"git status 失败：{exc}"]
+    illegal_now = [p for p in dirty_now if affects_output(p)]
+    if illegal_now:
+        return [f"自采集以来工作树有未提交的受监视改动：{illegal_now[0]}（共 {len(illegal_now)} 个）"]
     return []
 
 
@@ -816,6 +826,25 @@ def run_self_test() -> int:
         and second == EXIT_OK
         and "tests/golden/scene_metrics.json" not in second_payload["captured_dirty"],
         f"first={first} second={second} dirty={second_payload['captured_dirty']}",
+    )
+
+    # BUG-114：工作树里未提交的受监视改动必须判 stale；只脏 docs/ 不算（基线自身也不该算）。
+    dirty_wt = repo / "scripts" / "worktree_dirty.gd"
+    dirty_wt.write_text("var dirty := true\n", encoding="utf-8")
+    problems = source_problems(payload(c8), repo)
+    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    check(
+        "worktree_watched_dirty_stale",
+        bool(problems) and code == EXIT_ARGS,
+        f"problems={problems} exit={code}",
+    )
+    dirty_wt.unlink()
+    problems = source_problems(payload(c8), repo)
+    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    check(
+        "worktree_docs_only_ok",
+        not problems and code == EXIT_OK,
+        f"problems={problems} exit={code}",
     )
 
     failed = [name for name, ok, _ in results if not ok]

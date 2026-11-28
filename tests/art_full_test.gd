@@ -4,18 +4,18 @@ extends Node
 ## 为什么不用 headless：headless 没有 GPU 渲染，帧率数值没有意义。本场景必须窗口跑
 ## （godot_run_project --scene scenes/tests/art_full_test.tscn），日志取 [perf] 行。
 ##
-## 口径：预热 WARMUP_USEC 之后，每秒采一次 Engine.get_frames_per_second()，取 60 帧 ≈ 60 秒采样窗口。
+## 口径：预热 WARMUP_USEC 之后，每秒采一次 Engine.get_frames_per_second()，形成约 60 个采样点的稳态窗口。
 ## 判据是 M2 退出标准「灰盒全部换成正式素材后仍 60 FPS」，分两层：
 ## 稳态 fps_avg >= MIN_AVG_FPS(59.5) + 单次采样 fps_min >= MIN_FPS(56)，
 ## 同时要求机器人仍能从起点跑到终点门（换皮不能把地形/碰撞弄坏）。
 ## 为什么不是放宽：旧判据只看 fps_min >= 58——稳态掉到 58 也 PASS（对持续掉帧宽松），
-## 却会被一次调度抖动整批打红；新判据用均值 59.5 抓持续掉帧、用 56 容忍单次抖动。
+## 却会被一次调度抖动整批打红；新判据用均值 59.5 抓持续掉帧、用单次下限 56 吸收低于均值的瞬时采样。
 
 const LEVEL_SCENE: PackedScene = preload("res://scenes/levels/l1_graybox.tscn")
 const MAX_FRAMES: int = 4200
 const WARMUP_USEC: int = 2_000_000
 const SAMPLE_USEC: int = 1_000_000
-## 单次采样容错下限（只容忍一次调度抖动；稳态仍由 MIN_AVG_FPS 把关）
+## 单次采样下限（任一次采样 <56 即红；不另做抖动次数计数，稳态仍由 MIN_AVG_FPS 把关）
 const MIN_FPS: int = 56
 ## 稳态下限：采样均值掉到 58 必须红（GDD「监视器读数 >= 58」由此满足）
 const MIN_AVG_FPS: float = 59.5

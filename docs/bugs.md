@@ -80,8 +80,8 @@
 | BUG-095 | 豁免表反向判据：`check_doc_refs.py` 删 `is_allowed()`，改 `match_allow()` 返回命中条目 + `used_allow` 逐条记账；遍历后 `allow - used_allow` 非空即指名红（exit 1），`--self-test` 4 → 5 例（新增「过期豁免必红」） | `e6aa8f7` | 本文 §3.7 + `docs/fix_strategy.md` §7.2.1 |
 | BUG-110 | golden `--accept-disappeared` 场景粒度：支持场景限定键（`<scene>` + `<metric>=<cause>`，两者用竖线连接），同一指标可跨场景各记成因；旧 `<metric>=<cause>` 仅在「该指标只对应一个场景」时放行，多场景仍要求场景限定；`--self-test` 16 → 19 例（本条 +2，BUG-111 +1） | `e6aa8f7` | 本文 §3.7 + `tools/compare_golden.py` 用法行 |
 | BUG-111 | 二次 `--write` 元数据：`capture_metadata(root, ignore=…)` 在算 `captured_dirty` 前排除基线目标路径；`--self-test` 增 `second_write_ignores_baseline`（两次写均 `captured_dirty=[]`） | `e6aa8f7` | 本文 §3.7 |
-| BUG-112 | E1 衍生：FPS 允许集在运行时/合同测试仍有字面量副本。已把允许集下沉 `scripts/shared/anim_consts.gd:8`（唯一源），`scripts/player/player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(...)`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE`（换名复制也拦），`--self-test` 7/7 | 工作树（待提交） | 本文 §3.7 |
-| BUG-113 | E1 衍生：运行时武器条带宽缺整除判据。`scripts/player/player.gd:124-127` 在整数除法前判余数并 `push_error("[weapon] body_width_not_divisible …")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言；32/31 探针现出 3 条错误 | 工作树（待提交） | 本文 §3.7 |
+| BUG-112 | E1 衍生：FPS 允许集在运行时/合同测试仍有字面量副本。已把允许集下沉 `scripts/shared/anim_consts.gd:8`（唯一源），`scripts/player/player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(...)`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE`（换名复制也拦），`--self-test` 7/7 | `72dadea` | 本文 §3.7 |
+| BUG-113 | E1 衍生：运行时武器条带宽缺整除判据。`scripts/player/player.gd:124-127` 在整数除法前判余数并 `push_error("[weapon] body_width_not_divisible …")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言；32/31 探针现出 3 条错误 | `72dadea` | 本文 §3.7 |
 
 ### 2.3 初版编号对照
 
@@ -211,27 +211,27 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **影响面**：仅 `--write` 的元数据与可重复性；不影响数值比对与 gameplay。
 
-#### BUG-112（E1 衍生，2026-11-28 发号，已修·工作树待提交）：FPS 允许集曾有运行时/合同测试副本
+#### BUG-112（E1 衍生，2026-11-28 发号，已修 `72dadea`）：FPS 允许集曾有运行时/合同测试副本
 
-**事实（修前）**：E1 把 `tools/check_art_metrics.py` 的 M10 允许集改为解析 `tools/sprite_frames_builder.gd:16` 的 `const FPS_ALLOWED`，但当时全仓仍有字面量副本：`scripts/player/player.gd:143` 与 `tests/anim_contract_test.gd:16`。**已修（工作树，待提交）**：允许集下沉 `scripts/shared/anim_consts.gd:8` 唯一源；`player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(snappedf(fps, 0.001))`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源引用；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE` 与「换名复制」判据。
+**事实（修前）**：E1 把 `tools/check_art_metrics.py` 的 M10 允许集改为解析 `tools/sprite_frames_builder.gd:16` 的 `const FPS_ALLOWED`，但当时全仓仍有字面量副本：`scripts/player/player.gd:143` 与 `tests/anim_contract_test.gd:16`。**已修（`72dadea`）**：允许集下沉 `scripts/shared/anim_consts.gd:8` 唯一源；`player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(snappedf(fps, 0.001))`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源引用；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE` 与「换名复制」判据。
 
 **复现**：修前 `git grep -n "4.0, 6.0, 8.0, 10.0, 12.0" -- scripts/ tests/` 命中 2 行；修后 `git grep -n --untracked '4.0, 6.0, 8.0, 10.0, 12.0' -- '*.gd' '*.py' '*.tres' '*.tscn'` 只命中 `scripts/shared/anim_consts.gd:8`。
 
 **根因分类**：② 同一事实写多处（第二真源）+ ④ 判据只覆盖一部分（本批只收 tools/ 门禁侧）。
 
-**修法（已落地，工作树待提交）**：A 案（共享值下沉）+ 门禁补强——`tools/check_art_metrics.py` 同时扫 `scripts/`/`tests/`/`tools/`/`autoload/`，发现第二处字面量即红；`--self-test` 7/7（含换名复制注入 6/7、fixture 缺文件不崩栈）。
+**修法（已落地，`72dadea`）**：A 案（共享值下沉）+ 门禁补强——`tools/check_art_metrics.py` 同时扫 `scripts/`/`tests/`/`tools/`/`autoload/`，发现第二处字面量即红；`--self-test` 7/7（含换名复制注入 6/7、fixture 缺文件不崩栈）。
 
 **影响面**：`scripts/player/player.gd` 运行时帧率白名单、`tests/anim_contract_test.gd` 合同测试、以及后续任何改 FPS 允许集的批次；不涉及像素资产与 golden。八字段见 `docs/supervision_ledger.md` §2.2.8；证据 `out/handoff/E1-BUG-112-113-report.md`。
 
-#### BUG-113（E1 衍生，2026-11-28 发号，已修·工作树待提交）：运行时武器条带宽缺整除判据
+#### BUG-113（E1 衍生，2026-11-28 发号，已修 `72dadea`）：运行时武器条带宽缺整除判据
 
-**事实（修前）**：`scripts/player/player.gd:121` 用条带宽整数除法推帧数、`:122` 只校验「算出的帧数 == `body_frames`」，没有 `strip_w % frame_w == 0` 判据。**已修（工作树，待提交）**：`player.gd:124-127` 在除法前判余数，非 0 即 `push_error("[weapon] body_width_not_divisible step=… strip=… frame=…")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言。
+**事实（修前）**：`scripts/player/player.gd:121` 用条带宽整数除法推帧数、`:122` 只校验「算出的帧数 == `body_frames`」，没有 `strip_w % frame_w == 0` 判据。**已修（`72dadea`）**：`player.gd:124-127` 在除法前判余数，非 0 即 `push_error("[weapon] body_width_not_divisible step=… strip=… frame=…")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言。
 
 **复现（修前/修后）**：修前 32/31 探针 exit 0、stderr 空（截断 1 恰等于 `body_frames` 1）；修后同一探针输出 3 条 `body_width_not_divisible`（probe_0/1/2，栈顶 `player.gd:125`）。当前武器 96/32、96/32、160/32 余数 0，不触发。
 
 **根因分类**：② 同一判据写多处（builder 侧已修，运行时仍是整数截断）+ ④ 判据只覆盖一部分（合同测试只逐帧核单帧宽，不核条带宽整除）。
 
-**修法（已落地，工作树待提交）**：A 案——运行时余数判据 + 合同测试同式断言（见上）；未新增合成坏数据的常驻负向用例（临时探针 `out/e1_audit/e1_probe.tscn` 未入库）。
+**修法（已落地，`72dadea`）**：A 案——运行时余数判据 + 合同测试同式断言（见上）；未新增合成坏数据的常驻负向用例（临时探针 `out/e1_audit/e1_probe.tscn` 未入库）。
 
 **影响面**：`scripts/player/player.gd` 武器步校验；当前数据不触发，属潜伏；换条带/加帧（帧宽非 2 的幂或条带留边）即可能显形；不涉及资产与 golden。八字段见 `docs/supervision_ledger.md` §2.2.9。
 
@@ -356,7 +356,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 2. ~~**G 组渲染/终点体验（BUG-080/081/082/084）**~~ ✅ 2026-11-16 已修，见 §3.10（用户裁定 BUG-081 走方案1「通关即锁 + 结算」）；**BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）**，**BUG-085 并入第 3 步的 B 组**（与 BUG-019 同改 `test_room`；`feel_test` 半拆 BUG-087，已随 F 批 `a8b3404` 修好）。
 3. ~~**B 组数据契约 + BUG-004 宪法判据**~~ ✅ **2026-11-16 已修，见 §3.4**（`test_room` 的坑随之改真坑，BUG-085 的 `feel_test` 一半拆为 BUG-087，后由 F 批 `a8b3404` 修好）。原计划：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 6 个 debug 色、把 Boss 43 帧补进 `anim_table`（同时扩 `anim_contract_test` 的 `KNOWN_LAYERS`/`SCENE_GUARDS`）、重写 `test_room` 读 layout、删 `player_tuning_2026-11-09-*.tres`；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
 4. ~~**F 测试判据（BUG-076 / 087 / 104 / 105 / 106 / 107）**~~ ✅ 2026-11-28 全部修完（104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`；076/087/106/107 `a8b3404`，基线 `c3bc1de`，528 → 529）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
-5. **E 工具（BUG-042..052）**：E1 已收口 `max_white_block` 语义、`sprite_frames_builder` 帧数整除、两入口口径、`__pycache__` 残留、graybox 默认 dry-run、`level_data_check` docstring；**剩余** `recolor_tiles` 双槽、生成器幂等/断言/硬编码。BUG-095 / 110 / 111 已随 E1 `e6aa8f7` 修完；BUG-112 / 113（E1 衍生）已修（工作树，待提交：`anim_consts.gd:8` 单一源、`player.gd:150`、`player.gd:124-127`、`tests/anim_contract_test.gd:134`）。BUG-096 / 102 / 103 / 108 归对话 7。
+5. **E 工具（BUG-042..052）**：E1 已收口 `max_white_block` 语义、`sprite_frames_builder` 帧数整除、两入口口径、`__pycache__` 残留、graybox 默认 dry-run、`level_data_check` docstring；**剩余** `recolor_tiles` 双槽、生成器幂等/断言/硬编码。BUG-095 / 110 / 111 已随 E1 `e6aa8f7` 修完；BUG-112 / 113（E1 衍生）已修 `72dadea`：`anim_consts.gd:8` 单一源、`player.gd:150`、`player.gd:124-127`、`tests/anim_contract_test.gd:134`。BUG-096 / 102 / 103 / 108 归对话 7。
 6. ~~**C 组运行时（BUG-023..030 / 083 / 088 / 089）**~~ ✅ 2026-11-27 已修（`6dfdd0e` / `a7b72a2`），见 §3.5；顺序原为 BUG-023 重生点 → 024 F1 崩溃 → 025 朝向 → 026 相机缺省 → 027 区域退出 → 029 检查点顺序 → 028/030。
 7. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ `tools/check_doc_refs.py` + `tools/compare_golden.py` + 11 个旧回归 + 4 个 C 批探针（有 Godot 时；无 Godot 时 `runtime_probes` SKIP）+ 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
 
@@ -417,7 +417,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 - 2026-11-16 终点体验批次（§3.10）引入了**统一的控制锁** `player.gd` 的 `lock_control()`：M3 做死亡/结算/过场时一律走它，不要在 `player.gd` 里另开 `_dead`/`_game_over` 门闩，否则两套锁互相打架；通关后的兜底 `_keep_in_arena()` 只对 `_goal_reached` 生效，别把它当成全局防坠。
 - `Settlement` 是运行时 `CanvasLayer`（`SETTLE_LAYER=10`），不在场景文件里；要在编辑器里看它，得实机通关或临时 eval 调 `_play_settlement()`。
 - D 组修完后的**读文档顺序**：`docs/tools.md` §2 三段（门禁 11 / 工作流 8 / 美术生成器 16 个，共 35 个全登记，不再凭记忆猜脚本）+ §2.4 护栏用法；`docs/credits.md` §0 口径（`tools/` 已入库可复跑 vs `out/` 未入库不可复跑）+ §3 带日期复核记录不回改；历史稿看 `docs/audit-2026-11-12.md` 的勘误 E1/E2 与 `docs/rk023_audit.md` §7 E1–E5。
-- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；E1 收口后剩余问题集中在 `recolor_tiles` 双槽、`bg_gen` 幂等/断言/硬编码（E）、仓库卫生（对话 7）；BUG-112/113 已修（工作树，待提交），B/C/F 已收口。
+- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；E1 收口后剩余问题集中在 `recolor_tiles` 双槽、`bg_gen` 幂等/断言/硬编码（E）、仓库卫生（对话 7）；BUG-112/113 已修（`72dadea`），B/C/F 已收口。
 - 若新对话修复了本文任一条，请同步更新对应行（加「已修 + 提交号 + 日期」），避免台账再次变成假话。
 
 ## 9. 机制登记（寿命表，2026-11-16 立）

@@ -23,7 +23,7 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | S-2026-11-28 | guard-2026-11-28：BUG-104 判据口径收窄（显式受监视路径） | 未开卡（用户裁定方案 A，监管窗口代执行） | 监管窗口（**写域例外**，见策略 §13.1 例外条） | 本对话实测：`6e5bd0c` 只改 `tools/check_doc_refs.py` 即判 `[stale]` exit 2 | 三绿；`--self-test` 10/10；`tools/compare_golden.py` 复跑 `PASS: golden 528` | 签收（待用户复核 diff） | 0 | 通过（`tools/compare_golden.py` 单文件代改，未与在飞批次重叠） | 本行 + 策略 §4 / §12 第 11 条；numstat 见收工汇报 |
 | S-2026-11-28b | guard-2026-11-28b：受监视判据补扩展名维度（`UNWATCHED_SUFFIXES`） | 未开卡（监管窗口代执行，同 §13.1 例外条） | 监管窗口（**写域例外**） | 本对话实测：`b2bdcfb` 含 `assets/README.md` 与 `.gitkeep` 删除，提交后即判 `[stale]` exit 2 | 三绿；`--self-test` 12/12（`b642406` 修正 `.uid` 后 13/13）；`compare_golden` 复跑 `PASS: golden 528` | 签收（待用户复核 diff） | 0 | 通过（`tools/compare_golden.py` + 文档，单文件代改） | 本行 + 策略 §4 第 2 条 / §12 第 12、13 条 / 变更记录；numstat 见收工汇报 |
 | F-2026-11-28 | BUG-076 / 087 / 104 / 105 / 106 / 107（F 批 6 条） | 未开卡（用户 2026-11-28 派发 F 批，修复窗口执行） | 修复窗口（F 批） | 104/105 已在 C 批整改中登记；076/087/106/107 的探针红绿、三类断言与三绿记在 `out/handoff/F-batch-report.md` | 三绿；`--self-test` 16/16；19 场景 / 529 指标；`git diff --check` 0 | 签收（代码 `a8b3404` + 基线 `c3bc1de`；E2 两行注释留待下一批） | 2（BUG-110 / BUG-111，归 E1） | 通过（`follow_camera.gd` / `feel_test.gd` / `art_full_test.gd` / `compare_golden.py` + 基线，与在飞批次零重叠） | `out/handoff/F-batch-report.md`；本行 + §2.2.6 / §2.2.7 |
-| E1-2026-11-28 | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」（实收 6 项）+ BUG-095 + BUG-110 / 111；衍生 112 / 113 发号 | 未开卡（用户 2026-11-28 派发 E1，修复窗口执行） | 修复窗口（E1） | 三条门禁脚本先红后绿；`--self-test` 5/19/6；基线绑定 `e6aa8f7` | 三绿；110/111 已修、095 移入已修；基线重绑 `49859ff`（529 指标不变）；112/113 已修（工作树，待提交；提交后需重采 golden） | 签收（代码 `335c6ba` + `e6aa8f7`，基线 `49859ff`，112/113 工作树待提交；待用户复核 diff） | 2（BUG-112 / BUG-113） | 通过（`tools/` + 文档 + `data/` 采集，与在飞批次零重叠；112/113 后扩到 `scripts/` / `tests/`） | `out/handoff/E1-planA-report.md` / `E1-rework-2026-11-28-report.md` / `E1-BUG-112-113-report.md`；本行 + §2.2.8 / §2.2.9 |
+| E1-2026-11-28 | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」（实收 6 项）+ BUG-095 + BUG-110 / 111；衍生 112 / 113 发号 | 未开卡（用户 2026-11-28 派发 E1，修复窗口执行） | 修复窗口（E1） | 三条门禁脚本先红后绿；`--self-test` 5/19/6；基线绑定 `e6aa8f7` | 三绿；110/111 已修、095 移入已修；基线重绑 `49859ff`（529 指标不变）；112/113 已修 `72dadea`，基线 `e1e0385` 重采 | 签收（代码 `335c6ba` + `e6aa8f7` + `72dadea`，基线 `49859ff` + `e1e0385`；待用户复核 diff） | 2（BUG-112 / BUG-113） | 通过（`tools/` + 文档 + `data/` 采集，与在飞批次零重叠；112/113 后扩到 `scripts/` / `tests/`） | `out/handoff/E1-planA-report.md` / `E1-rework-2026-11-28-report.md` / `E1-BUG-112-113-report.md`；本行 + §2.2.8 / §2.2.9 |
 
 **C 批退回说明（2026-11-27，队长复核）**：11 条 BUG 的代码与 4 个探针场景已实修（证据在报告与 `6dfdd0e` / `a7b72a2` 两笔提交里），退回针对的是**交付物完整性**，不是代码质量——
 1. 台账未回填：交付时 §2.1 仍把 11 条列成未修（队长本次已补 `docs/bugs.md` §2.2 一行，见该节）。
@@ -150,15 +150,15 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 建议新增判据 | `capture_metadata(root, ignore=…)` 排除 baseline 目标路径；`--self-test` 加「二次 write」用例。**已实现 `e6aa8f7`**（`second_write_ignores_baseline`，两次均 `captured_dirty=[]`）。 |
 | 影响面 | 只影响 `--write` 的元数据与可重复性；不影响数值比对 |
 
-#### 2.2.8 BUG-112（E1 衍生，2026-11-28 发号，已修·工作树待提交）：FPS 允许集曾有运行时/合同测试副本
+#### 2.2.8 BUG-112（E1 衍生，2026-11-28 发号，已修 `72dadea`）：FPS 允许集曾有运行时/合同测试副本
 - 证据：`out/handoff/derived/BUG-112.md`（八字段，含 git grep 原文）。
 - 判定：②+④；P3；不涉及 golden 与像素资产。
-- 处置：已落地（工作树，待提交）——允许集下沉 `scripts/shared/anim_consts.gd:8`，`player.gd:150`、`tests/anim_contract_test.gd:90`、`builder:94` 同源；`check_art_metrics` 增换名复制判据，`--self-test` 7/7；报告 `out/handoff/E1-BUG-112-113-report.md`。
+- 处置：已落地（`72dadea`）——允许集下沉 `scripts/shared/anim_consts.gd:8`，`player.gd:150`、`tests/anim_contract_test.gd:90`、`builder:94` 同源；`check_art_metrics` 增换名复制判据，`--self-test` 7/7；报告 `out/handoff/E1-BUG-112-113-report.md`。
 
-#### 2.2.9 BUG-113（E1 衍生，2026-11-28 发号，已修·工作树待提交）：运行时条带宽曾未校验整除
+#### 2.2.9 BUG-113（E1 衍生，2026-11-28 发号，已修 `72dadea`）：运行时条带宽曾未校验整除
 - 证据：`out/handoff/derived/BUG-113.md`（含探针 C：`PROBE_C bad=0`，当前数据不触发）。
 - 判定：②+④；P3；潜伏。
-- 处置：已落地（工作树，待提交）——`player.gd:124-127` 在除法前判余数并 `push_error body_width_not_divisible`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible`；32/31 探针现出 3 条错误。
+- 处置：已落地（`72dadea`）——`player.gd:124-127` 在除法前判余数并 `push_error body_width_not_divisible`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible`；32/31 探针现出 3 条错误。
 
 ### 2.3 监管者自身失误登记（2026-11-27 增）
 

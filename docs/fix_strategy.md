@@ -525,7 +525,7 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 | 条目 | 事实入口 | 探针（红） | 验收（绿） |
 |---|---|---|---|
 | `max_white_block` 语义 | `tools/check_art_metrics.py` 的 **M6** 判据（`count <= 4`，不是 M9） | 5×5 块现行就 FAIL；2×2 块 + 1×3 条旧报 `(side 2, count 4)`，真最长边是 3 | `side` = 全图最长边、`count` = 最大面积块分开累计；2×2+1×3 → `(3, 4)`；阈值不动，5×5 仍 FAIL |
-| `FPS_ALLOWED` 写死 | 同上，帧率允许值硬编码（`[4.0,6.0,8.0,10.0,12.0]` 全仓 4 处副本） | grep 到字面量；改 builder const 后 M10 不跟 | `tools/` 两处收口为 builder `const FPS_ALLOWED` 唯一源，`check_art_metrics.py` 解析它（失败 fail-closed）；`tests/` / `scripts/` 两处副本另立 BUG-112（已修·工作树：下沉 `scripts/shared/anim_consts.gd:8`，`player.gd:150` / `tests:90` / `builder:94` 同源） |
+| `FPS_ALLOWED` 写死 | 同上，帧率允许值硬编码（`[4.0,6.0,8.0,10.0,12.0]` 全仓 4 处副本） | grep 到字面量；改 builder const 后 M10 不跟 | `tools/` 两处收口为 builder `const FPS_ALLOWED` 唯一源，`check_art_metrics.py` 解析它（失败 fail-closed）；`tests/` / `scripts/` 两处副本另立 BUG-112（已修 `72dadea`：下沉 `scripts/shared/anim_consts.gd:8`，`player.gd:150` / `tests:90` / `builder:94` 同源） |
 | runner 与 build 口径矛盾 | `tools/build_sprite_frames.gd` 与其 runner | 两边对「帧数是否整除」判据不一致 | 抽出 `validate_table()` 同一函数，两入口同调；坏表两入口同报 `width_not_divisible`；`--script` 在 4.7 实测 3/3 exit 0（不卡，但会真写盘） |
 | `__pycache__` 残留 | `tools/` 下未跟踪 pyc | 判据只针对**无源** pyc；清理后余 14 个均有源且被 `.gitignore` | 清理完成；无源 pyc 复发仍红，有源 pyc 不算 |
 | `level_data_check` docstring 过期 | `tools/level_data_check.gd` 头部 | 注释自称「与权威表逐行比对」但实现只 load + 报类型 | 注释改为实际行为；`[data] done count=7 failed=0` exit 0 |
@@ -544,7 +544,7 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 - 提交：`335c6ba`（D1–D4 五文件：`build_sprite_frames.gd` / `build_sprite_frames_runner.gd` / `check_art_metrics.py` / `graybox_dump.gd` / `sprite_frames_builder.gd`，+202/−41）；`e6aa8f7`（计划 A 四条门禁：`check_doc_refs.py` / `compare_golden.py` / `doc_refs_allow.txt` / `level_data_check.gd`，+178/−58）；`49859ff`（golden 重采绑定 `e6aa8f7`，指标数不变）。
 - 验收原文：`check_doc_refs --self-test` 5/5；`compare_golden --self-test` 19/19；`check_art_metrics --self-test` 6/6；`run_checks` 9 行（8 PASS + `runtime_probes` SKIP）exit 0；`check_doc_refs --quiet` 23 篇 exit 0；`compare_golden` 19 场景 / 529 指标 exit 0。
 - D 组语义：`max_white_block` 的 `side` / `count` 分开累计（5×5 现行即 FAIL，2×2+1×3 新报 `(3,4)`）；`FPS_ALLOWED` 收口为 builder 单一源；`validate_table()` 统一两入口；graybox 默认 dry-run；`--script` 实测不卡但会写盘。
-- 未收口（不属本节）：`recolor_tiles` 双槽、`bg_gen` 幂等/断言/硬编码、`recover_ctex` 硬编码（BUG-042..052 剩余）；E2 两行注释留待下一批。BUG-112/113 于 2026-11-28 晚在工作树修复（不在 `335c6ba`/`e6aa8f7` 内）：FPS 允许集下沉 `scripts/shared/anim_consts.gd:8`、`player.gd:150` 与 `tests/anim_contract_test.gd:90` 同源；`player.gd:124-127` 判条带宽余数、`tests:134` 加 `aud01_width_divisible`；证据 `out/handoff/E1-BUG-112-113-report.md`，提交后需重采 golden。
+- 未收口（不属本节）：`recolor_tiles` 双槽、`bg_gen` 幂等/断言/硬编码、`recover_ctex` 硬编码（BUG-042..052 剩余）；E2 两行注释留待下一批。BUG-112/113 于 2026-11-28 晚由 `72dadea` 修复（基线重采 `e1e0385`）：FPS 允许集下沉 `scripts/shared/anim_consts.gd:8`、`player.gd:150` 与 `tests/anim_contract_test.gd:90` 同源；`player.gd:124-127` 判条带宽余数、`tests:134` 加 `aud01_width_divisible`；证据 `out/handoff/E1-BUG-112-113-report.md`，基线已重采 `e1e0385`。
 
 ### 7.3 对话 7：仓库卫生与口径对账（BUG-096 + 编号对账 + 自检进 CI）
 

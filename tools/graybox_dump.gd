@@ -2,8 +2,10 @@ extends Node
 ## 灰盒结构快照：实例化关卡，把运行时构建出的节点整表落盘，供迁移前后逐字节对拍。
 ##
 ## 入口场景：scenes/tests/graybox_dump.tscn
-## 输出：res://out/graybox_tres/dump.txt
+## 输出：res://out/graybox_tres/dump.txt（**默认 dry-run 不写盘**；显式 write=true 才落盘）
 ## 用法：改 level_scene / out_path 两个 @export 即可快照其它关卡（boss / l2）。
+## 为什么默认 dry-run：这个场景进了 noheadless 回归，旧版每次跑都往 out/ 写 24KB，
+## 把「只验证结构」的探针变成有副作用的生成器（BUG 条目：默认写 out/）。
 ##
 ## 只收录关卡脚本 new 出来的节点；.tscn 原始子节点（Player / Camera2D / FpsMonitor /
 ## Background）不入表——它们不由关卡数据驱动，位置会随输入漂移。
@@ -17,6 +19,8 @@ extends Node
 
 @export var level_scene: String = "res://scenes/levels/l1_graybox.tscn"
 @export var out_path: String = "res://out/graybox_tres/dump.txt"
+## 默认 false = 只打印节点数、不落盘；需要对拍再在场景里勾上或写 true。
+@export var write: bool = false
 
 const SKIP_NAMES: Array[String] = ["Player", "Camera2D", "FpsMonitor", "Background"]
 const F: String = "%.3f"
@@ -35,10 +39,12 @@ func _ready() -> void:
 	add_child(level)
 	# add_child 同步跑完关卡 _ready：地形 / 道具 / 区域 / 检查点 / 门全部建好，一帧未过。
 	_walk_children(level, "")
-	var wrote: bool = _write()
-	print("[dump] scene=%s pos=%d named=%d out=%s ok=%s"
-		% [level_scene, _pos_lines.size(), _named_lines.size(), out_path, str(wrote)])
-	get_tree().quit(0 if wrote else 1)
+	var wrote: bool = _write() if write else false
+	var ok: bool = wrote if write else true
+	print("[dump] scene=%s pos=%d named=%d out=%s ok=%s mode=%s"
+		% [level_scene, _pos_lines.size(), _named_lines.size(),
+			out_path if write else "-", str(ok), "write" if write else "dry_run"])
+	get_tree().quit(0 if ok else 1)
 
 
 func _walk_children(node: Node, prefix: String) -> void:

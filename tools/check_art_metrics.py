@@ -53,6 +53,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -89,6 +90,10 @@ SIGN_OFF_FILE = "tools/human_signoff.txt"
 ANIM_TABLE = "data/anim_table.tres"
 CHECKPOINT_PROP = "data/props/checkpoint_pillar.tres"
 SHOT_SIZE = (320, 180)          # M2/M3 量测口径固定 320x180（style-bible §1 基础分辨率）
+# FPS 允许集唯一来源：生成器里的 const FPS_ALLOWED。
+# 改前这里写死一份元组，与 builder 各改各的会静默分叉（BUG 条目：FPS_ALLOWED 写死）。
+FPS_SOURCE = "tools/sprite_frames_builder.gd"
+FPS_ALLOWED_RE = re.compile(r"^const\s+FPS_ALLOWED\b[^\n=]*=\s*\[([^\]]*)\]", re.MULTILINE)
 
 
 def lum01(rgb: np.ndarray) -> np.ndarray:
@@ -113,10 +118,17 @@ def ratio_of(img: np.ndarray, colors: Sequence[tuple[int, int, int]]) -> float:
 
 
 def max_white_block(img: np.ndarray) -> tuple[int, int]:
-    """返回 (最长边, 像素数) 的最大纯白 4 邻接连通块。"""
+    """返回 (最长白边, 最大白块像素数) —— 同一事实两套口径，不再由面积最大块代报边长。
+
+    side  = 所有纯白 4 邻接连通块里最大的 bbox 边长（检测「是否有一道 ≥5px 白边」）；
+    count = 所有纯白连通块里最大的像素面积（M6 判据 count <= 4 用这个值）。
+    改前以面积最大的块同时报边与面积，2x2+1x3 会报 side=2（真长边为 3），
+    导致「最长白边」这个 detail 数值说假话（历史遗留：同一事实两套口径）。
+    """
     mask = ((img[:, :, :3] == np.array(WHITE, dtype=np.uint8)).all(axis=2)) & (img[:, :, 3] == 255)
     seen = np.zeros_like(mask, dtype=bool)
-    best = (0, 0)
+    side_best = 0
+    count_best = 0
     h, w = mask.shape
     for y in range(h):
         for x in range(w):
@@ -134,9 +146,9 @@ def max_white_block(img: np.ndarray) -> tuple[int, int]:
                         seen[ny, nx] = True
                         stack.append((ny, nx))
             side = max(max(ys) - min(ys), max(xs) - min(xs)) + 1
-            if len(ys) > best[1]:
-                best = (int(side), len(ys))
-    return best
+            side_best = max(side_best, side)
+            count_best = max(count_best, len(ys))
+    return side_best, count_best
 
 
 def frames_of(stem: str) -> int:
@@ -204,6 +216,44 @@ def parse_allow(root: Path) -> list[tuple[str, str, str]]:
             continue
         entries.append((parts[0], parts[1], parts[2] if len(parts) > 2 else ""))
     return entries
+
+
+def load_fps_allowed(root: Path = ROOT) -> tuple[float, ...] | None:
+    """从生成器的 const FPS_ALLOWED 解析允许集；任何失败返回 None（调用方 fail-closed）。
+
+    - 只认行首的 const FPS_ALLOWED（行首锚定，避免读到注释里的旧值或 *_LEGACY）；
+    - 缺文件 / 无匹配 / 非数字 / 未闭合 → None，绝不静默回退到写死的元组。
+    """
+    try:
+        text = (root / FPS_SOURCE).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        # 坏编码/坏 UTF-8 也是「解析不出允许集」，必须走同一 fail-closed，不能崩栈。
+        return None
+    match = FPS_ALLOWED_RE.search(text)
+    if match is None:
+        return None
+    values: list[float] = []
+    for part in match.group(1).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            values.append(float(part))
+        except ValueError:
+            return None
+    return tuple(values) if values else None
+
+
+def quant_fps(value: float) -> float:
+    """按生成器 snappedf(value, 0.001) 的口径量化：四舍五入到 1e-3，.5 远离零。
+
+    Python 内置 round() 是 banker's rounding（.5 取偶）：6.0005 得 6.0，而 GDScript
+    的 snappedf 得 6.001（2026-11-28 在 4.7.2 实测）。用内置 round 会让门禁把生成器
+    必然拒收的 fps 判成合规（假绿），故显式实现 half-away-from-zero。
+    """
+    scaled = value * 1000
+    rounded = math.floor(scaled + 0.5) if scaled >= 0 else math.ceil(scaled - 0.5)
+    return rounded / 1000
 
 
 def parse_anim_entries(path: Path) -> dict[tuple[str, str], dict[str, str]]:
@@ -315,7 +365,7 @@ def measure(root: Path, screenshot: str) -> dict:
     for path in files:
         rel = path.relative_to(root)
         side, count = max_white_block(load_rgba(path))
-        add("M6", rel.as_posix(), count <= 4, f"最大纯白块 {side}px/{count} px")
+        add("M6", rel.as_posix(), count <= 4, f"最长白边 {side}px，最大面积 {count} px")
 
     # M2/M3 截图口径（RK-023 裁定：截图必须入库；缺图或缺尺寸即 FAIL，不再 PENDING 放行）
     shot_path = Path(screenshot) if screenshot else root / DEFAULT_SCREENSHOT
@@ -386,11 +436,23 @@ def measure(root: Path, screenshot: str) -> dict:
             fps_val = float(fps_txt)
         except ValueError:
             fps_val = -1.0
-        data_ok = hold_ok and frames_txt.isdigit() and int(frames_txt) >= 2 and fps_val in (4.0, 6.0, 8.0, 10.0, 12.0)
+        fps_allowed = load_fps_allowed(root)
+        # 与 builder 的 snappedf(entry.fps, 0.001) 对齐：先量化到 1e-3 再比较，避免 8.0004 这类
+        # 表里写得进去、生成器接受、门禁却判红的假红（BUG 条目：M10 精度未对齐）。
+        fps_quant = quant_fps(fps_val)
+        data_ok = (
+            hold_ok
+            and frames_txt.isdigit()
+            and int(frames_txt) >= 2
+            and fps_allowed is not None
+            and fps_quant in fps_allowed
+        )
         detail = (
             f"数据 frames={frames_txt} fps={fps_txt} loop={crow.get('loop', '?')}"
             f"，note 含首帧多停={'是' if hold_ok else '否'}；运行时命中 {len(runtime_hits)} 处"
         )
+        if fps_allowed is None:
+            detail += f"；FPS 允许集解析失败（{FPS_SOURCE} 的 const FPS_ALLOWED），按 fail-closed 判红"
         if not data_ok:
             add("M10", "moss_crow/telegraph", False, detail + "；数据不满足 telegraph 前提（frames>=2 且 fps 合规且 note 写首帧停）")
         elif runtime_hits:
@@ -471,11 +533,77 @@ def measure(root: Path, screenshot: str) -> dict:
     }
 
 
+def run_self_test(root: Path = ROOT) -> int:
+    """FPS 允许集解析的故障注入自检（判据单一来源的防假绿/假红）。"""
+    import tempfile
+
+    def fixture(text: str) -> Path:
+        root = Path(tempfile.mkdtemp(prefix="e1_fps_"))
+        target = root / FPS_SOURCE
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        return root
+
+    base = load_fps_allowed(root)
+    try:
+        real_text = (root / FPS_SOURCE).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        # 自检自身不能因为源缺失而崩栈；也不要再造一份允许集字面量（判据必须单一来源），
+        # 源缺失时 real_repo / comment_shadow / legacy_prefix / source_tamper 全部判红。
+        real_text = ""
+    tampered, n = FPS_ALLOWED_RE.subn(
+        "const FPS_ALLOWED: Array[float] = [4.0, 7.0]", real_text, count=1
+    )
+    cases: list[tuple[str, bool, str]] = [
+        ("real_repo", base is not None and 8.0 in base, f"parsed={base}"),
+        (
+            "comment_shadow",
+            base is not None
+            and load_fps_allowed(fixture("# const FPS_ALLOWED: Array[float] = [4.0, 14.0]\n" + real_text)) == base,
+            "注释里的旧允许集必须被忽略",
+        ),
+        (
+            "legacy_prefix",
+            base is not None
+            and load_fps_allowed(fixture("const FPS_ALLOWED_LEGACY: Array[float] = [4.0, 14.0]\n" + real_text)) == base,
+            "相似常量名不得被当成 FPS_ALLOWED",
+        ),
+        (
+            "source_tamper",
+            n == 1 and load_fps_allowed(fixture(tampered)) == (4.0, 7.0),
+            f"subn={n}",
+        ),
+        (
+            "unterminated",
+            load_fps_allowed(fixture("const FPS_ALLOWED: Array[float] = [4.0, 6.0\n")) is None,
+            "未闭合应返回 None（fail-closed）",
+        ),
+        (
+            "half_away_fps",
+            quant_fps(6.0005) == 6.001
+            and quant_fps(8.0004) == 8.0
+            and base is not None
+            and quant_fps(6.0005) not in base,
+            f"quant(6.0005)={quant_fps(6.0005)} quant(8.0004)={quant_fps(8.0004)}",
+        ),
+    ]
+    failed = 0
+    for name, ok, detail in cases:
+        print(f"[self-test] case={name} ok={str(ok).lower()} detail={detail}")
+        failed += 0 if ok else 1
+    if failed:
+        print(f"[self-test] FAIL: {len(cases) - failed}/{len(cases)} 例")
+        return EXIT_FAIL
+    print(f"[self-test] PASS: {len(cases)}/{len(cases)} 例")
+    return EXIT_OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="check_art_metrics.py",
         description="附录 B 十二项初值校准：量化项自动量测",
     )
+    p.add_argument("--self-test", dest="self_test", action="store_true", help="跑 6 例夹具自测（FPS 允许集解析与量化防假绿/假红）")
     p.add_argument("--root", default=str(ROOT), help="仓库根（默认脚本上一级）")
     p.add_argument("--json", action="store_true", help="输出 JSON")
     p.add_argument("--quiet", action="store_true", help="只报 FAIL/WARN 与汇总")
@@ -489,6 +617,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(list(argv) if argv is not None else None)
+    if args.self_test:
+        return run_self_test()
     root = Path(args.root).resolve()
     if not (root / "assets").is_dir():
         print(f"[check_art_metrics] 找不到素材目录：{root / 'assets'}", file=sys.stderr)

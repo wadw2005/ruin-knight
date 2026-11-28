@@ -19,22 +19,55 @@ const FPS_ALLOWED: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0]
 ## 生成全部 SpriteFrames。返回 { ok, files: {key: path}, counts: {key: anim数}, errors: [] }
 ## **失败即不落盘**：先全量校验、再统一保存，任一条目非法时一个文件都不写，
 ## 避免「表里有 11 个动画、产物只剩 10 个」这种静默残缺（2026-11-12 负向测试发现）。
+## 判据只在 validate_table() 里写一次：build_sprite_frames.gd 与 _runner.gd 两个入口都只调 build()。
 func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR, write: bool = false) -> Dictionary:
-	var errors: Array[String] = []
 	var files: Dictionary = {}
-	var counts: Dictionary = {}
 	var table: Resource = load(table_path)
 	if table == null:
-		return {"ok": false, "files": files, "counts": counts, "errors": ["load_failed %s" % table_path]}
+		return {"ok": false, "files": files, "counts": {}, "errors": ["load_failed %s" % table_path]}
 	if not (table is AnimTableRes):
-		return {"ok": false, "files": files, "counts": counts, "errors": ["wrong_type %s" % table_path]}
+		return {"ok": false, "files": files, "counts": {}, "errors": ["wrong_type %s" % table_path]}
 
 	var abs_dir: String = ProjectSettings.globalize_path(out_dir)
 	var mk_err: int = DirAccess.make_dir_recursive_absolute(abs_dir)
+
+	var check: Dictionary = validate_table(table)
+	var errors: Array[String] = check["errors"]
+	var counts: Dictionary = check["counts"]
+	var frames_by_key: Dictionary = check["frames_by_key"]
+	var order: Array[String] = check["order"]
 	if mk_err != OK and not DirAccess.dir_exists_absolute(abs_dir):
 		errors.append("mkdir_failed %s err=%d" % [out_dir, mk_err])
+	if not errors.is_empty():
+		return {"ok": false, "files": {}, "counts": counts, "errors": errors}
 
+	for key: String in order:
+		var path: String = out_dir + key.replace("/", "_") + "_frames.tres"
+		if not write:
+			files[key] = path
+			continue
+		var frames: SpriteFrames = frames_by_key[key]
+		# 原地覆盖已存在的资源：新建对象直接 save 会让 .tres 丢掉 uid（实测 35 行 diff）
+		if ResourceLoader.exists(path):
+			var existing: SpriteFrames = load(path) as SpriteFrames
+			if existing != null:
+				_overwrite(existing, frames)
+				frames = existing
+		var save_err: int = _save_keep_uid(path, frames)
+		if save_err != OK:
+			errors.append("save_failed %s err=%d" % [path, save_err])
+			continue
+		files[key] = path
+
+	return {"ok": errors.is_empty(), "files": files, "counts": counts, "errors": errors}
+
+
+## 校验整张 anim_table，返回 { errors, frames_by_key, counts, order }。
+## 帧宽整除判据必须在 int 除法之前：32/31 先截断成 1 会假通过（BUG 条目：FPS/整除口径）。
+func validate_table(table: Resource) -> Dictionary:
+	var errors: Array[String] = []
 	var frames_by_key: Dictionary = {}
+	var counts: Dictionary = {}
 	var order: Array[String] = []
 	for entry: Resource in table.entries:
 		if entry.strip == null:
@@ -42,6 +75,11 @@ func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR, write: bo
 			continue
 		if entry.frame_size.x <= 0 or entry.frame_size.y <= 0:
 			errors.append("frame_size_invalid state=%s" % entry.state)
+			continue
+		if entry.strip.get_width() % entry.frame_size.x != 0:
+			errors.append("width_not_divisible state=%s strip_w=%d frame_w=%d" % [
+				entry.state, entry.strip.get_width(), entry.frame_size.x,
+			])
 			continue
 		var strip_frames: int = entry.strip.get_width() / entry.frame_size.x
 		if strip_frames != entry.frames:
@@ -92,29 +130,7 @@ func build(table_path: String = TABLE_PATH, out_dir: String = OUT_DIR, write: bo
 			)
 			frames.add_frame(entry.state, atlas)
 		counts[key] = int(counts.get(key, 0)) + 1
-
-	if not errors.is_empty():
-		return {"ok": false, "files": {}, "counts": counts, "errors": errors}
-
-	for key: String in order:
-		var path: String = out_dir + key.replace("/", "_") + "_frames.tres"
-		if not write:
-			files[key] = path
-			continue
-		var frames: SpriteFrames = frames_by_key[key]
-		# 原地覆盖已存在的资源：新建对象直接 save 会让 .tres 丢掉 uid（实测 35 行 diff）
-		if ResourceLoader.exists(path):
-			var existing: SpriteFrames = load(path) as SpriteFrames
-			if existing != null:
-				_overwrite(existing, frames)
-				frames = existing
-		var save_err: int = _save_keep_uid(path, frames)
-		if save_err != OK:
-			errors.append("save_failed %s err=%d" % [path, save_err])
-			continue
-		files[key] = path
-
-	return {"ok": errors.is_empty(), "files": files, "counts": counts, "errors": errors}
+	return {"errors": errors, "frames_by_key": frames_by_key, "counts": counts, "order": order}
 
 
 ## 保存并恢复 uid 属性。

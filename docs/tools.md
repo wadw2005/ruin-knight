@@ -43,7 +43,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/check_art_metrics.py` | 附录 B 十二项：M1/M4–M9 自动量测；M2 主调石族 / M3 E 读入册截图 `docs/evidence/rk023_l1_art_320x180.png`（**缺图或尺寸≠320×180 直接 FAIL**）；M10 苔鸦首帧多停 = 数据 + 运行时校验，运行时未接线时记 **BLOCKED**；M11 检查点亮起读 `data/props/checkpoint_pillar.tres` 与 `graybox_level.gd` 判 PASS；M12 读 `tools/human_signoff.txt` | 1（2=环境/空集） | style-bible 附录 B |
 | `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总，末尾再跑 `runtime_probes`（4 个探针 + 4 个回归场景，需 Godot；找不到时 SKIP 并计入「未验证」）；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」 | 1=FAIL / 2=ENV | 本文件 |
 | `tools/check_doc_refs.py` | **文档引用自检**：docs/ 里出现的 `tools/*.py` 必须存在；同一命令片段里的 `--flag` 必须是该脚本真实认得的参数（argparse 与 `"in sys.argv"` 两种写法都认）；反引号里的仓库路径必须存在；表格列数与表头一致、单元格内反引号成对（裸竖线会被当列分隔符）；`tools/` 脚本反向登记齐全；门禁脚本必须在 `docs/bugs.md` §9 登记寿命；**正文草稿标记**（判据 8，2026-11-28 增）——`docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL，fenced 块与反引号 span 内不计；`--self-test` 4 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 真实仓零红）。豁免逐行登记在 `tools/doc_refs_allow.txt`（历史稿按裁定不改，但必须留痕） | 1（2=空集） | 本文件 §2 / §2.4 |
-| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 528 个指标）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，**受监视路径**（会改变日志的来源：`scripts/` `scenes/` `data/` `tests/` `autoload/` `assets/`、`project.godot`、`tools/**/*.gd`；`docs/`、`tests/golden/`、`tools/**/*.py`、Godot 不加载的扩展名（`.md` `.txt` `.py` `.gitkeep`）不算；`.uid` 反而算——`scenes/` 与 `data/` 里有 `uid://` 引用，改旁文件会改解析）有改动或快照过期即打印 `[stale]` 并 exit 2（`--allow-stale` 只供排查）；`--write` 重建基线（受监视路径脏时拒写），默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线） | 本文件 §2.4 |
+| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 529 个指标）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，**受监视路径**（会改变日志的来源：`scripts/` `scenes/` `data/` `tests/` `autoload/` `assets/`、`project.godot`、`tools/**/*.gd`；`docs/`、`tests/golden/`、`tools/**/*.py`、Godot 不加载的扩展名（`.md` `.txt` `.py` `.gitkeep`）不算；`.uid` 反而算——`scenes/` 与 `data/` 里有 `uid://` 引用，改旁文件会改解析）有改动或快照过期即打印 `[stale]` 并 exit 2（`--allow-stale` 只供排查）；`--write` 重建基线（受监视路径脏时拒写；消失的稳定指标必须 `--accept-disappeared <key>=<cause>` 给出成因，否则 exit 2）；无字符串判别键的合法指标由 `ALLOWED_UNTAGGED` 登记；`--self-test` 16 例（含 `captured_commit` 过期 / 缺字段 / `.uid` / 撞车 / 消失成因）；默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线/基线过期） | 本文件 §2.4 |
 
 **没有 `--fast`**（2026-11-15 删除）：它跳过 `check_art_metrics.py`，导致 CI 里附录 B 阈值从未被执行。现在 CI 与本地同一口径，全量跑。为兼容历史文档里的旧命令，参数仍被识别，但只打印「已删除，请全量运行」并以 `2` 退出（`EXIT_ARGS`），不会静默跳过任何检查。
 
@@ -99,9 +99,14 @@ py -3.12 -m pip install -r tools/requirements.txt
 1. 用 godot_run_headless 跑场景（project_path 必须绝对路径），把 stdout/stderr 落盘到
    out/logs/<scene>.log，格式：### stdout … ### stderr …；同时写 out/logs/_manifest.json
    记录每个场景的 scene / exit_code（脚本不启动 Godot，因为 shell 启 Godot 会被沙箱拦
-   user:// 写入，见 docs/bugs.md §0）。
+   user:// 写入，见 docs/bugs.md §0）。**`art_full_test` 必须用 godot_run_project 窗口跑**
+   （headless 无 GPU，帧率无意义），其余场景 headless；窗口跑完把 stderr 空行也按同样分隔符落盘。
 2. 初次或用新的全绿状态重建基线：py -3.12 tools/compare_golden.py --write
+   （`--write` 在基线顶层写 `captured_commit` / `captured_dirty` / `captured_at`；受监视路径
+   有未提交改动会拒写 exit 2；稳定指标消失时必须逐条 `--accept-disappeared <key>=<cause>`，
+   否则 exit 2。基线要单独一笔提交，采集 HEAD 与 `captured_commit` 必须一致。）
 3. 每次改完再采集一次到新目录：py -3.12 tools/compare_golden.py --logs out/logs2
+4. 基线过期/缺字段时默认比对打 `[stale]` 并 exit 2；`--allow-stale` 只用于排查，输出不进验收。
 ```
 
 场景清单 19 个：11 个旧回归场景（从 `scenes/tests/` 取；`feel_test` 需 `--quit-after`；C 批 4 个探针与 `data_contract_runtime_test` 不采集）+ `l1_graybox` / `test_room` / `l2_temple` / `player` / `parallax_bg` / `mossguard` / `boss` / `hello`。
@@ -132,7 +137,9 @@ py -3.12 tools/check_doc_refs.py
 
 # golden 数值回归（先采集日志到 out/logs，再比对；--write 重建基线）
 py -3.12 tools/compare_golden.py
+py -3.12 tools/compare_golden.py --self-test
 py -3.12 tools/compare_golden.py --write
+py -3.12 tools/compare_golden.py --write --accept-disappeared "perf|result=PASS|target=<cause>"
 
 # 冷色瓦片（RK-023 配色）：派生 / 补 .import / 漂移检查
 py -3.12 tools/recolor_tiles.py --tileset

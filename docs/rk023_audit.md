@@ -438,7 +438,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 
 ---
 
-## 7. 勘误与口径修订（2026-11-15 二次修订，正文不动）
+## 7. 勘误与口径修订（2026-11-15 二次修订，2026-11-28 增 E6；正文不动）
 
 本节按「历史稿加勘误节、正文不整段改」的口径，登记与当前实现不一致的陈述；读正文时以本节为准。
 
@@ -449,6 +449,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | E3 | §3 / §5 M10、M11 行 | 「M10/M11 未实现的留待 RK-022 二期」 | M11 已实现为**机器判据**（读 `data/props/checkpoint_pillar.tres` 的 frames/fps/loop + `graybox_level.gd` 是否含 `_build_checkpoint_frames` 与 `play("light")`）；M10 现在状态是 **BLOCKED**（苔鸦 telegraph 运行时未接线，属 M3 敌人 AI），不计 FAIL 但会在汇总首行打印「未验证 N 条」 |
 | E4 | §2.1 / §2.3 | 204 处人工项「尚未签核」 | 已于 2026-11-15 **全部签收**（用户整体通过），凭据 `tools/human_signoff.txt`，`check_appendix_a.py` 按问题号与张数对账 |
 | E5 | §6 结论 / 风险 R2 | 「CI 只跑 --fast，M2/M3 不在 CI 内」 | 已修：`.github/workflows/constitution.yml:19` 改为全量 `python tools/run_checks.py`；M2/M3 读入库截图 `docs/evidence/rk023_l1_art_320x180.png`，CI 无需游戏进程 |
+| E6 | §7 60 FPS 判据（`tests/art_full_test.gd`） | 「`MIN_FPS=58` / `fps_min=60`，`target>=58`」 | 已改为两层：`MIN_FPS=56`（单次抖动容错）+ `MIN_AVG_FPS=59.5`（稳态），结果行 `target=56` / `avg_target=59.5`；84 ms 单帧注入 PASS（旧判据 FAIL）、`Engine.max_fps=59` 稳态 FAIL（旧判据 PASS）、50 fps 两者 FAIL；见 `a8b3404` 与 `docs/bugs.md` §3.8 |
 
 另：`check_appendix_a.py` 的 Q7「强制不适用」名单已从代码里硬编码的 `"moss_crow" in rel.parts` 抽成 `tools/appendix_a_na.txt`；`tools/check_constitution.py` 新增「autoload 脚本必须注册在 project.godot」检查，扫描目录补上 `tools/`。
 

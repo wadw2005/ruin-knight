@@ -42,11 +42,11 @@
 | F 测试判据 | 1 | BUG-076 | 60FPS 判据取单次最小采样，抖动即红 |
 | E 工具 | 11 | BUG-042..052 | 门禁语义、生成器幂等、`__pycache__`、docstring 过期等（详见 `docs/bugs.md` §3.7 七类） |
 | C 运行时 | 8 | BUG-023..030 | 检查点重生点、F1 面板空指针、朝向翻转、相机缺省、区域回访、`queue_free` 当帧、检查点回访、测试复制数值 |
-| 待对账 | 5 | 初版 B-06..B-10 | `docs/bugs.md` §2.3 把 B-06..B-10 映到 BUG-036..040，但 §2.1 未修表没有这 5 行，且 **BUG-036 已被 D 组（031..036）占用** → 编号冲突，须在「仓库卫生」对话开头先对账重编号 |
+| 已对账 | 5 | 初版 B-06..B-10 | 2026-11-28 已对账：**BUG-036 已被 D 组（031..036）占用**，不再复用；B-06 由组 7 六条与本轮卫生项承接；B-07/B-08 删除 `junk.gd` 与孤儿 `.uid` 后不复现；B-09 由 BUG-031 的 `credits` 口径覆盖；B-10 冷启动已验证。详见 `docs/bugs.md` §2.3 |
 
 > 勘误（2026-11-28）：C 行原写「8 条 / BUG-023..030」，C 批实做 **11 条**（加 083 / 088 / 089，`6dfdd0e` / `a7b72a2`）；
 > 同表 B 组各条与 F 组六条（104/105/076/087/106/107）均已修完。本表按上文口径不改状态，只在此声明偏差；编号冲突（BUG-036 双占）
-> 与初版 B-06..B-10 对账仍归对话 7。
+> 初版 B-06..B-10 的对账已随 2026-11-28 组 7 批外遗留完成（结论见 `docs/bugs.md` §2.3）。
 
 补充事实：`BUG-085` 在 §2.1 标「并入 019」，所以 B 组对话实际承担 11 条；
 `BUG-094`（台账超行）已随 `137fb1a` 台账压缩闭合，**不要再修**。
@@ -64,12 +64,12 @@
 | # | 对话主题 | 范围 | 预估文件 | 首步 | 交付判定 |
 |---|---|---|---|---|---|
 | 1 | **B 组：数据契约** ✅ 2026-11-16 | BUG-004, 014..022, 085（11 条）+ 补证 BUG-097/098/099 | 预估约 20 → 实交 **45**（`1b40afa`，+1659/−2380）+ 补证 9 文件（7 改 2 新，`8b533d5`）+ BUG-100/101 修复（`00f5d8d` / `d2c3a01`） | 读 `docs/fix_plan_b_group.md` → S0 三绿 → S1 判据 | ✅ 门禁与 golden 全绿（当时 8 项 + 516 指标；现行口径见 `docs/bugs.md` §1）；`test_room` 掉坑重生 x=24.0；三类断言见档案 §3.11 |
-| 2 | **F 组：测试判据** ✅ 2026-11-28 | BUG-076, 087, 104, 105, 106, 107 | 实交 4 代码文件（`scripts/camera/follow_camera.gd`、`scripts/levels/feel_test.gd`、`tests/art_full_test.gd`、`tools/compare_golden.py`）+ 基线 `tests/golden/scene_metrics.json`；104/105 另三笔提交；原预估里的 `docs/verify_scene.md` 是错指名（该文件无 FPS 内容） | 先写探针：连续 5 次跑 art_full，记录 fps_min 分布 | 判据抗抖动且**仍能抓真回归**（84 ms 单帧 PASS、`max_fps=59` / 50 fps 必红）；`--self-test` 收口时 16/16、E1 后 19/19；golden 528 → 529；104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`，076/087/106/107 `a8b3404` |
-| 3 | **E1：门禁与生成器口径** ✅ 2026-11-28 | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」部分（实收 6 项）+ BUG-110 / 111（F 批工具债）+ BUG-095；衍生 112/113 已修（`72dadea`） | 预估 6–9 → 实交 **9 个 tools 文件**（`335c6ba` 5 文件：build_sprite_frames / runner / check_art_metrics / graybox_dump / sprite_frames_builder；`e6aa8f7` 4 文件：check_doc_refs / compare_golden / doc_refs_allow / level_data_check） | 逐条写探针（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 与 build 口径矛盾、`__pycache__`、`level_data_check` docstring、`graybox_dump` 默认 `out/`；110/111 写 `--accept-disappeared` 跨场景与二次 `--write` self-test） | 每条探针先红后绿；门禁脚本改动后 9 行口径（8 静态 + `runtime_probes`）仍一致；110/111 已修、095 移入已修；`--self-test`：doc_refs 5/5、golden 19/19、art_metrics 6/6；E1 后基线重绑 `e6aa8f7`（529 指标不变，`49859ff`）；112/113 已修 `72dadea`：`anim_consts.gd:8` 单一源、`player.gd:124-127` 判余数 |
-| 4 | **E2：美术生成器安全** | BUG-042..052 中「生成器写 `assets/` / 非幂等 / 无断言 / 硬编码路径」（约 5 条） | 6–8 | 先确认这批脚本**不重跑**（红线：不改 `assets/` 像素） | 脚本参数化/断言化；不产生任何 `assets/` 改动（`git status` 自证） |
+| 2 | **F 组：测试判据** ✅ 2026-11-28 | BUG-076, 087, 104, 105, 106, 107 | 实交 4 代码文件（`scripts/camera/follow_camera.gd`、`scripts/levels/feel_test.gd`、`tests/art_full_test.gd`、`tools/compare_golden.py`）+ 基线 `tests/golden/scene_metrics.json`；104/105 另三笔提交；原预估里的 `docs/verify_scene.md` 是错指名（该文件无 FPS 内容） | 先写探针：连续 5 次跑 art_full，记录 fps_min 分布 | 判据抗抖动且**仍能抓真回归**（84 ms 单帧 PASS、`max_fps=59` / 50 fps 必红）；`--self-test` 收口时 16/16、E1 后 19/19；golden 528 → 529；104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`，076/087/106/107 `a8b3404`；E2 遗留两行注释 `7c23c4e` |
+| 3 | **E1：门禁与生成器口径** ✅ 2026-11-28 | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」部分（实收 6 项）+ BUG-110 / 111（F 批工具债）+ BUG-095；衍生 112/113 已修（`72dadea`） | 预估 6–9 → 实交 **9 个 tools 文件**（`335c6ba` 5 文件：build_sprite_frames / runner / check_art_metrics / graybox_dump / sprite_frames_builder；`e6aa8f7` 4 文件：check_doc_refs / compare_golden / doc_refs_allow / level_data_check） | 逐条写探针（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 与 build 口径矛盾、`__pycache__`、`level_data_check` docstring、`graybox_dump` 默认 `out/`；110/111 写 `--accept-disappeared` 跨场景与二次 `--write` self-test） | 每条探针先红后绿；门禁脚本改动后 9 行口径（8 静态 + `runtime_probes`）仍一致；110/111 已修、095 移入已修；`--self-test`：doc_refs 5/5、golden 19/19、art_metrics 7/7（BUG-112 后）；E1 后基线重绑 `e6aa8f7`（529 指标不变，`49859ff`）；112/113 已修 `72dadea`：`anim_consts.gd:8` 单一源、`player.gd:124-127` 判余数 |
+| 4 | **E2：美术生成器安全** ✅ 2026-11-28 | BUG-042..052 中「生成器写 `assets/` / 非幂等 / 无断言 / 硬编码路径」（实做四项） | 实交 4 文件（`tools/recolor_tiles.py`、`tools/bg_gen/compose_bg_mid.py`、`tools/bg_gen/hand_edits.py`、`tools/bg_gen/recover_ctex.py`，`09a0b21` +284/−33） | 先确认这批脚本**不重跑**（红线：不改 `assets/` 像素） | 四项各有改前红原文（`out/handoff/E2-report.md`）；脚本参数化/断言化；`assets/` 零改动（`git status` 自证） |
 | 5 | **C1：关卡与检查点** ✅ 2026-11-27 | BUG-023, 027, 029 | 3（`scripts/levels/graybox_level.gd`、`tests/c1_probe.gd` + 场景） | 每条先写复现（实机/eval） | 未过存档点掉落回到出生点；回访区域重打；检查点回访不忽略——随 `6dfdd0e` 交付 |
 | 6 | **C2：玩家/相机/UI/测试** ✅ 2026-11-27 | BUG-024, 025, 026, 028, 030, 083（实做另含 088/089） | 6–8 | 每条先写复现（F1 面板、缺武器层、相机缺省、`queue_free`、测试复制数值） | 全绿 + 4 个探针场景（`c1` / `c2a` / `c2b` / `c2c_probe`）；golden 差异逐条（相机缺省改 0 使 28 键整组改名，已随 `df0e0b4` 入基线）；交付提交 `6dfdd0e` / `a7b72a2` |
-| 7 | **仓库卫生与编号对账** | 初版 B-06..B-10（5 条）+ 编号冲突 + BUG-096 / 102 / 103 / 108 + BUG-114 / 115（2026-11-28 增补） | 8–12 | 先把 §2.1/§2.3 编号冲突对账并重编号；六条各写探针（096 门禁注释口径、102 CI 无 Godot 恒 SKIP、103 `TUNING_SAVE` 白名单、108 沙箱 `user://` 假红、114 golden 不查工作树、115 写盘分支复测只写 `out/`） | 台账无冲突；`bin/`、`junk.gd`、`.uid`、`credits` 口径、冷启动实测各有结论；六条各有探针或明确不修理由 |
+| 7 | **仓库卫生与编号对账** ✅ 2026-11-28（六条 BUG + 批外遗留已完成） | BUG-096 / 102 / 103 / 108 / 114 / 115（2026-11-28 增补）+ 初版 B-06..B-10 与编号冲突（已对账） | 六条实交 7 文件（`e381ec0` +199/−30）+ 基线 `77c2233` | 六条各写探针（096 门禁注释口径、102 CI 无 Godot 恒 SKIP、103 `TUNING_SAVE` 白名单、108 沙箱 `user://` 假红、114 golden 不查工作树、115 写盘分支复测只写 `out/`） | ✅ 六条各有探针或明确不修理由（2026-11-28）；批外遗留同日完成：§2.3 对账（BUG-036 归 D 组，B-06..B-10 逐条结论）、bin 14 PNG 与 `junk.gd`/`.uid` 删除、`credits` 由 BUG-031 覆盖、`git archive` 冷启动 8 项静态 PASS + 冷色图集 OK（`out/handoff/E1-group7-leftovers-report.md`）；本行可整行完成 |
 | 8 | **收尾复核（可选）** | 缺口 G-01..G-07 归属复核 + 机制寿命表复核 | 1–2 | 只读复核，不改代码 | 缺口表与 §9 寿命表与实际一致；把「阶段:」已到期的机制登记 |
 
 不建议切分的部分：
@@ -99,7 +99,7 @@
 | golden 采集**不能并行** | `out/logs` 是单目录，两个对话同时重采会互相覆盖 → 同一时间只允许一个对话跑场景回归 |
 | 对话 3/4（E 工具）在对话 1 之后 | E 组会改门禁脚本；若 B 组尚未把判据接进 `run_checks`，E 组改完后 B 组要再改一次 CHECKS |
 | 对话 5/6（C 运行时）在 2–4 之后 | 运行时改动最易碰 golden；放后面可以用已稳定的判据与工具定位回归 |
-| 对话 7（仓库卫生）最后或独立 | 只动 `bin/`、`junk.gd`、`.uid`、文档口径，与代码无耦合；但编号对账要在它开头完成 |
+| 对话 7（仓库卫生）最后或独立 | 只动 bin 目录、`junk.gd`、`.uid`、文档口径，与代码无耦合；编号对账已在 2026-11-28 批外遗留开头完成 |
 
 ---
 

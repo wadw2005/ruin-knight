@@ -40,7 +40,7 @@
 - 问题全部集中在「文档、注释、计数、判据口径」这一层，不在游戏逻辑。
 - 密度（条 / 100 行 diff）：A 组 ≈0.5 → D 组 ≈1.6 → G 组 ≈2.2 → B 组两轮 ≈1.4。
   密度没降，但**严重级总体在降**：最早是 P2「门禁说假话」，D/G 之后多为 P3/P4「注释、表格、面板显示」；
-  C 批收口仍有 BUG-102 一条 P2（运行时探针在 CI 永不执行）；BUG-106（golden 行标识撞车）已随 F 批 `a8b3404` 修完，不能写成「只剩 P3/P4」。
+  C 批收口时的 BUG-102（P2，运行时探针在 CI 永不执行）与 BUG-106（golden 行标识撞车）分别随组 7 `e381ec0` 与 F 批 `a8b3404` 修完；2026-11-28 后在库 P2 清零，但仍不能据此写成「整段历史只剩 P3/P4」。
 - 最危险的不是数量，而是两类**放大器**：
   1. **门禁自身 fail-open**：判据只覆盖一部分（静默跳过失效引用、只查单向、写死白名单），
      于是「绿」不再等于「对」，后面所有验收都失效。
@@ -545,11 +545,17 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 #### 7.2.4 落地结果（2026-11-28）
 
 - 提交：`335c6ba`（D1–D4 五文件：`build_sprite_frames.gd` / `build_sprite_frames_runner.gd` / `check_art_metrics.py` / `graybox_dump.gd` / `sprite_frames_builder.gd`，+202/−41）；`e6aa8f7`（计划 A 四条门禁：`check_doc_refs.py` / `compare_golden.py` / `doc_refs_allow.txt` / `level_data_check.gd`，+178/−58）；`49859ff`（golden 重采绑定 `e6aa8f7`，指标数不变）。
-- 验收原文：`check_doc_refs --self-test` 5/5；`compare_golden --self-test` 19/19；`check_art_metrics --self-test` 6/6；`run_checks` 9 行（8 PASS + `runtime_probes` SKIP）exit 0；`check_doc_refs --quiet` 23 篇 exit 0；`compare_golden` 19 场景 / 529 指标 exit 0。
+- 验收原文：`check_doc_refs --self-test` 5/5；`compare_golden --self-test` 19/19；`check_art_metrics --self-test` 7/7（BUG-112 后）；`run_checks` 9 行（8 PASS + `runtime_probes` SKIP）exit 0；`check_doc_refs --quiet` 23 篇 exit 0；`compare_golden` 19 场景 / 529 指标 exit 0。
 - D 组语义：`max_white_block` 的 `side` / `count` 分开累计（5×5 现行即 FAIL，2×2+1×3 新报 `(3,4)`）；`FPS_ALLOWED` 收口为 builder 单一源；`validate_table()` 统一两入口；graybox 默认 dry-run；`--script` 实测不卡但会写盘。
-- 未收口（不属本节）：`recolor_tiles` 双槽、`bg_gen` 幂等/断言/硬编码、`recover_ctex` 硬编码（BUG-042..052 剩余）；E2 两行注释留待下一批。BUG-112/113 于 2026-11-28 晚由 `72dadea` 修复（基线重采 `e1e0385`）：FPS 允许集下沉 `scripts/shared/anim_consts.gd:8`、`player.gd:150` 与 `tests/anim_contract_test.gd:90` 同源；`player.gd:124-127` 判条带宽余数、`tests:134` 加 `aud01_width_divisible`；证据 `out/handoff/E1-BUG-112-113-report.md`，基线已重采 `e1e0385`。
+- 已于 2026-11-28 收口（见 §7.2.5）：`recolor_tiles` 双槽与编码无关 `--check`、`bg_gen` 幂等/断言、`recover_ctex` 参数化由 E2 `09a0b21` 修完；F 批两行注释由 `7c23c4e` 修完。BUG-112/113 于 2026-11-28 晚由 `72dadea` 修复（基线重采 `e1e0385`）：FPS 允许集下沉 `scripts/shared/anim_consts.gd:8`、`player.gd:150` 与 `tests/anim_contract_test.gd:90` 同源；`player.gd:124-127` 判条带宽余数、`tests:134` 加 `aud01_width_divisible`；证据 `out/handoff/E1-BUG-112-113-report.md`，基线已重采 `e1e0385`。
 
-### 7.3 对话 7：仓库卫生、口径对账与两项工具复测（BUG-096 / 102 / 103 / 108 / 114 / 115）
+#### 7.2.5 E2 落地结果（2026-11-28）
+
+- 提交：`09a0b21`（4 文件 +284/−33）：`tools/recolor_tiles.py`、`tools/bg_gen/compose_bg_mid.py`、`tools/bg_gen/hand_edits.py`、`tools/bg_gen/recover_ctex.py`。BUG-042..052 剩余四项至此全部收口。
+- 验收原文（`out/handoff/E2-report.md`）：recolor 旧 `--check` 对同像素重存报 DRIFT、新 `--check` PASS；compose 被污染的源旧 `corner=洋红 diff=4`、新 `corner=透明 diff=0`；`hand_edits` 的 `validate_ops` 拒绝 `y=-1` / `x1=99` / `x0>x1` / `#zzzzzz`；`recover_ctex --self-test` PASS、缺目录 exit 2。
+- 不改 `assets/`：四个生成器只改脚本，`git status` 的 `assets/` 零命中。
+
+### 7.3 对话 7：仓库卫生、口径对账与两项工具复测（BUG-096 / 102 / 103 / 108 / 114 / 115；2026-11-28 六条已落地 `e381ec0`）
 
 
 1. **BUG-096**：`.github/workflows/constitution.yml:22` 的注释仍写「run_checks 的 7 项口径 … 不算第 8 项」，
@@ -564,13 +570,15 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 5. **BUG-114（golden 工作树盲区，P2；2026-11-28 增补）**：`tools/compare_golden.py` 的 `source_problems()`
    在历史 diff 检查之外再查 `dirty_paths()` + `affects_output()`，命中受监视未提交改动即 `[stale]` exit 2；
    `--self-test` 19 → 21（脏工作树必 stale / 只脏 docs 不算）。探针：改一个受监视 `.gd` 不提交 → 必红；
-   反向：只改 `docs/` → 仍 PASS。细则 `docs/bugs.md` §3.7；这条不修，本批「先看 golden 再提交」的工作流仍是 fail-open。
+   反向：只改 `docs/` → 仍 PASS。细则 `docs/bugs.md` §3.7；这条未修时本批「先看 golden 再提交」的工作流曾是 fail-open，`e381ec0` 已修。
 6. **BUG-115（写盘分支复测，P4；2026-11-28 增补）**：只写 `out/probe_frames/`，不碰 `data/`——
    复制 8 个 `.tres` → 两次 `build(..., write=true)` → 断言 `ok=true`、`files` 键数 8、`uid=` 行数仍 52、
    两次 diff 只允许 `sub_resource` 随机 id、`git status` 的 `data/` 零命中。场景入口的 `RK_BUILD_WRITE=1`
-   分支**判为不复测**（差量只有一行 env 读取与两行日志，真跑要改受监视 `data/*.tres` 并触发重采）；
-   升级条件（uid 行数变 / 出现其它 diff → P2 停手）写在 `docs/bugs.md` §3.7。
-7. 收工时台账 §2.1 行数 = 计划计数，差一行就说明还有一条没归属（2026-11-28 后 §2.1 含 114 / 115）。
+   分支当时判为不复测（差量只有一行 env 读取与两行日志，真跑要改受监视 `data/*.tres` 并触发重采）；
+   2026-11-28 用户授权后已用 `OS.set_environment` 探针在 `out/probe_frames/` 真跑（`ok=true files=8`），升级条件（uid 行数变 / 出现其它 diff → P2 停手）写在 `docs/bugs.md` §3.7。
+7. 收工时台账 §2.1 行数 = 计划计数，差一行就说明还有一条没归属；**2026-11-28 收口后 §2.1 应为 0 行**。
+
+**落地结果（2026-11-28，`e381ec0`）**：六条全部修完且各有探针或 self-test——096 CI 注释改「8 项静态 + runtime_probes」；102 CI 改 `--skip-runtime` 并打印「跳过 1 项」（有引擎时 `--require-godot`）；103 删 `TUNING_SAVE` 白名单、改 snake_case 时间戳判据；108 `user://` 不可写记 `BLOCKED reason=user_write_denied`；114 golden 比对查工作树（`--self-test` 21/21）；115 写盘分支在 `out/probe_frames/` 限域复测（两次 `ok=true`、`uid=` 52 行不变）。基线随之重采 `77c2233`（19 场景 / 529 指标），C 批遗留的两行注释由 `7c23c4e` 修完。**批外遗留（2026-11-28 已完成）**：第 2 条两个 `--self-test` 已进 CI（`constitution.yml` 新步骤）；第 3 条 §2.3 已对账（BUG-036 归 D 组，B-06..B-10 逐条结论）；第 4 条 bin 14 PNG、`junk.gd`/`.uid` 已删，`credits` 由 BUG-031 覆盖，`git archive` 冷启动 8 项静态 PASS + 冷色图集 OK。
 
 ---
 
@@ -874,6 +882,12 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
     有 4 个受监视 `.gd` 的未提交改动，`tools/compare_golden.py` 仍输出 `PASS: 19 个场景 / 529 个指标`。
     编号与细则见 `docs/bugs.md` §3.7，组 7 范围见 §7.3。
 
+15. **修订（2026-11-28 五次，回填触发）**：§7.2.5 与 §7.3 的「落地结果」改为完成态——E2 `09a0b21` 关闭 BUG-042..052 剩余四项
+    （recolor 双槽/编码、compose 幂等、`hand_edits` 断言、`recover_ctex` 参数化），组 7 `e381ec0` 关闭 096/102/103/108/114/115，
+    F 批两行注释 `7c23c4e`；同时把 §1.3 的「C 批收口仍有 BUG-102 一条 P2」改成历史时态并注明已修。
+    触发事实：这些提交早已落地，而本文件仍写「未修 / 留待下一批」——正是 §1.2 根因 ① 的文档侧同型（改完代码，引用它的文档没跟）。
+    既有条款一字未删。
+
 ---
 
 ## 13. 监管协议（2026-11-17 新增；本对话角色 = 监管者）
@@ -974,6 +988,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-28 | 一笔文档提交（含审计带入的 `assets/README.md` 与 BUG-109 删除的 `.gitkeep`）落在 `assets/` 前缀下 → golden 判 `[stale]` exit 2：按目录名的口径把说明文件也当来源 | §4 第 2 条补扩展名维度；`tools/compare_golden.py` 增 `UNWATCHED_SUFFIXES` 并补 2 例反向 self-test（10 → 12）；§12 第 12 条；`docs/tools.md` 同步 | 本对话实测（`b2bdcfb` 后 `[stale]`），与 §12 第 11 条同型的第二次收窄 |
 | 2026-11-28 | 扩展名收窄把 `.uid` 也划成噪音，而本仓 `scenes/`（2 个文件 / 6 处）与 `data/`（8 个文件 / 63 处）确有 `uid://` 引用：改旁文件会改解析 | `.uid` 移出 `UNWATCHED_SUFFIXES`，按受监视处理；`--self-test` 12 → 13（新增「只改某个资产的 `.uid` 旁文件也必须判过期」）；§4 第 2 条与 §12 第 13 条、`docs/tools.md` 同步 | 用户 2026-11-28 指出；不重采（`9b11c7a..HEAD` 无 `.uid` 改动） |
 | 2026-11-28 | E1 R1 发现 `tools/compare_golden.py` 不查工作树：采集干净后、提交前改受监视 `.gd` 仍 PASS；另 E1 自查记录 runner 写盘分支重构后未复测（当时无号） | §4 第 4 条补「当前工作树」维度；发号 BUG-114 / BUG-115 归组 7（`docs/bugs.md` §2.1 + §3.7、台账 §2.2.10 / §2.2.11）；§7.3 范围 +2；§12 第 14 条 | 用户 2026-11-28 指出两条无号挂账；`out/handoff/E1-BUG-112-113-report.md` §8 第 6 项 |
+| 2026-11-28 | 回填发现 E2 与组 7 代码已落地（`09a0b21` / `e381ec0` / `7c23c4e`），但 §1.3、§7.2.4、§7.3 仍写「未修 / 留待下一批」 | §1.3 改历史时态并注明已修；§7.2.4 未收口段改指 §7.2.5；新增 §7.2.5（E2 落地结果）；§7.3 标题与第 7 条改完成态并如实补「仍未做」清单；§12 第 15 条 | 提交 `09a0b21` / `e381ec0` / `7c23c4e` / `77c2233` + `out/handoff/E2-report.md` / `E1-group7-report.md` |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）
 

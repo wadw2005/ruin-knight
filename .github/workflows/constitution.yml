@@ -23,3 +23,9 @@ jobs:
         # 单独一步：run_checks 是 8 项静态检查 + runtime_probes（脚本输出 9 行）；check_doc_refs 不计入项数。
         # 拦的是「改代码忘了同步文档」这类尾巴（删掉的 --flag 仍写在文档里、证据图指旧目录）。
         run: python tools/check_doc_refs.py --quiet
+      - name: 门禁脚本自检（故障注入）
+        # 两个自检都不依赖 Godot / out/logs：check_doc_refs 的过期豁免、compare_golden 的基线元数据。
+        # 顺序：脚本参数已存在 → CI 调用 → 文档提及（docs/tools.md §4）。
+        run: |
+          python tools/check_doc_refs.py --self-test
+          python tools/compare_golden.py --self-test

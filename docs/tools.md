@@ -25,7 +25,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 ## 2. 脚本清单
 
-共 **35** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 11**（§2.1：其中 **8 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI 第二步、`compare_golden.py` 需先按 §2.4 采集日志再比对）、**工作流 8**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 8 个自动检查）。
+共 **35** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 11**（§2.1：其中 **8 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI 第 3 步、`compare_golden.py` 需先按 §2.4 采集日志再比对，两者的 `--self-test` 在 CI 第 4/5 步）、**工作流 8**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 8 个自动检查）。
 
 **登记规矩（由 `check_doc_refs.py` 强制）**：`tools/` 下每个脚本都必须在本文件登记；门禁类脚本（`check_*.py` / `run_checks.py` / `compare_golden.py`）还必须在 `docs/bugs.md` §9 写明**用在哪一批、寿命多久**（`永久` / `阶段:<组>` / `临时:<删除条件>`）。到期不复查或寿命已尽仍跑，按新 BUG 登记。
 
@@ -41,9 +41,9 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/check_art_source.py` | art_source 原图命名、prompts 记录字段、开工六问、报废小节 | 1 | style-bible §10.1 / AGENTS.md |
 | `tools/check_appendix_a.py` | 附录 A 十二问：Q1 尺寸 / Q2 色板 / Q3 alpha / Q4 外轮廓 / Q7 脚底 / Q8 条带等宽 / Q11 命名 / Q12 来源 机器判定；Q5 Q6 Q9 Q10 人工项按 `tools/human_signoff.txt` 的数量对账，Q7 的 na 名单读 `tools/appendix_a_na.txt`；扫描集为空时返回 2（`--md` 出逐图表，`--silhouette` 出 Q9 盲测图） | 1（2=环境/空集） | style-bible 附录 A |
 | `tools/check_art_metrics.py` | 附录 B 十二项：M1/M4–M9 自动量测；M2 主调石族 / M3 E 读入册截图 `docs/evidence/rk023_l1_art_320x180.png`（**缺图或尺寸≠320×180 直接 FAIL**）；M10 苔鸦首帧多停 = 数据 + 运行时校验，运行时未接线时记 **BLOCKED**；M11 检查点亮起读 `data/props/checkpoint_pillar.tres` 与 `graybox_level.gd` 判 PASS；M12 读 `tools/human_signoff.txt` | 1（2=环境/空集） | style-bible 附录 B |
-| `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总，末尾再跑 `runtime_probes`（4 个探针 + 4 个回归场景，需 Godot；找不到时 SKIP 并计入「未验证」）；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」 | 1=FAIL / 2=ENV | 本文件 |
+| `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总，末尾再跑 `runtime_probes`（4 个探针 + 4 个回归场景，需 Godot；找不到时 SKIP 并计入「未验证」）；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」；`--require-godot` 在缺引擎时把 `runtime_probes` 判 FAIL、`--skip-runtime` 显式跳过（CI 用），两开关互斥；`user://` 不可写记 `BLOCKED reason=user_write_denied`（BUG-102 / 108） | 1=FAIL / 2=ENV | 本文件 |
 | `tools/check_doc_refs.py` | **文档引用自检**：docs/ 里出现的 `tools/*.py` 必须存在；同一命令片段里的 `--flag` 必须是该脚本真实认得的参数（argparse 与 `"in sys.argv"` 两种写法都认）；反引号里的仓库路径必须存在；表格列数与表头一致、单元格内反引号成对（裸竖线会被当列分隔符）；`tools/` 脚本反向登记齐全；门禁脚本必须在 `docs/bugs.md` §9 登记寿命；**正文草稿标记**（判据 8，2026-11-28 增）——`docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL，fenced 块与反引号 span 内不计；**豁免反向判据**（BUG-095）——每条 `doc_refs_allow.txt` 豁免当轮必须命中，否则指名红（`allow` 有、`used_allow` 无 → exit 1）；`--self-test` 5 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 过期豁免必红 / 真实仓零红）。豁免逐行登记在 `tools/doc_refs_allow.txt`（历史稿按裁定不改，但必须留痕） | 1（2=空集） | 本文件 §2 / §2.4 |
-| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 529 个指标）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，**受监视路径**（会改变日志的来源：`scripts/` `scenes/` `data/` `tests/` `autoload/` `assets/`、`project.godot`、`tools/**/*.gd`；`docs/`、`tests/golden/`、`tools/**/*.py`、Godot 不加载的扩展名（`.md` `.txt` `.py` `.gitkeep`）不算；`.uid` 反而算——`scenes/` 与 `data/` 里有 `uid://` 引用，改旁文件会改解析）有改动或快照过期即打印 `[stale]` 并 exit 2（`--allow-stale` 只供排查）；`--write` 重建基线（受监视路径脏时拒写；消失的稳定指标必须 `--accept-disappeared <key>=<cause>` 给出成因，否则 exit 2；同名指标跨场景时用 `<scene>\|<key>=<cause>` 场景限定键，旧写法仅在单场景可用，BUG-110）；无字符串判别键的合法指标由 `ALLOWED_UNTAGGED` 登记；`--write` 的 `captured_dirty` 不计基线自身（BUG-111）；`--self-test` 19 例（含 `captured_commit` 过期 / 缺字段 / `.uid` / 撞车 / 消失成因 / 场景限定 / 旧写法单场景 / 二次 write）；默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线/基线过期） | 本文件 §2.4 |
+| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 529 个指标）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，**受监视路径**（会改变日志的来源：`scripts/` `scenes/` `data/` `tests/` `autoload/` `assets/`、`project.godot`、`tools/**/*.gd`；`docs/`、`tests/golden/`、`tools/**/*.py`、Godot 不加载的扩展名（`.md` `.txt` `.py` `.gitkeep`）不算；`.uid` 反而算——`scenes/` 与 `data/` 里有 `uid://` 引用，改旁文件会改解析）、**当前工作树**（BUG-114）有受监视未提交改动或快照过期即打印 `[stale]` 并 exit 2（`--allow-stale` 只供排查）；`--write` 重建基线（受监视路径脏时拒写；消失的稳定指标必须 `--accept-disappeared <key>=<cause>` 给出成因，否则 exit 2；同名指标跨场景时用 `<scene>\|<key>=<cause>` 场景限定键，旧写法仅在单场景可用，BUG-110）；无字符串判别键的合法指标由 `ALLOWED_UNTAGGED` 登记；`--write` 的 `captured_dirty` 不计基线自身（BUG-111）；`--self-test` 21 例（含 `captured_commit` 过期 / 缺字段 / `.uid` / 撞车 / 消失成因 / 场景限定 / 旧写法单场景 / 二次 write / 脏工作树 / 只脏 docs 不算）；默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线/基线过期） | 本文件 §2.4 |
 
 **没有 `--fast`**（2026-11-15 删除）：它跳过 `check_art_metrics.py`，导致 CI 里附录 B 阈值从未被执行。现在 CI 与本地同一口径，全量跑。为兼容历史文档里的旧命令，参数仍被识别，但只打印「已删除，请全量运行」并以 `2` 退出（`EXIT_ARGS`），不会静默跳过任何检查。
 
@@ -75,7 +75,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/bg_gen/bg_boss.py` | `assets/backgrounds/boss/bg_boss_{far,mid,near}_320x180.png` | RK-020 Boss 锈王座厅，独立场景语言（锈橙 #d77643） |
 | `tools/bg_gen/build_bg_far.py` | 远层 320×180（parallax 0.2） | 默认写到 `assets/backgrounds/l1_temple/` |
 | `tools/bg_gen/build_bg_mid.py` | 中层底板（parallax 0.5） | 只留地面雾光带 + 断柱/断旗/雕像位置 |
-| `tools/bg_gen/compose_bg_mid.py` | 中层合成件（程序化底板 + AI 断柱/断旗/雕像） | **读 `assets/` 已入库成品再叠**，非幂等 |
+| `tools/bg_gen/compose_bg_mid.py` | 中层合成件（程序化底板 + AI 断柱/断旗/雕像） | 底板由 `build_bg_mid.build()` 现算再叠（幂等）；`--check` 与 `--reference` 比对入库参照 |
 | `tools/bg_gen/finalize_l1.py` | L1 定稿件（near 裁底 1 行、中层补旗杆） | 读 `out/rk020/old_style/*.png`，本地无该目录不可跑 |
 | `tools/bg_gen/bg_kit.py` | 背景工具库（整数哈希/块抖动/环回绘制/最近色量化） | 已被 `bg_*` 引用，不直接产出 |
 | `tools/bg_gen/bg_tools.py` | 附加工具（块状噪声/椭圆石原语/验收指标） | 同上 |
@@ -83,7 +83,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/bg_gen/boss_walls.py` | Boss 专属砖石瓦片模块 | 破碎王座 + 残檐断壁 |
 | `tools/bg_gen/band_fit.py` | 合成带 y116..148 明度拟合（style-bible §5.2 判据） | 角色 L=0.2645 → 带内需 ≥0.4645 |
 | `tools/bg_gen/hand_edits.py` | 用户手改像素登记表 | 生成器重跑前套用，保证「重跑 == 入库 PNG」 |
-| `tools/bg_gen/recover_ctex.py` | 从 `.godot/imported/*.ctex` 取回上一轮 AI 源图 | 硬编码 `20261114` 前缀，换机器失效 |
+| `tools/bg_gen/recover_ctex.py` | 从 `.godot/imported/*.ctex` 取回上一轮 AI 源图 | 默认前缀 `20261114`（保持旧行为）；`--godot-dir` / `--out` / `--prefix` 可换机，`--self-test` 自检 |
 | `tools/prop_gen/build_props.py` | RK-059 场景道具 / FX / 瓦片（985 行） | 有 `--check` 与 dry-run 开关 |
 | `tools/ui_gen/build_ui.py` | RK-021 血条 5 张 + 8×8 字体图集 | 有 `--check` |
 
@@ -132,7 +132,7 @@ py -3.12 tools/check_art_source.py --strict --quiet
 py -3.12 tools/check_appendix_a.py --md out/appendix_a_table.md
 py -3.12 tools/check_appendix_a.py --silhouette docs/evidence/appendix_a_silhouettes.png
 py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x180.png
-py -3.12 tools/check_art_metrics.py --self-test          # 判据自检（6 例 fixture）
+py -3.12 tools/check_art_metrics.py --self-test          # 判据自检（7 例 fixture）
 
 # 文档引用自检（CI 第二步与本地同跑）
 py -3.12 tools/check_doc_refs.py
@@ -167,8 +167,10 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 `.github/workflows/constitution.yml` 在 ubuntu + Python 3.12 上：
 
 1. `pip install -r tools/requirements.txt`
-2. `python tools/run_checks.py`（**全量**，含附录 B 初值度量）
+2. `python tools/run_checks.py --skip-runtime`（CI 无 Godot；显式跳过运行时探针，汇总仍打印「跳过 1 项」）
 3. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
+4. `python tools/check_doc_refs.py --self-test`（过期豁免 / 反引号 / fenced 块等 5 例）
+5. `python tools/compare_golden.py --self-test`（基线元数据与消失成因 21 例，不读真仓）
 
 静态检查与本地同口径，避免「本机过、CI 不过」。运行时探针在 CI 无 Godot 时仍 SKIP（见 `docs/bugs.md` 的 BUG-102），所以 CI 绿不等于 `runtime_probes` 真跑过。2026-11-15 之前 CI 跑的是
 `--fast`（跳过度量），附录 B 的阈值在 CI 里从未执行过——这是 B-05。

@@ -22,8 +22,10 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | C-2026-11-27 | BUG-023..030, 083, 088, 089（11 条） | 未开卡（用户在自己的新窗口直接派发，走 §13.12 文件交接） | 修复窗口（C 批） | 未交准入包（缺逐条探针红绿与基线五项记录） | 交付时 golden 仍为 516 且 28 键已过期；台账未回填；两条衍生未编号；「8 项」口径已与脚本不符 | 退回 | 4（BUG-102 / 103 / 104 / 105） | 通过（与 F 批文件清单零重叠） | `out/handoff/C-batch-report.md`（149 行）+ 我在 `6dfdd0e` / `a7b72a2` 上复跑的三行结论；缺口与整改见下方「C 批退回说明」 |
 | S-2026-11-28 | guard-2026-11-28：BUG-104 判据口径收窄（显式受监视路径） | 未开卡（用户裁定方案 A，监管窗口代执行） | 监管窗口（**写域例外**，见策略 §13.1 例外条） | 本对话实测：`6e5bd0c` 只改 `tools/check_doc_refs.py` 即判 `[stale]` exit 2 | 三绿；`--self-test` 10/10；`tools/compare_golden.py` 复跑 `PASS: golden 528` | 签收（待用户复核 diff） | 0 | 通过（`tools/compare_golden.py` 单文件代改，未与在飞批次重叠） | 本行 + 策略 §4 / §12 第 11 条；numstat 见收工汇报 |
 | S-2026-11-28b | guard-2026-11-28b：受监视判据补扩展名维度（`UNWATCHED_SUFFIXES`） | 未开卡（监管窗口代执行，同 §13.1 例外条） | 监管窗口（**写域例外**） | 本对话实测：`b2bdcfb` 含 `assets/README.md` 与 `.gitkeep` 删除，提交后即判 `[stale]` exit 2 | 三绿；`--self-test` 12/12（`b642406` 修正 `.uid` 后 13/13）；`compare_golden` 复跑 `PASS: golden 528` | 签收（待用户复核 diff） | 0 | 通过（`tools/compare_golden.py` + 文档，单文件代改） | 本行 + 策略 §4 第 2 条 / §12 第 12、13 条 / 变更记录；numstat 见收工汇报 |
-| F-2026-11-28 | BUG-076 / 087 / 104 / 105 / 106 / 107（F 批 6 条） | 未开卡（用户 2026-11-28 派发 F 批，修复窗口执行） | 修复窗口（F 批） | 104/105 已在 C 批整改中登记；076/087/106/107 的探针红绿、三类断言与三绿记在 `out/handoff/F-batch-report.md` | 三绿；`--self-test` 16/16；19 场景 / 529 指标；`git diff --check` 0 | 签收（代码 `a8b3404` + 基线 `c3bc1de`；E2 两行注释留待下一批） | 2（BUG-110 / BUG-111，归 E1） | 通过（`follow_camera.gd` / `feel_test.gd` / `art_full_test.gd` / `compare_golden.py` + 基线，与在飞批次零重叠） | `out/handoff/F-batch-report.md`；本行 + §2.2.6 / §2.2.7 |
+| F-2026-11-28 | BUG-076 / 087 / 104 / 105 / 106 / 107（F 批 6 条） | 未开卡（用户 2026-11-28 派发 F 批，修复窗口执行） | 修复窗口（F 批） | 104/105 已在 C 批整改中登记；076/087/106/107 的探针红绿、三类断言与三绿记在 `out/handoff/F-batch-report.md` | 三绿；`--self-test` 16/16；19 场景 / 529 指标；`git diff --check` 0 | 签收（代码 `a8b3404` + 基线 `c3bc1de`；E2 两行注释已由 `7c23c4e` 修完） | 2（BUG-110 / BUG-111，归 E1） | 通过（`follow_camera.gd` / `feel_test.gd` / `art_full_test.gd` / `compare_golden.py` + 基线，与在飞批次零重叠） | `out/handoff/F-batch-report.md`；本行 + §2.2.6 / §2.2.7 |
 | E1-2026-11-28 | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」（实收 6 项）+ BUG-095 + BUG-110 / 111；衍生 112 / 113 发号 | 未开卡（用户 2026-11-28 派发 E1，修复窗口执行） | 修复窗口（E1） | 三条门禁脚本先红后绿；`--self-test` 5/19/6；基线绑定 `e6aa8f7` | 三绿；110/111 已修、095 移入已修；基线重绑 `49859ff`（529 指标不变）；112/113 已修 `72dadea`，基线 `e1e0385` 重采 | 签收（代码 `335c6ba` + `e6aa8f7` + `72dadea`，基线 `49859ff` + `e1e0385`；待用户复核 diff） | 2（BUG-112 / BUG-113） | 通过（`tools/` + 文档 + `data/` 采集，与在飞批次零重叠；112/113 后扩到 `scripts/` / `tests/`） | `out/handoff/E1-planA-report.md` / `E1-rework-2026-11-28-report.md` / `E1-BUG-112-113-report.md`；本行 + §2.2.8 / §2.2.9 |
+| E2-2026-11-28 | E2 美术生成器安全：BUG-042..052 剩余四项（recolor 双槽 / 编码无关 `--check`、compose 幂等、`hand_edits` 写前断言、`recover_ctex` 参数化） | 未开卡（用户 2026-11-28 派发） | 修复窗口（E2） | 四条改前红原文见报告 | 三绿；四脚本 `--self-test` / `--check` 全 exit 0；`assets/` 零改动 | 签收（`09a0b21`，4 文件 +284/−33） | 0 | 通过（仅 `tools/` 四个生成器，与在飞批次零重叠） | `out/handoff/E2-report.md` |
+| G7-2026-11-28 | 组 7：BUG-096 / 102 / 103 / 108 / 114 / 115（6 条） | 未开卡（用户 2026-11-28 派发） | 修复窗口（E1 续作） | 六条探针与 self-test 见报告 | 三绿；`compare_golden --self-test` 21/21；`run_checks --self-test` 5/5；重采 `77c2233` 后 19 场景 / 529 指标 | 签收（`e381ec0` 7 文件 +199/−30；基线 `77c2233`）；**批外遗留（2026-11-28 已完成）**：§2.3 编号对账（BUG-036 归 D 组，B-06..B-10 逐条结论）、bin 14 PNG 与 `junk.gd`/`.uid` 删除、`credits` 由 BUG-031 覆盖、`git archive` 冷启动 8 项静态 PASS + 冷色图集 OK（`out/handoff/E1-group7-leftovers-report.md`） | 0 | 通过（`tools/` + CI + 文档 + golden） | `out/handoff/E1-group7-report.md`、`out/handoff/E1-group7-leftovers-report.md` |
 
 **C 批退回说明（2026-11-27，队长复核）**：11 条 BUG 的代码与 4 个探针场景已实修（证据在报告与 `6dfdd0e` / `a7b72a2` 两笔提交里），退回针对的是**交付物完整性**，不是代码质量——
 1. 台账未回填：交付时 §2.1 仍把 11 条列成未修（队长本次已补 `docs/bugs.md` §2.2 一行，见该节）。
@@ -34,7 +36,7 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 > **2026-11-28 整改复验（监管窗口）**：上述 1–4 项均已闭合——①台账已回填 `docs/bugs.md` §2.2；②golden 已由 `0b3c6c8` 绑定源版本、`df0e0b4` 重采为 19 场景 / 528 指标（采集 HEAD `9b11c7a`；F 批后再到 529，见 F 行）；③衍生 102/103/104/105 已有正式编号，106/107 于 2026-11-28 登记、108/109 同日由监管窗口发号；④门禁统一为 9 行 = 8 项静态 + `runtime_probes`（无 Godot 时 SKIP；CI 恒 SKIP 仍是 BUG-102）。C 批代码证据：`6dfdd0e` / `a7b72a2`。
 > 表内「结论」列保留 2026-11-27 的**退回**不改写（历史签收记录）；就代码与证据本身而言，整改后可视为**已闭合**，剩余 076/087/106/107 已于 2026-11-28 由 F 批修完，不由 C 批承担。
 
-**F 批（BUG-076 / 087 / 104 / 105 / 106 / 107）2026-11-28 已交验收包并签收**：104 / 105 由 `0b3c6c8` / `9b11c7a` / `df0e0b4` 落地；076 / 087 / 106 / 107 由 `a8b3404` 修完，基线 `c3bc1de` 重采 528 → 529。E2（`tests/art_full_test.gd:7` / `:18` 两行注释精度）不影响判据与指标，留待下一批 2 行提交；F-D01 / F-D02 已于 2026-11-28 发号 **BUG-110 / BUG-111**、归 E1，八字段见 §2.2.6 / §2.2.7，并已随 E1 `e6aa8f7` 修复。
+**F 批（BUG-076 / 087 / 104 / 105 / 106 / 107）2026-11-28 已交验收包并签收**：104 / 105 由 `0b3c6c8` / `9b11c7a` / `df0e0b4` 落地；076 / 087 / 106 / 107 由 `a8b3404` 修完，基线 `c3bc1de` 重采 528 → 529。E2（`tests/art_full_test.gd:7` / `:18` 两行注释精度）不影响判据与指标，已于 `7c23c4e` 修完（仅注释）；F-D01 / F-D02 已于 2026-11-28 发号 **BUG-110 / BUG-111**、归 E1，八字段见 §2.2.6 / §2.2.7，并已随 E1 `e6aa8f7` 修复。
 
 ---
 
@@ -95,7 +97,7 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 现象（命令 + 原文） | BUG-026 把相机缺省改 0 后，7 个场景 28 个 camera 行里 room=3200x180 那组键失效，而 `compare_golden` 只比「上次采集的日志 vs 基线」、不重跑场景也不看 HEAD → 仍打 `PASS: 19 个场景 / 516 个指标与基线一致` |
 | 根因分类 | ④c（派生快照未绑定源版本，见 §1.2 增补） |
 | 为什么策略没拦住 | 旧 §4 只有四类探针，没有「快照型」；三绿里这一绿被当成「本 HEAD 的数值回归结论」引用 |
-| 建议新增判据 | 快照自带 `captured_commit` / `captured_dirty` / `captured_at`；新鲜度窗口；缺字段或过期 return 2（已落 §4「快照型判据」五条 + 工具 `--self-test` 19 例：7 → 10 补扩展名 2 例、再补 `.uid` 1 例、BUG-106 后补 untagged / 消失成因 3 例、BUG-110/111 后补场景限定 2 例与二次 write 1 例（见 §4 与 `docs/fix_strategy.md` §12 第 12、13 条）） |
+| 建议新增判据 | 快照自带 `captured_commit` / `captured_dirty` / `captured_at`；新鲜度窗口；缺字段或过期 return 2（已落 §4「快照型判据」五条 + 工具 `--self-test` 21 例：7 → 10 补扩展名 2 例、再补 `.uid` 1 例、BUG-106 后补 untagged / 消失成因 3 例、BUG-110/111 后补场景限定 2 例与二次 write 1 例、组 7 BUG-114 后补脏工作树 2 例（见 §4 与 `docs/fix_strategy.md` §12 第 12、13 条）） |
 | 影响面 | 所有依赖 golden 的「绿」；不影响运行时 |
 
 #### 2.2.4 BUG-105 日志行缺判别键，撞行标识（已修）
@@ -115,7 +117,7 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 
 | 字段 | 内容 |
 |---|---|
-| 编号 | BUG-108（未修；登记 `docs/bugs.md` §2.1 与 §3.7） |
+| 编号 | BUG-108（2026-11-28 已修 `e381ec0`；登记 `docs/bugs.md` §2.2 与 §3.7） |
 | 产生批次 | C 批收口 / 2026-11-28 全仓审计 |
 | 触发动作 | 在 DSH 文件沙箱内设 `RK_GODOT` 后跑 `py -3.12 tools/run_checks.py` |
 | 现象（命令 + 原文） | `FAIL: runtime_probes`、`FAIL scenes/tests/c2a_probe.tscn exit=1 tail=[probe] check tag=089 ok=false … loadable=false`、`FAIL: 1 项未通过（runtime_probes）` RC=1；同一场景经 `godot_run_headless` 为 `ok=true` exit 0；py 子进程 stderr：`ERROR: Cannot save file 'user://tuning/player_tuning_2026-11-28-01-00-06.tres'`、`[tune] save … result=19` |
@@ -160,18 +162,18 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 - 判定：②+④；P3；潜伏。
 - 处置：已落地（`72dadea`）——`player.gd:124-127` 在除法前判余数并 `push_error body_width_not_divisible`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible`；32/31 探针现出 3 条错误。
 
-#### 2.2.10 BUG-114（组 7，2026-11-28 发号，未修）：golden 不查未提交工作树
+#### 2.2.10 BUG-114（组 7，2026-11-28 发号，已修 `e381ec0`）：golden 不查未提交工作树
 
 - 证据：`out/handoff/derived/BUG-0NN-待编号-golden-worktree.md`（含 E1 R1 的 `git status` 与 `PASS: 19 个场景 / 529 个指标` 原文）。
 - 判定：④（判据只覆盖「已提交历史」，漏「采集后到提交前」）；P2；对「改代码先看 golden」的工作流是 fail-open。
-- 处置：归组 7；修法 = `source_problems()` 加一次 `dirty_paths(root)` + `affects_output()` 过滤，`--self-test` 19 → 21；细则 `docs/bugs.md` §3.7。
+- 处置：已落地（`e381ec0`）——`source_problems()` 加一次 `dirty_paths(root)` + `affects_output()` 过滤，`--self-test` 19 → 21；验收见 `docs/bugs.md` §3.7。
 - 为什么策略没拦住：BUG-104 落地时 §4 只写「`captured_commit..HEAD` 不得有受监视路径」，按文字实现不算违约 → 属策略缺口，已回填 §4 第 6 条。
 
-#### 2.2.11 BUG-115（组 7，2026-11-28 发号，未修）：`sprite_frames` 写盘分支重构后未复测
+#### 2.2.11 BUG-115（组 7，2026-11-28 发号，已修 `e381ec0`）：`sprite_frames` 写盘分支重构后复测
 
-- 证据：E1 `335c6ba` 对 `build()` 写盘循环的整体重排（`validate_table()` 先行、`counts` 改由它提供）；`tools/build_sprite_frames_runner.gd:8` 自承「本场景的 `RK_BUILD_WRITE=1` 未单独实测」；`out/handoff/E1-BUG-112-113-report.md` §8 第 6 项。
+- 证据：E1 `335c6ba` 对 `build()` 写盘循环的整体重排（`validate_table()` 先行、`counts` 改由它提供）；`tools/build_sprite_frames_runner.gd:8` 修复前自承「本场景的 `RK_BUILD_WRITE=1` 未单独实测」（`e381ec0` 已改为实测结论）；`out/handoff/E1-BUG-112-113-report.md` §8 第 6 项。
 - 判定：④（判据只覆盖默认 dry-run 路径）；P4；风险集中在「重建 SpriteFrames」时半写或丢 uid。
-- 处置：归组 7；用 `out/` 临时目录复测同一 `build()` 写盘路径（复制 8 个 `.tres` → 两次 write → `uid=` 52 行不变、diff 只允许 `sub_resource` 随机 id、`git status` 的 `data/` 零命中）；场景入口的 env 分支**判为不复测**，理由与升级条件写在 `docs/bugs.md` §3.7。
+- 处置：已落地（`e381ec0`）——用 `out/probe_frames/` 复测同一 `build()` 写盘路径：两次 `ok=true`、`files` 键 8、`uid=` 52 行不变、diff 只允许 `sub_resource`、恢复后 SHA256 复原、`git status` 的 `data/` 零命中；场景入口的 `RK_BUILD_WRITE=1` 分支随后也以 `OS.set_environment` 探针真跑（`ok=true files=8`，语义等价、uid 行不变），结论与升级条件写在 `docs/bugs.md` §3.7。
 - 为什么不并入组 4（美术生成器）：该分支写的是 `data/*.tres`，与 E2 的「生成器写 assets/」不同写域；组 7 已有 `tools/` 判据口径的上下文，且本项不需要改运行时。
 
 ### 2.3 监管者自身失误登记（2026-11-27 增）

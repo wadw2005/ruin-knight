@@ -15,7 +15,9 @@ A 组修复后出现过几条「文档尾巴」：删掉的 CLI 参数仍写在�
 3. 反引号包住的仓库路径（docs/ assets/ data/ scenes/ scripts/ tests/ tools/
    autoload/ 开头、带扩展名、不含通配与占位符）必须存在；
 4. tools/doc_refs_allow.txt 逐行登记豁免（整行匹配路径、或「文档 :: 引用」、
-   或「脚本 --参数」三种写法），历史稿不改但必须留痕；
+   或「脚本 --参数」三种写法），历史稿不改但必须留痕；且每条豁免必须在本轮
+   命中至少一处引用，否则判「过期豁免」（2026-11-28 增：豁免表不能变成恒绿
+   掩码，历史 BUG-095 就是 stale 豁免在门禁里静默放行）；
 5. 表格结构：同一张表每行的未转义竖线数与表头一致，且单元格内的反引号必须成对
    （历史 BUG-077 / BUG-086 就是裸竖线把一行切成多列）；
 6. 反向登记：tools/ 下每个 .py/.gd 必须在 docs/tools.md 出现（防新增脚本漏登记，
@@ -86,10 +88,13 @@ def read_allow(root: Path) -> set[str]:
     return out
 
 
-def is_allowed(allow: set[str], rel_md: str, ref: str, flag: str | None = None) -> bool:
-    if flag:
-        return f"{rel_md} :: {ref} {flag}" in allow or f"{ref} {flag}" in allow
-    return f"{rel_md} :: {ref}" in allow or ref in allow
+# BUG-095：返回命中的豁免原文（doc-specific 优先），便于反向判「本条豁免是否被用到」。
+def match_allow(allow: set[str], rel_md: str, ref: str, flag: str | None = None) -> str | None:
+    keys = [f"{rel_md} :: {ref} {flag}", f"{ref} {flag}"] if flag else [f"{rel_md} :: {ref}", ref]
+    for key in keys:
+        if key in allow:
+            return key
+    return None
 
 
 def split_cells(row: str) -> list[str]:
@@ -184,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path("."), help="仓库根（默认当前目录）")
     parser.add_argument("--quiet", action="store_true", help="只打印结论")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
-    parser.add_argument("--self-test", action="store_true", help="跑 4 例夹具自测（判据 8 的防恒绿）")
+    parser.add_argument("--self-test", action="store_true", help="跑 5 例夹具自测（判据 4/8 的防恒绿）")
     args = parser.parse_args(argv)
     if args.self_test:
         return run_self_test()
@@ -199,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_ARGS
 
     allow = read_allow(root)
+    used_allow: set[str] = set()
     problems: list[str] = []
     seen: set[str] = set()
     checked_scripts = 0
@@ -219,8 +225,11 @@ def main(argv: list[str] | None = None) -> int:
             script = root / ref
             checked_scripts += 1
             if not script.is_file():
-                if not is_allowed(allow, rel_md, ref):
+                hit = match_allow(allow, rel_md, ref)
+                if hit is None:
                     report(f"{rel_md}: 引用了不存在的脚本 {ref}")
+                else:
+                    used_allow.add(hit)
                 continue
             known = parse_flags(script)
             if known is None:
@@ -232,8 +241,11 @@ def main(argv: list[str] | None = None) -> int:
                 if flag in known:
                     continue
                 checked_flags += 1
-                if not is_allowed(allow, rel_md, ref, flag):
+                hit = match_allow(allow, rel_md, ref, flag)
+                if hit is None:
                     report(f"{rel_md}: {Path(ref).name} 不认参数 {flag}（脚本里没有这个参数）")
+                else:
+                    used_allow.add(hit)
 
         for span in CODE_SPAN_RE.findall(text):
             candidate = span.strip()
@@ -244,7 +256,9 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             ref = found.group(1)
             checked_paths += 1
-            if is_allowed(allow, rel_md, ref):
+            hit = match_allow(allow, rel_md, ref)
+            if hit is not None:
+                used_allow.add(hit)
                 continue
             if not (root / ref).exists():
                 report(f"{rel_md}: 引用了不存在的路径 {ref}")
@@ -254,6 +268,13 @@ def main(argv: list[str] | None = None) -> int:
 
         for msg in check_scratch_marks(text):
             report(f"{rel_md}: {msg}")
+
+    # BUG-095：豁免表反向判据——登记了却一次没命中，说明它已过期，必须逐行删。
+    for entry in sorted(allow - used_allow):
+        report(
+            f"{ALLOW_FILE}: 过期豁免 {entry}"
+            "（本轮没有命中任何文档引用；确认失效后逐行删除并写明理由）"
+        )
 
     tools_doc = ""
     ledger = ""
@@ -302,15 +323,16 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_self_test() -> int:
-    """4 例：正文命中必红 / 反引号内引述不算 / fenced 块内不算 / 真实仓零红。"""
+    """5 例：正文命中必红 / 反引号引述不算 / fenced 不算 / 过期豁免必红 / 真实仓零红。"""
     import contextlib
     import io
     import tempfile
 
-    def run(root: Path) -> int:
+    def run(root: Path) -> tuple[int, str]:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-            return main(["--root", str(root), "--quiet"])
+            code = main(["--root", str(root), "--quiet"])
+        return code, buf.getvalue()
 
     def fixture(doc_body: str) -> Path:
         base = Path(tempfile.mkdtemp(prefix="docrefs_self_"))
@@ -324,18 +346,23 @@ def run_self_test() -> int:
         (base / "docs" / "a.md").write_text(doc_body, encoding="utf-8")
         return base
 
+    # BUG-095：豁免登记了却没人引用，旧实现照样 exit 0；新实现必须指名该条并判红。
+    stale_root = fixture("只引用 " + BT + "tools/check_fixture.py" + BT + "。\n")
+    (stale_root / ALLOW_FILE).write_text("docs/a.md :: docs/ghost.md\n", encoding="utf-8")
+
     planted = "§2.1-del-023..030"
     fence_body = FENCE + "text\n" + planted + "\nTODO\n" + FENCE + "\n"
     cases = [
-        ("正文草稿标记必红", fixture(planted + " 然后 TODO 收尾\n"), EXIT_FAIL),
-        ("反引号内引述不算", fixture(BT + planted + BT + " 与 " + BT + "TODO" + BT + " 只是引述\n"), EXIT_OK),
-        ("fenced 块内不算", fixture(fence_body), EXIT_OK),
-        ("真实仓零红", Path(__file__).resolve().parents[1], EXIT_OK),
+        ("正文草稿标记必红", fixture(planted + " 然后 TODO 收尾\n"), EXIT_FAIL, None),
+        ("反引号内引述不算", fixture(BT + planted + BT + " 与 " + BT + "TODO" + BT + " 只是引述\n"), EXIT_OK, None),
+        ("fenced 块内不算", fixture(fence_body), EXIT_OK, None),
+        ("过期豁免必红", stale_root, EXIT_FAIL, "docs/a.md :: docs/ghost.md"),
+        ("真实仓零红", Path(__file__).resolve().parents[1], EXIT_OK, None),
     ]
     failed = 0
-    for name, root, want in cases:
-        got = run(root)
-        ok = got == want
+    for name, root, want, needle in cases:
+        got, out = run(root)
+        ok = got == want and (needle is None or needle in out)
         print(f"[self-test] {name}: {'PASS' if ok else 'FAIL'}（want {want} got {got}）")
         failed += 0 if ok else 1
     print(f"[self-test] {'PASS' if not failed else 'FAIL'}: {len(cases) - failed}/{len(cases)} 例")

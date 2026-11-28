@@ -15,7 +15,7 @@
 见 docs/bugs.md 第 0 节），只解析已有日志：
 
     py -3.12 tools/compare_golden.py --write        # 用当前 out/logs 建基线
-    py -3.12 tools/compare_golden.py --write --accept-disappeared "<key>=<cause>"
+    py -3.12 tools/compare_golden.py --write --accept-disappeared "<scene>|<key>=<cause>"
     py -3.12 tools/compare_golden.py               # 与基线比对
     py -3.12 tools/compare_golden.py --logs <dir> --baseline <file>
     py -3.12 tools/compare_golden.py --self-test   # 故障注入自检
@@ -45,7 +45,9 @@ tools/ 下的 .py（Python 门禁，Godot 不加载；把它算进来会让「�
 6. 整行找不到字符串判别键时行标识退化为 `模块|-`（如 [player] apex frames=21）：
    这类行产出的指标键必须登记到 ALLOWED_UNTAGGED，否则 exit 2；同模块两行共用标识
    又共用 key 时指标会降级为「变量」——`--write` 时旧基线里的稳定指标因此消失，
-   必须逐条用 --accept-disappeared <key>=<cause> 注明成因，否则 exit 2（BUG-106）。
+   必须逐条用 --accept-disappeared <scene>|<key>=<cause> 注明成因，否则 exit 2（BUG-106）。
+   同一指标键在多个场景消失时必须逐场景写；旧写法 <key>=<cause> 只在单场景消失时
+   仍可用，跨场景共用一条成因会被判无效（BUG-110）。
 
 退出码: 0 = 与基线一致; 1 = 有差异; 2 = 参数或环境错误（缺日志/缺基线/基线过期/
 未登记的 untagged 指标/消失指标未注明成因）。
@@ -296,12 +298,25 @@ def dirty_paths(root: Path = REPO_ROOT) -> list[str]:
     return sorted(set(paths))
 
 
-def capture_metadata(root: Path = REPO_ROOT) -> tuple[dict | None, list[str]]:
-    """采集元数据；来源路径脏则返回 (None, 原因)。"""
+def capture_metadata(
+    root: Path = REPO_ROOT, ignore: Path | None = None
+) -> tuple[dict | None, list[str]]:
+    """采集元数据；来源路径脏则返回 (None, 原因)。
+
+    ignore：`--write` 的目标基线自身。写完一次后基线是未跟踪文件，二次 `--write`
+    若把它算进 captured_dirty，元数据就会永久留下「来源脏」假陈述（BUG-111）。
+    """
     try:
         dirty = dirty_paths(root)
     except RuntimeError as exc:
         return None, [str(exc)]
+    if ignore is not None:
+        try:
+            rel = ignore.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            rel = ""
+        if rel:
+            dirty = [path for path in dirty if path != rel]
     illegal = [p for p in dirty if affects_output(p)]
     if illegal:
         return None, [f"受监视路径有未提交改动：{illegal[0]}（共 {len(illegal)} 个）"]
@@ -423,49 +438,83 @@ def compare_payload(
     return EXIT_DIFF if diffs else EXIT_OK
 
 
-def disappeared_metrics(old: dict, data: dict[str, dict]) -> list[str]:
-    """旧基线里有、本次日志里没有的稳定指标（按完整指标键去重排序）。"""
+def disappeared_by_scene(old: dict, data: dict[str, dict]) -> dict[str, list[str]]:
+    """旧基线里有、本次日志里没有的稳定指标，按场景分组（BUG-110：跨场景同名指标必须分开）。"""
     scenes = old.get("scenes") if isinstance(old, dict) else None
     if not isinstance(scenes, dict):
-        return []
-    gone: set[str] = set()
+        return {}
+    gone: dict[str, list[str]] = {}
     for scene, binfo in scenes.items():
         current = data.get(scene)
-        for metric in (binfo.get("metrics") or {}):
-            if current is None or metric not in current["metrics"]:
-                gone.add(metric)
-    return sorted(gone)
+        missing = sorted(
+            metric
+            for metric in (binfo.get("metrics") or {})
+            if current is None or metric not in current["metrics"]
+        )
+        if missing:
+            gone[scene] = missing
+    return gone
+
+
+def disappeared_metrics(old: dict, data: dict[str, dict]) -> list[str]:
+    """跨场景并集（自检/判重用；--write 覆盖判定走 disappeared_by_scene）。"""
+    return sorted({metric for metrics in disappeared_by_scene(old, data).values() for metric in metrics})
 
 
 def parse_accept_disappeared(
-    values: list[str], gone: set[str]
-) -> tuple[dict[str, str], list[str]]:
-    """解析 --accept-disappeared <key>=<cause>。
+    values: list[str], gone: dict[str, set[str]]
+) -> tuple[dict[tuple[str, str], str], list[str]]:
+    """解析 --accept-disappeared <scene>|<key>=<cause>（旧写法 <key>=<cause> 仍可用）。
 
-    指标键本身可能含 `=`（如 camera|room=0x0|deadzone），因此逐个 `=` 位置尝试切分，
-    取「左边恰好是这次消失的完整指标键」的第一次匹配；右边必须是非空成因。
+    BUG-110：旧实现只按指标键登记，两个场景消失同名指标时一条成因会同时覆盖两边。
+    现在 gone 按场景分组：场景限定写法必须 `<scene>|<metric>`；旧写法仅在「该指标
+    只在一个场景消失」时可解析，跨场景共用会判无效并要求补场景限定。
+    指标键本身可能含 `=`（如 camera|room=0x0|deadzone），故逐个 `=` 位置尝试切分。
     """
-    accepts: dict[str, str] = {}
+    accepts: dict[tuple[str, str], str] = {}
     problems: list[str] = []
+    scenes_of: dict[str, set[str]] = {}
+    for scene, metrics in gone.items():
+        for metric in metrics:
+            scenes_of.setdefault(metric, set()).add(scene)
     for raw in values:
         matched: tuple[str, str] | None = None
+        ambiguous = ""
         for index, char in enumerate(raw):
             if char != "=":
                 continue
             key, cause = raw[:index], raw[index + 1:]
-            if key in gone and cause.strip():
-                matched = (key, cause.strip())
+            cause = cause.strip()
+            if not cause:
+                continue
+            scene, sep, metric = key.partition("|")
+            if sep and scene in gone and metric in gone[scene]:
+                matched = (scene, metric)
+                break
+            if key in scenes_of:
+                scenes = sorted(scenes_of[key])
+                if len(scenes) == 1:
+                    matched = (scenes[0], key)
+                else:
+                    ambiguous = key
                 break
         if matched is None:
-            problems.append(
-                f"--accept-disappeared 无效：{raw}"
-                "（`=` 左边必须是这次确实消失的完整指标键，右边写非空成因）"
-            )
+            if ambiguous:
+                problems.append(
+                    f"--accept-disappeared 无效：{raw}"
+                    f"（指标 {ambiguous} 在 {len(scenes_of[ambiguous])} 个场景消失，"
+                    "必须逐场景写成 '<scene>|<key>=<cause>')"
+                )
+            else:
+                problems.append(
+                    f"--accept-disappeared 无效：{raw}"
+                    "（`=` 左边必须是这次确实消失的完整指标键，或 '<scene>|<key>'; 右边写非空成因）"
+                )
             continue
-        if matched[0] in accepts:
-            problems.append(f"--accept-disappeared 重复：{matched[0]}")
+        if matched in accepts:
+            problems.append(f"--accept-disappeared 重复：{matched[0]} | {matched[1]}")
             continue
-        accepts[matched[0]] = matched[1]
+        accepts[matched] = cause
     return accepts, problems
 
 
@@ -493,27 +542,32 @@ def write_baseline(
         except json.JSONDecodeError as exc:
             print(f"[compare_golden] 拒绝写基线：旧基线不是合法 JSON：{exc}", file=sys.stderr)
             return EXIT_ARGS
-    gone = disappeared_metrics(old, data)
-    accepts, problems = parse_accept_disappeared(accept_raw, set(gone))
+    gone = disappeared_by_scene(old, data)
+    accepts, problems = parse_accept_disappeared(accept_raw, {scene: set(metrics) for scene, metrics in gone.items()})
     if problems:
         for problem in problems:
             print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
         return EXIT_ARGS
-    missing = [metric for metric in gone if metric not in accepts]
+    missing = sorted(
+        (scene, metric)
+        for scene, metrics in gone.items()
+        for metric in metrics
+        if (scene, metric) not in accepts
+    )
     if missing:
         print(
             f"[compare_golden] 拒绝写基线：{len(missing)} 个稳定指标消失且未注明成因"
             "（停损线 5 个：先查是否有行标识撞车）",
             file=sys.stderr,
         )
-        for metric in missing[:10]:
-            print(f"[compare_golden]   消失 {metric}", file=sys.stderr)
+        for scene, metric in missing[:10]:
+            print(f"[compare_golden]   消失 {scene} :: {metric}", file=sys.stderr)
         if len(missing) > 10:
             print(f"[compare_golden]   ……另有 {len(missing) - 10} 个", file=sys.stderr)
         return EXIT_ARGS
-    for metric in gone:
-        print(f"[write] accept-disappeared {metric} cause={accepts[metric]}")
-    meta, problems = capture_metadata(root)
+    for scene, metric in sorted(accepts):
+        print(f"[write] accept-disappeared {scene} :: {metric} cause={accepts[scene, metric]}")
+    meta, problems = capture_metadata(root, baseline)
     if meta is None:
         print(f"[compare_golden] 拒绝写基线：{problems[0]}", file=sys.stderr)
         return EXIT_ARGS
@@ -730,6 +784,40 @@ def run_self_test() -> int:
         f"refused={refused} accepted={accepted} gone_now={gone_now}",
     )
 
+    # BUG-110：跨场景同名指标，旧写法一条成因不得同时覆盖两边。
+    gone_two: dict[str, set[str]] = {"scenes/a.tscn": {"probe|hp"}, "scenes/b.tscn": {"probe|hp"}}
+    legacy_accepts, legacy_problems = parse_accept_disappeared(["probe|hp=旧行删除"], gone_two)
+    qualified_accepts, qualified_problems = parse_accept_disappeared(
+        ["scenes/a.tscn|probe|hp=原因A", "scenes/b.tscn|probe|hp=原因B"], gone_two
+    )
+    check(
+        "accept_scene_qualified",
+        bool(legacy_problems) and not qualified_problems and len(qualified_accepts) == 2,
+        f"legacy={legacy_problems} qualified={qualified_problems} accepts={qualified_accepts}",
+    )
+    one_accepts, one_problems = parse_accept_disappeared(
+        ["probe|hp=旧行删除"], {"scenes/a.tscn": {"probe|hp"}}
+    )
+    check(
+        "accept_legacy_single_scene",
+        not one_problems and len(one_accepts) == 1,
+        f"problems={one_problems} accepts={one_accepts}",
+    )
+
+    # BUG-111：第二次 --write 时基线自身不能进 captured_dirty。
+    baseline2 = repo / "tests" / "golden" / "scene_metrics.json"
+    baseline2.parent.mkdir(parents=True)
+    first = write_baseline(gone_logs, baseline2, [], root=repo)
+    second = write_baseline(gone_logs, baseline2, [], root=repo)
+    second_payload = json.loads(baseline2.read_text(encoding="utf-8"))
+    check(
+        "second_write_ignores_baseline",
+        first == EXIT_OK
+        and second == EXIT_OK
+        and "tests/golden/scene_metrics.json" not in second_payload["captured_dirty"],
+        f"first={first} second={second} dirty={second_payload['captured_dirty']}",
+    )
+
     failed = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:
         print(f"[self-test] case={name} ok={'true' if ok else 'false'} detail={detail}")
@@ -750,8 +838,8 @@ def main() -> int:
         "--accept-disappeared",
         action="append",
         default=[],
-        metavar="KEY=CAUSE",
-        help="--write 时逐条注明消失的稳定指标成因（可重复，如 'level|-|x=行已加判别键'）",
+        metavar="SCENE|KEY=CAUSE",
+        help="--write 时逐条注明消失的稳定指标成因（可重复，如 'scenes/x.tscn|level|-|x=行已加判别键'）",
     )
     parser.add_argument("--allow-stale", action="store_true", help="基线过期时仍比对（仅供排查，结果不得签收）")
     parser.add_argument("--self-test", action="store_true", help="故障注入自检（不读真仓）")

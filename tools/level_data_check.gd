@@ -1,5 +1,7 @@
 extends Node
-## .tres 关卡数据自检：加载 layout / 道具定义，逐条打印成表，和权威表逐行比对。
+## .tres 关卡数据自检：加载 layout / 道具定义并把字段逐条打印成表。
+## 只做加载与类型检查，**不与任何「权威表」逐行比对**（旧注释如此声称，实现从来没有对拍；
+## 数据正确性由 graybox_dump 对拍 + traversal 兜住，见文件末尾说明）。
 ## 入口：scenes/tests/level_data_check.tscn（paths 里列要检查的 .tres，或只填 path 一个）。
 ## 退出码：全部加载成功 0；任一缺失 / 类型不符 1。
 

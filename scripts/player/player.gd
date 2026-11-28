@@ -12,6 +12,9 @@ const PlayerTuningRes = preload("res://scripts/resources/player_tuning.gd")
 ## 条带引用全部来自该资源，本脚本不保存任何攻击数值。默认指向唯一武器。
 const WeaponDataRes = preload("res://scripts/resources/weapon_data.gd")
 
+## 帧率允许集（BUG-112）：唯一来源 scripts/shared/anim_consts.gd，运行时不再保存字面量副本。
+const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
+
 ## 玩家唯一武器：data/weapon_rusted_blade.tres
 @export var weapon: WeaponDataRes = preload("res://data/weapon_rusted_blade.tres")
 
@@ -118,6 +121,10 @@ func _validate_weapon() -> void:
 		if step.frame_size.x <= 0 or step.frame_size.y <= 0:
 			push_error("[weapon] frame_size_invalid step=%s size=%s" % [step_name, step.frame_size])
 			continue
+		if step.body_strip.get_width() % step.frame_size.x != 0:
+			push_error("[weapon] body_width_not_divisible step=%s strip=%d frame=%d" % [
+				step_name, step.body_strip.get_width(), step.frame_size.x,
+			])
 		var strip_frames: int = step.body_strip.get_width() / step.frame_size.x
 		if strip_frames != step.body_frames:
 			push_error("[weapon] body_frames_mismatch step=%s strip=%d field=%d" % [
@@ -138,9 +145,9 @@ func _validate_weapon() -> void:
 	])
 
 
-## 帧率表（style-bible §6.1）：只允许 4 / 6 / 8 / 10 / 12 fps。
+## 帧率表（style-bible §6.1）：唯一来源 scripts/shared/anim_consts.gd。
 func _is_fps_allowed(fps: float) -> bool:
-	return [4.0, 6.0, 8.0, 10.0, 12.0].has(snappedf(fps, 0.001))
+	return AnimConsts.FPS_ALLOWED.has(snappedf(fps, 0.001))
 
 
 func _physics_process(delta: float) -> void:

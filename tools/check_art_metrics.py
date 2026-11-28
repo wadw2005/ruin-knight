@@ -90,10 +90,14 @@ SIGN_OFF_FILE = "tools/human_signoff.txt"
 ANIM_TABLE = "data/anim_table.tres"
 CHECKPOINT_PROP = "data/props/checkpoint_pillar.tres"
 SHOT_SIZE = (320, 180)          # M2/M3 量测口径固定 320x180（style-bible §1 基础分辨率）
-# FPS 允许集唯一来源：生成器里的 const FPS_ALLOWED。
-# 改前这里写死一份元组，与 builder 各改各的会静默分叉（BUG 条目：FPS_ALLOWED 写死）。
-FPS_SOURCE = "tools/sprite_frames_builder.gd"
+# FPS 允许集唯一来源：生成器/运行时/合同测试共用的 const FPS_ALLOWED（BUG-112 收口）。
+# 改前这里写死一份元组、生成器/player/contract 各写一份，四处静默分叉。
+FPS_SOURCE = "scripts/shared/anim_consts.gd"
 FPS_ALLOWED_RE = re.compile(r"^const\s+FPS_ALLOWED\b[^\n=]*=\s*\[([^\]]*)\]", re.MULTILINE)
+# 只认「定义」（const/var = [...]），不认 .has()/.size() 之类引用；全仓定义只允许出现在 FPS_SOURCE。
+FPS_DEF_RE = re.compile(r"^\s*(?:const|var)\s+FPS_ALLOWED\b[^\n=]*=\s*\[", re.MULTILINE)
+# 换名复制也拦：任何 .gd 出现完整允许集字面量都算副本（BUG-112 审计补强）。
+FPS_LITERAL_RE = re.compile(r"\[\s*4\.0\s*,\s*6\.0\s*,\s*8\.0\s*,\s*10\.0\s*,\s*12\.0\s*\]")
 
 
 def lum01(rgb: np.ndarray) -> np.ndarray:
@@ -219,7 +223,7 @@ def parse_allow(root: Path) -> list[tuple[str, str, str]]:
 
 
 def load_fps_allowed(root: Path = ROOT) -> tuple[float, ...] | None:
-    """从生成器的 const FPS_ALLOWED 解析允许集；任何失败返回 None（调用方 fail-closed）。
+    """从共享常量文件的 const FPS_ALLOWED 解析允许集；任何失败返回 None（调用方 fail-closed）。
 
     - 只认行首的 const FPS_ALLOWED（行首锚定，避免读到注释里的旧值或 *_LEGACY）；
     - 缺文件 / 无匹配 / 非数字 / 未闭合 → None，绝不静默回退到写死的元组。
@@ -544,6 +548,32 @@ def run_self_test(root: Path = ROOT) -> int:
         target.write_text(text, encoding="utf-8")
         return root
 
+    def read_rel(rel: str) -> str:
+        """读仓库相对文件；缺失/解码失败返回空串，自检不因夹具残缺崩栈。"""
+        try:
+            return (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return ""
+
+    def scan_defs(pattern: re.Pattern[str]) -> list[str]:
+        """扫 scripts/ tests/ tools/ 下 .gd，返回命中 pattern 的仓库相对路径。"""
+        found: list[str] = []
+        # 全仓 .gd 目录：autoload/scripts/tests/tools；autoload 也有 .gd，
+        # 漏掉它会让「允许集字面量只允许一处」在 autoload 留后门（审计 R3）。
+        for base_dir in ("autoload", "scripts", "tests", "tools"):
+            for path in sorted((root / base_dir).rglob("*.gd")):
+                if pattern.search(read_rel(path.relative_to(root).as_posix())):
+                    found.append(path.relative_to(root).as_posix())
+        return found
+
+    def fps_defs() -> list[str]:
+        """扫 FPS_ALLOWED 定义（含换名复制检查的另一半）。"""
+        return scan_defs(FPS_DEF_RE)
+
+    def literal_copies() -> list[str]:
+        """扫完整允许集字面量；唯一来源文件除外。"""
+        return [p for p in scan_defs(FPS_LITERAL_RE) if p != FPS_SOURCE]
+
     base = load_fps_allowed(root)
     try:
         real_text = (root / FPS_SOURCE).read_text(encoding="utf-8")
@@ -579,6 +609,13 @@ def run_self_test(root: Path = ROOT) -> int:
             "未闭合应返回 None（fail-closed）",
         ),
         (
+            "single_source_no_repo_defs",
+            fps_defs() == [FPS_SOURCE]
+            and all(FPS_SOURCE in read_rel(rel) for rel in ("scripts/player/player.gd", "tests/anim_contract_test.gd"))
+            and literal_copies() == [],
+            f"defs={fps_defs()} literal={literal_copies()}",
+        ),
+        (
             "half_away_fps",
             quant_fps(6.0005) == 6.001
             and quant_fps(8.0004) == 8.0
@@ -603,7 +640,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="check_art_metrics.py",
         description="附录 B 十二项初值校准：量化项自动量测",
     )
-    p.add_argument("--self-test", dest="self_test", action="store_true", help="跑 6 例夹具自测（FPS 允许集解析与量化防假绿/假红）")
+    p.add_argument("--self-test", dest="self_test", action="store_true", help="跑 7 例夹具自测（FPS 允许集解析、单一来源与量化防假绿/假红）")
     p.add_argument("--root", default=str(ROOT), help="仓库根（默认脚本上一级）")
     p.add_argument("--json", action="store_true", help="输出 JSON")
     p.add_argument("--quiet", action="store_true", help="只报 FAIL/WARN 与汇总")

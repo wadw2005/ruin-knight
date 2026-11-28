@@ -13,7 +13,8 @@ extends Node
 const TABLE_PATH := "res://data/anim_table.tres"
 const OUT_DIR := "res://data/sprite_frames/"
 const WEAPON_PATH := "res://data/weapon_rusted_blade.tres"
-const FPS_ALLOWED: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0]
+## 帧率允许集唯一来源（BUG-112）：不再在这里保存字面量副本。
+const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
 ## 必须存在的层：防止表被清空 / 层被误删后测试假绿
 const KNOWN_LAYERS: Array[String] = [
 	"player/body", "player/weapon", "mossguard/body", "mossguard/weapon",
@@ -86,7 +87,7 @@ func _check_layer(key: String, entries: Array) -> void:
 		_check(count == entry.frames, "frame_count", "%s/%s got=%d want=%d" % [key, state, count, entry.frames])
 		var fps: float = frames.get_animation_speed(state)
 		_check(is_equal_approx(fps, entry.fps), "fps", "%s/%s got=%.2f want=%.2f" % [key, state, fps, entry.fps])
-		_check(FPS_ALLOWED.has(snappedf(fps, 0.001)), "fps_whitelist", "%s/%s fps=%.2f" % [key, state, fps])
+		_check(AnimConsts.FPS_ALLOWED.has(snappedf(fps, 0.001)), "fps_whitelist", "%s/%s fps=%.2f" % [key, state, fps])
 		_check(frames.get_animation_loop(state) == entry.loop, "loop", "%s/%s" % [key, state])
 		for i: int in range(count):
 			var tex: Texture2D = frames.get_frame_texture(state, i)
@@ -129,6 +130,10 @@ func _cross_check_weapon(table: Resource) -> void:
 				_check(entry.frames == step.body_frames, "aud01_frames", "%s anim=%d weapon=%d" % [
 					step.state_name, entry.frames, step.body_frames,
 				])
+				if step.body_strip != null and step.frame_size.x > 0:
+					_check(step.body_strip.get_width() % step.frame_size.x == 0, "aud01_width_divisible", "%s strip=%d frame=%d" % [
+						step.state_name, step.body_strip.get_width(), step.frame_size.x,
+					])
 				_check(is_equal_approx(entry.fps, step.body_fps), "aud01_fps", "%s anim=%.2f weapon=%.2f" % [
 					step.state_name, entry.fps, step.body_fps,
 				])

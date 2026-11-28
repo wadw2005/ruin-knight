@@ -11,9 +11,10 @@ extends RefCounted
 ## sub_resource 重新生成的随机 id（AtlasTexture_xxxx），语义等价、不被外部引用，属预期噪声。
 
 const AnimTableRes = preload("res://scripts/resources/anim_table.gd")
+## 帧率允许集唯一来源（BUG-112）：与运行时/合同测试/门禁共用 scripts/shared/anim_consts.gd。
+const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
 const TABLE_PATH := "res://data/anim_table.tres"
 const OUT_DIR := "res://data/sprite_frames/"
-const FPS_ALLOWED: Array[float] = [4.0, 6.0, 8.0, 10.0, 12.0]
 
 
 ## 生成全部 SpriteFrames。返回 { ok, files: {key: path}, counts: {key: anim数}, errors: [] }
@@ -90,7 +91,7 @@ func validate_table(table: Resource) -> Dictionary:
 				entry.state, entry.strip.get_height(), entry.frame_size.y,
 			])
 			continue
-		if not FPS_ALLOWED.has(snappedf(entry.fps, 0.001)):
+		if not AnimConsts.FPS_ALLOWED.has(snappedf(entry.fps, 0.001)):
 			errors.append("fps_not_allowed state=%s fps=%s" % [entry.state, entry.fps])
 			continue
 

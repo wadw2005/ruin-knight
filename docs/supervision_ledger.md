@@ -26,6 +26,9 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | E1-2026-11-28 | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」（实收 6 项）+ BUG-095 + BUG-110 / 111；衍生 112 / 113 发号 | 未开卡（用户 2026-11-28 派发 E1，修复窗口执行） | 修复窗口（E1） | 三条门禁脚本先红后绿；`--self-test` 5/19/6；基线绑定 `e6aa8f7` | 三绿；110/111 已修、095 移入已修；基线重绑 `49859ff`（529 指标不变）；112/113 已修 `72dadea`，基线 `e1e0385` 重采 | 签收（代码 `335c6ba` + `e6aa8f7` + `72dadea`，基线 `49859ff` + `e1e0385`；待用户复核 diff） | 2（BUG-112 / BUG-113） | 通过（`tools/` + 文档 + `data/` 采集，与在飞批次零重叠；112/113 后扩到 `scripts/` / `tests/`） | `out/handoff/E1-planA-report.md` / `E1-rework-2026-11-28-report.md` / `E1-BUG-112-113-report.md`；本行 + §2.2.8 / §2.2.9 |
 | E2-2026-11-28 | E2 美术生成器安全：BUG-042..052 剩余四项（recolor 双槽 / 编码无关 `--check`、compose 幂等、`hand_edits` 写前断言、`recover_ctex` 参数化） | 未开卡（用户 2026-11-28 派发） | 修复窗口（E2） | 四条改前红原文见报告 | 三绿；四脚本 `--self-test` / `--check` 全 exit 0；`assets/` 零改动 | 签收（`09a0b21`，4 文件 +284/−33） | 0 | 通过（仅 `tools/` 四个生成器，与在飞批次零重叠） | `out/handoff/E2-report.md` |
 | G7-2026-11-28 | 组 7：BUG-096 / 102 / 103 / 108 / 114 / 115（6 条） | 未开卡（用户 2026-11-28 派发） | 修复窗口（E1 续作） | 六条探针与 self-test 见报告 | 三绿；`compare_golden --self-test` 21/21；`run_checks --self-test` 5/5；重采 `77c2233` 后 19 场景 / 529 指标 | 签收（`e381ec0` 7 文件 +199/−30；基线 `77c2233`）；**批外遗留（2026-11-28 已完成）**：§2.3 编号对账（BUG-036 归 D 组，B-06..B-10 逐条结论）、bin 14 PNG 与 `junk.gd`/`.uid` 删除、`credits` 由 BUG-031 覆盖、`git archive` 冷启动 8 项静态 PASS + 冷色图集 OK（`out/handoff/E1-group7-leftovers-report.md`） | 0 | 通过（`tools/` + CI + 文档 + golden） | `out/handoff/E1-group7-report.md`、`out/handoff/E1-group7-leftovers-report.md` |
+| G8-2026-11-29 | 组 8 收尾复核回填：缺口表 3 行（G-05 / G-08 / G-09）、计划 2 处（对话 8 范围、§7-2 举例）、§9 2 行（计划稿寿命到复查点、编号复用触发条件）、§2.2 整表归档 | 未开卡（用户 2026-11-29 把组 8 报告交监管窗口） | 修复窗口（组 8 只读复核）+ 监管窗口回填（写域例外） | 报告：HEAD `e055b3d`、工作区空、代码/docs/tests 零改动；监管侧逐条复跑取证：`AudioStreamPlayer` 全在 `autoload/mcp_interaction_server.gd`（gameplay 0 处）、`scripts/levels/feel_test.gd:16-23` 共 8 个 `COLOR_*`、golden 里 `level_data_check` 有 13 条 rect 键、`docs/backlog.md:225` M3 未开始、`docs/history/` 原只有 2026-11-16 两件 | 三绿：`PASS: doc_refs 24 篇` / `PASS: 8 项检查通过；跳过 1 项（runtime_probes）` / `PASS: 19 个场景 / 529 个指标`；台账非空行 338 → 313（≤320） | 签收（回填完成，待用户复核 diff） | 0 | 通过（只碰 `docs/`；`tools/`、`tests/`、`assets/`、`data/` 零命中） | 本行 + `docs/bugs.md` §4 缺口表 / §9 寿命表 / §2.2 指针 + `docs/history/bugs-archive-2026-11-28.md`；彻底收口（按组把 §3 明细也迁档案）未做——§3 现状已是指向 2026-11-16 档案的指针，不阻塞上限 |
+
+> 组 8 报告里一处计数经监管复跑纠正：`AudioStreamPlayer` 实测 14 行（全在 `autoload/mcp_interaction_server.gd`），报告写 12；回填行因此不含命中数，只写落点（`docs/bugs.md` §9 的「引用行不写死行号与命中数」同理）。
 
 **C 批退回说明（2026-11-27，队长复核）**：11 条 BUG 的代码与 4 个探针场景已实修（证据在报告与 `6dfdd0e` / `a7b72a2` 两笔提交里），退回针对的是**交付物完整性**，不是代码质量——
 1. 台账未回填：交付时 §2.1 仍把 11 条列成未修（队长本次已补 `docs/bugs.md` §2.2 一行，见该节）。
@@ -184,6 +187,7 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 |---|---|---|---|
 | 2026-11-27 | 批量编辑 `docs/bugs.md` §2.1 时，用位置参数调用自写包装，第 4 个参数「标签」被当成正文传进替换文本 | 三处表格行被替换成 `§2.1-del-...` 占位串，粘在相邻行首；三绿全绿、无任何门禁报红，靠 `read` 回看才发现 | 策略 §13.13 三条（具名参数 / 改后读回并扫草稿标记 / numstat 对账）+ 单条 DoD 第 7 条；机器判据：`tools/check_doc_refs.py` 判据 8 + `--self-test` 5 例（2026-11-28 增，见 `docs/bugs.md` §9） |
 | 2026-11-27 | 把 `compare_golden` 的 PASS 当成「本 HEAD 无回归」 | 7 个场景 28 个键过期期间，三绿里的那一绿是假绿（BUG-104 的直接触发） | 策略 §4「快照型判据」五条 + §13.3 绿的语义标注 |
+| 2026-11-29 | 组 8 回填时先照复核报告誊写 G-05「`AudioStreamPlayer` 全仓 12 命中」 | 若直接落盘会把错计数写进台账（实测 14 行），正是 §1.2 根因②的再犯 | 回填前逐条复跑取证（策略 §13.5 第 1 步）；该类句子改「只写落点不写命中数」（条款已见 `docs/bugs.md` §9） |
 
 ---
 

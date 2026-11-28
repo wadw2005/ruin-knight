@@ -1,7 +1,7 @@
 # 现存 BUG 台账（RK-023 收口后）
 
 > 用途：新对话接手时逐条检查、修复。本文只登记事实与证据；修复方案是建议不是命令，动手前按宪法 §7 先给计划。
-> 初版 2026-11-15 22:50，基线 `5372ca8`。**2026-11-16 20:5x 压缩整理**：已修条目压成一行，详情逐字迁入 `docs/history/bugs-archive-2026-11-16.md`。逐批修订记录见该档案文件头与 git log。
+> 初版 2026-11-15 22:50，基线 `5372ca8`。**2026-11-16 20:5x 压缩整理**：已修条目压成一行，详情逐字迁入 `docs/history/bugs-archive-2026-11-16.md`；**2026-11-29** 为压回非空行上限，把 §2.2 已修总表整表迁入 `docs/history/bugs-archive-2026-11-28.md`。逐批修订记录见两档案文件头与 git log。
 > 编号约定：初版 `B-01..B-10` 保留为历史编号，现行统一 `BUG-001` 起；对照见 §2.3。
 > **本文的写法（2026-11-16 立；2026-11-27 放宽上限）**：一行一条；已修不展开（进档案）；未修 ≤30 行；正文 ≤320 行（不含空行），超出先归档；新增机制必须登记 §9（阶段 + 寿命 + 淘汰条件）。
 
@@ -56,32 +56,7 @@
 
 ### 2.2 已修（详情在档案，本节不展开）
 
-| ID | 内容 | 提交 | 详情 |
-|---|---|---|---|
-| BUG-001..003, 005..013 | A 组门禁可信化（M2/M3 缺图即 FAIL、M10/M11 真判据、CI 全量、空集拦截、M5 按尺寸、`run_checks` 三态、生成器默认 dry-run、Q12 真分子、Q7 名单、日志格式、`SCAN_DIRS`、`tools.md` 口径） | `cbc522f` | 档案 §3.1 |
-| BUG-031..036 | D 组文档对账（credits 已入库/未入库口径、`tools.md` 34 个全登记、audit 勘误 E1/E2、`verify_scene` 重写、backlog 58 项与 v1.20、GDD 行号 +10） | `c2110d5` | 档案 §3.6 |
-| BUG-053..060 | A 组衍生（053/059 = 初判纠错；054 签核凭据、055 BLOCKED、056/057 勘误、058 版本、060 M12 证据路径） | `cbc522f` | 档案 §3.3 |
-| BUG-072..075 | 门禁尾巴（backlog dry-run 两条命令、`--fast` 友好提示、constitution 9 项口令、`check_imports` 双向配对） | `cbc522f` | 档案 §3.3 |
-| BUG-077..079, 086 | D 组衍生（3 处表格竖线转义、`§2.1`→`§2.4`、10 个 = 自动 8 + 护栏 2、字模字符集竖线） | `c2110d5` / `5c9ad69` | 档案 §3.6b |
-| BUG-080..082, 084 | G 组（`PROP_Z=-1` 道具 z 序、通关即锁 + `Settlement` 结算 + 掉出界 `_keep_in_arena()`、`jump_meter` 注释、`[level] respawn`） | `5c9ad69` | 档案 §3.10 |
-| BUG-004, 014..022, 085 | B 组数据契约（默认值清零 + `## @required` 契约 + 14 个 tuning 值/6+6 色/5 段/6 props 落盘 + 删快照 + Boss 16 条入 `anim_table` + `test_room` 读 layout 且坑改真坑 + 新增 `check_data_contract.py` 门禁） | `1b40afa` | 本文 §3.4 |
-| BUG-097 | B 组补证 B-2a：`check_data_contract.py` 增 `--self-test`（7 例 `tempfile` fixture：S0 合法仓必绿、S1/S2/S3/S5 必红、S4 空目录 exit 2、S6 注释句里的 `@required` 不算标记）+ 台账命令块 + §9 寿命更新 | `8b533d5` | 档案 §3.15 |
-| BUG-099 | B 组补证 B-2b：三个运行时探针固化成 `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn`（P1 检查点 light fps 守护 / P2 `test_room` 真坑 / P3 sprite_frames parity），12 项断言（BUG-100 后扩到 18）+ 三例反向注入 | `8b533d5` | 档案 §3.12 |
-| BUG-098 | B 组补证 B-2c：档案 §3.11 原本只有「事实/修法/验收」，缺三类断言（正向/反向/引用）；`docs/fix_plan_all_bugs.md` §2 待修条数写 32（实测 24）、§3 对话 1 行未标 ✅ 与实际文件数 | `8b533d5` | 档案 §3.11 |
-| BUG-100 | B 组衍生：坑是 `kind` 的一个值（`"pit"`），只有 `test_room` 认它，`graybox_level` 对所有 kind 无条件建碰撞 → 把 pit 写进任何 graybox 关卡就复刻 BUG-085；`debug_pit`/`debug_backdrop` 被门禁要求必填却只有 `test_room` 读 | `00f5d8d` | 档案 §3.13 |
-| BUG-101 | 判据 B 用整行子串 `"@required" in 注释行` 判定必填标记 → 在注释里写「本字段不标 @required」就让 18 个段块报缺字段 `hole`（文档措辞能改坏门禁） | `d2c3a01` | 档案 §3.14 |
-| BUG-042..052 | E 工具剩余：E1 `335c6ba` / `e6aa8f7` 收口门禁语义、生成器口径与仓库残留；E2 `09a0b21` 关闭 `recolor_tiles` 双槽（`ALLOWED_COLLAPSES` fail-closed、`--check` 改解码 RGBA 比较 `size`/`tobytes`）、`compose_bg_mid` 底板改 `build_bg_mid.build()` 现算 + `--check`、`hand_edits` 写前 `validate_ops`、`recover_ctex` 参数化 + `--self-test` | `335c6ba` / `e6aa8f7` / `09a0b21` | 本文 §3.7 |
-| BUG-096, 102, 103, 108, 114, 115 | 组 7 六条：CI 注释改「8 项静态 + runtime_probes」并显式 `--skip-runtime`；`run_checks` 加 `--require-godot` 与 `user://` 写入失败的 `BLOCKED reason=user_write_denied`；`check_constitution` 删 `TUNING_SAVE` 白名单、改 snake_case 时间戳判据；golden 比对查未提交工作树（`--self-test` 21 例）；`sprite_frames` 写盘分支限域复测（8 个 `.tres`、`uid=` 52 行不变、SHA256 复原） | `e381ec0` | 本文 §3.7 |
-| BUG-023..030, 083, 088, 089 | C 组运行时与 UI（检查点重生点初始化 / 面板空指针 / 武器层朝向 / 相机缺省改 0 / `zone_exited` 清零 / overlay 退场 / 检查点保序 / 测试数值改读 `data/` 且物理帧不 `free` / 相机先加抖动再取整 / 面板字段与布局 / 保存改写 `user://tuning/`） | `6dfdd0e` / `a7b72a2` | 提交 + 本文 §3.5（验收原文留档 `out/handoff/C-batch-report.md`，未入库） |
-| BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，受监视路径脏即拒写；比对时 `captured_commit..HEAD` 出现受监视路径改动或缺字段 → `[stale]` exit 2（口径 2026-11-28 收窄为显式受监视路径，见 `docs/fix_strategy.md` §4 与 §12 第 11 条）；`--self-test` 13 例（含 `.uid` 必判过期；BUG-106 后扩到 16 例、E1 后 19 例、组 7 BUG-114 后 21 例）；重采 516 → 528 | `0b3c6c8` / `df0e0b4` / `b642406` | 本文 §3.8 |
-| BUG-105 | `checkpoint_keep` 日志行加非数值判别键 `state=kept`，与 `goal_reached` 分属不同行标识 → 该行标识下的 `x`（goal 3150）恢复比对（改前它与 goal 撞标识、降级为 variable，断言静默失效） | `9b11c7a` | 本文 §3.8 |
-| BUG-076, 087, 106, 107 | F 批测试判据与工具（FPS 双层阈值 / `feel_test` 坑底只画不建 / golden 行标识 allowlist + 消失成因 / 相机 ready 移到注入后）；golden 528 → 529 | `a8b3404` / `c3bc1de` | 本文 §3.8（验收原文 `out/handoff/F-batch-report.md`，未入库） |
-| BUG-109 | 仓库卫生：`assets/sprites/boss/.gitkeep` 是旧路径空占位（0 B，Boss 素材实际在 `assets/sprites/enemies/boss/`）→ 用户授权后 `git rm` 该文件并删空目录；未改任何 PNG / `.import` / md5 | `b2bdcfb` | 本文 §3.7 |
-| BUG-095 | 豁免表反向判据：`check_doc_refs.py` 删 `is_allowed()`，改 `match_allow()` 返回命中条目 + `used_allow` 逐条记账；遍历后 `allow - used_allow` 非空即指名红（exit 1），`--self-test` 4 → 5 例（新增「过期豁免必红」） | `e6aa8f7` | 本文 §3.7 + `docs/fix_strategy.md` §7.2.1 |
-| BUG-110 | golden `--accept-disappeared` 场景粒度：支持场景限定键（`<scene>` + `<metric>=<cause>`，两者用竖线连接），同一指标可跨场景各记成因；旧 `<metric>=<cause>` 仅在「该指标只对应一个场景」时放行，多场景仍要求场景限定；`--self-test` 16 → 19 例（本条 +2，BUG-111 +1） | `e6aa8f7` | 本文 §3.7 + `tools/compare_golden.py` 用法行 |
-| BUG-111 | 二次 `--write` 元数据：`capture_metadata(root, ignore=…)` 在算 `captured_dirty` 前排除基线目标路径；`--self-test` 增 `second_write_ignores_baseline`（两次写均 `captured_dirty=[]`） | `e6aa8f7` | 本文 §3.7 |
-| BUG-112 | E1 衍生：FPS 允许集在运行时/合同测试仍有字面量副本。已把允许集下沉 `scripts/shared/anim_consts.gd:8`（唯一源），`scripts/player/player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(...)`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE`（换名复制也拦），`--self-test` 7/7 | `72dadea` | 本文 §3.7 |
-| BUG-113 | E1 衍生：运行时武器条带宽缺整除判据。`scripts/player/player.gd:124-127` 在整数除法前判余数并 `push_error("[weapon] body_width_not_divisible …")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言；32/31 探针现出 3 条错误 | `72dadea` | 本文 §3.7 |
+> 原表（24 行已修条目）整表迁入 `docs/history/bugs-archive-2026-11-28.md` §2.2，行序不变、内容不改；本节只留指针以满足台账非空行上限。
 
 ### 2.3 初版编号对照（2026-11-28 对账）
 
@@ -348,11 +323,11 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 | G-02 | L2 不可玩 | `scenes/levels/l2_temple.tscn` 只有 `TileMapLayer`（冷色 TileSet），无玩家/背景/脚本/终点 | M4 关卡任务 |
 | G-03 | 60 FPS 只覆盖 L1 | 证据为 L1 全正式素材窗口实测；L2/Boss 无内容化压测 | 关卡建立后补测 |
 | G-04 | ~~204 处人工签核无逐项签字~~ | **2026-11-15 已整体签收**（用户裁定 `Q5=A`），凭据 `tools/human_signoff.txt`，`docs/rk023_audit.md` §2.3 已填 | 已闭合 |
-| G-05 | 无音频 | `assets/audio/{music,sfx}` 只有 `.gitkeep`；`AudioStreamPlayer` 命中 0 处 | M3 之后 |
+| G-05 | 无音频 | `assets/audio/{music,sfx}` 只有 `.gitkeep`；`AudioStreamPlayer*` 在 gameplay 代码 0 处（仅 `autoload/mcp_interaction_server.gd` 工具桥引用） | M3 之后 |
 | G-06 | 苔鸦 telegraph 首帧多停 1 tick（M10） | `data/anim_table.tres` 已记 `frames=3 / fps=8.0 / note 首帧多停`；`scripts/` 无落点 → M10 现为 BLOCKED | RK-022 二期 |
 | G-07 | 灰盒模式道具是纯色块 | `art_skin=false` 时 checkpoint/goal/stele 画 Polygon2D；`art_skin=true` 才贴图 | 设计如此 |
-| G-09 | 关卡数据 dump 不认 `hole` | `tools/level_data_check.gd:54` 只打印 `seg.kind`，不含 `level_segment.hole`；L1 将来若出现坑段，`level_data_check` 的 golden 指标不会变（BUG-100 的判据盲区，运行时侧已由 P4 兜住） | 下次动 dump 或 M4 关卡任务时补 |
-| G-08 | 数据契约判据只覆盖「资源脚本」 | `check_data_contract.py` 判据 A 只扫 `scripts/resources/*.gd`；`feel_test.gd` 的 `GROUND_TOP=160`/`TILE`/4 个 `COLOR_*` 这类**关卡布局常量**仍写死在脚本里，不被判据覆盖 | 关卡布局常量是否也要外置，等 M4 关卡任务时裁定 |
+| G-09 | 关卡数据 dump 不认 `hole` | `tools/level_data_check.gd:54` 只打印 `seg.kind`，不含 `level_segment.hole`；现有段改 `hole=true` 时 golden 的 rect 指标不变，但新增坑段会新增 rect 指标（`compare_golden` 只计「新增指标」不判红；BUG-100 的判据盲区，运行时侧已由 P4 兜住） | 下次动 dump 或 M4 关卡任务时补 |
+| G-08 | 数据契约判据只覆盖「资源脚本」 | `check_data_contract.py` 判据 A 只扫 `scripts/resources/*.gd`；`feel_test.gd` 的 `GROUND_TOP=160`/`TILE`/8 个 `COLOR_*`（:16-23）这类**关卡布局常量**仍写死在脚本里，不被判据覆盖 | 关卡布局常量是否也要外置，等 M4 关卡任务时裁定 |
 
 
 ---
@@ -490,6 +465,6 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | 本台账 §3.6 修复纪律 + §9 寿命表 | 护栏 / 压缩 | 防「改 A 忘同步 B」与台账膨胀 | 永久 | 纪律条目超 10 条时合并同类 |
 | `docs/history/handoff_retired_2026-11-16.md` + 交接稿退役策略 | 压缩（本批） | 把「交付即过期」的开工交接稿移出活文档面（12 篇 / 2209 行），只留批次 / 行数 / 去向；原文用 `git show <退役前提交>:<原路径>` 取回 | 永久 | 新交接稿交付后同批登记并退役；索引只写去向，不复制会过期的数字口径 |
 | `docs/derived_bugs.md` | 压缩（本批） | 修复期派生 / 暴露 / 误判 BUG 总账：阶段 + 事实 + 根因 + 预防 + 密度 | 永久（只追加） | 新批次按 §0 一览加一行；历史阶段小节不改；台账 §2.1 仍是状态权威 |
-| `docs/fix_plan_b_group.md` / `docs/fix_plan_all_bugs.md` | 计划（本批） | 逐组施工计划 + 对话切分（字段映射表、验收口径、红线引用） | `临时:各组落地后转存档` | B 组已落地 → 已标「方案存档」；其余组落地后同批标注，全部完成后移入 `docs/history/` |
-| 编号复用约定（§2.3 一句 + 派生总账 §5.1 对照表） | 压缩（本批） | 防「087/089/090..094」在回档前后含义混淆；引用旧编号必须带阶段 | 永久 | 台账最高号变成 095 起后可删对照表，只留「不得复活已丢弃编号」一句 |
+| `docs/fix_plan_b_group.md` / `docs/fix_plan_all_bugs.md` | 计划（本批） | 逐组施工计划 + 对话切分（字段映射表、验收口径、红线引用） | `临时:各组落地后转存档` | **2026-11-28 已到复查点**：组 1–7 已落地，`docs/fix_plan_b_group.md` 已标方案存档；组 8 收尾完成后把 `docs/fix_plan_all_bugs.md` 移入 `docs/history/` |
+| 编号复用约定（§2.3 一句 + 派生总账 §5.1 对照表） | 压缩（本批） | 防「087/089/090..094」在回档前后含义混淆；引用旧编号必须带阶段 | 永久 | 2026-11-28 触发条件已满足（最高号 ≥095）：可删 `docs/derived_bugs.md` §5.1 对照表、只留「不得复活已丢弃编号」一句；删表须同改 `docs/bugs.md` §2.3 的指针，不删不算违规（2026-11-29 组 8 复核未删） |
 | 已修小节的「正向 / 反向 / 引用」三行断言（`docs/history/bugs-archive-*.md` + `docs/bugs.md` §3.4b） | B 组补证 B-2c | 每个已修批次在档案小节里贴一条可复跑的正向、一条必红的反向、一条引用落点，复跑时逐条对照 | 永久 | 新增已修批次必须三行齐全；缺行视为回填未完成（`fix_strategy` H1）；「引用」行只写落点、**禁写死行号与命中数**（它们随每次编辑漂移，复核一律跑 `git grep`） |

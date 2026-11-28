@@ -8,7 +8,7 @@ blending, alpha copied byte for byte (must stay 0/255), every output colour must
 exist in docs/palette/endesga-32.hex.
 
     py -3.12 tools/recolor_tiles.py            # regenerate the cold twins
-    py -3.12 tools/recolor_tiles.py --check    # compare with disk, no write
+    py -3.12 tools/recolor_tiles.py --check    # compare decoded pixels with disk, no write
 
 Exit codes: 0 = ok / no drift; 1 = drift; 2 = argument or rule error.
 """
@@ -42,6 +42,14 @@ SLOT_MAP = {
     (0xEA, 0xD4, 0xAA): (0xC0, 0xCB, 0xDC),
 }
 
+# v1 deliberately collapses the two warm top-face highlights onto one cold
+# highlight (art_source/prompts/temple_tiles_cold_palette.md:34-36, user pick).
+# Keep that trade-off explicit: a *new* accidental collision must fail instead
+# of silently producing an atlas with one fewer colour.
+ALLOWED_COLLAPSES = {
+    ((0xE8, 0xB7, 0x96), (0xEA, 0xD4, 0xAA)): "v1: both top-face highlights -> #c0cbdc",
+}
+
 EXIT_OK, EXIT_FAIL, EXIT_ARGS = 0, 1, 2
 
 
@@ -51,6 +59,24 @@ class RecolorError(Exception):
 
 def hex_colors(colors):
     return " ".join("#%02x%02x%02x" % c for c in colors)
+
+
+def collapsed_slots():
+    """Return {target: (sorted source colours)} for every shared cold slot."""
+    by_target = {}
+    for src, dst in SLOT_MAP.items():
+        by_target.setdefault(dst, []).append(src)
+    return {dst: tuple(sorted(srcs)) for dst, srcs in by_target.items() if len(srcs) > 1}
+
+
+def validate_slot_map():
+    """Fail on a slot collapse that was not explicitly accepted in v1."""
+    for dst, srcs in collapsed_slots().items():
+        if srcs not in ALLOWED_COLLAPSES:
+            raise RecolorError(
+                "unexpected slot collapse: %s -> %s (add ALLOWED_COLLAPSES entry only after a visual decision)"
+                % (hex_colors(srcs), "#%02x%02x%02x" % dst)
+            )
 
 
 def load_palette(root):
@@ -72,14 +98,11 @@ def md5_bytes(data):
     return hashlib.md5(data).hexdigest()
 
 
-def md5_file(path):
-    return md5_bytes(path.read_bytes())
-
-
 def compute(src, palette):
     """Recolor in memory. Returns (png_bytes, stats)."""
     from PIL import Image
 
+    validate_slot_map()
     img = Image.open(src)
     if img.mode != "RGBA":
         img = img.convert("RGBA")
@@ -111,6 +134,9 @@ def compute(src, palette):
     data = buf.getvalue()
     return data, {
         "size": "%dx%d" % (w, h),
+        "width": w,
+        "height": h,
+        "pixels": img.tobytes(),
         "colors_before": len(before),
         "colors_after": len(after),
         "changed": changed,
@@ -178,12 +204,40 @@ def cold_tileset_text(root):
             root_uid = m.group(0).split('"')[1]
     return re.sub(r'uid="uid://[^"]+"', 'uid="%s"' % root_uid, text, count=1)
 
+def _self_test() -> int:
+    """Permanent probe: v1 collapse is explicit; a new collision is rejected."""
+    failures = []
+    expected = {(0xC0, 0xCB, 0xDC): ((0xE8, 0xB7, 0x96), (0xEA, 0xD4, 0xAA))}
+    got = collapsed_slots()
+    if got != expected:
+        failures.append("collapsed_slots=%r" % (got,))
+    old = dict(SLOT_MAP)
+    SLOT_MAP[(0x26, 0x2B, 0x44)] = (0xC0, 0xCB, 0xDC)
+    try:
+        validate_slot_map()
+    except RecolorError:
+        pass
+    else:
+        failures.append("new collision accepted")
+    finally:
+        SLOT_MAP.clear()
+        SLOT_MAP.update(old)
+    if failures:
+        print("[recolor] self-test FAIL: %s" % "; ".join(failures))
+        return EXIT_FAIL
+    print("[recolor] self-test PASS: allowed_collapse=1 new_collision_rejected=1")
+    return EXIT_OK
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="derive cold temple tiles from the warm originals (0 gen)")
     ap.add_argument("--check", action="store_true", help="compare with disk, never write")
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--tileset", action="store_true", help="also derive assets/tiles/temple/temple_cold_tileset.tres")
+    ap.add_argument("--self-test", action="store_true", help="run the slot-collapse protection probe")
     args = ap.parse_args(argv)
+    if args.self_test:
+        return _self_test()
     root = Path(args.root).resolve()
     try:
         palette = load_palette(root)
@@ -196,8 +250,15 @@ def main(argv=None):
                 raise RecolorError("missing source: %s" % src_name)
             data, st = compute(src, palette)
             if args.check:
-                on_disk = md5_file(dst) if dst.is_file() else ""
-                ok = on_disk == st["md5"]
+                ok = False
+                if dst.is_file():
+                    from PIL import Image
+                    try:
+                        with Image.open(dst) as on_disk:
+                            disk = on_disk.convert("RGBA")
+                        ok = disk.size == (st["width"], st["height"]) and disk.tobytes() == st["pixels"]
+                    except OSError:
+                        ok = False  # unreadable/corrupt output is drift, not a crash
                 drift += 0 if ok else 1
                 print("%-40s %-42s %-8s %6d %8d  %s  %s" % (src_name, dst_name, st["size"], st["colors_after"], st["changed"], st["md5"], "OK" if ok else "DRIFT"))
                 continue

@@ -3,8 +3,13 @@
 本脚本只做确定性合成：最近邻缩放（保持色板与 alpha 二值）+ 整数坐标摆放
 + 越过 320 的件在 x-320 处再画一次（wrap-around），保证水平首尾相接无缝。
 
+底板由 build_bg_mid.build() 现算，不再读已入库成品；旗杆与 finalize_l1 的定稿步骤
+同源（同一 banner_bbox / flag_pole 调用），所以重跑结果只取决于源件与代码，
+与上一次写出的 PNG 无关。
+
 用法：
-    python tools/bg_gen/compose_bg_mid.py
+    python tools/bg_gen/compose_bg_mid.py                  # 写默认输出
+    python tools/bg_gen/compose_bg_mid.py --check          # 只比对，不写
 """
 
 from __future__ import annotations
@@ -15,9 +20,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import build_bg_mid
+import finalize_l1 as F
+import bg_tools as T
+
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "art_source" / "backgrounds" / "l1_temple"
 OUT = ROOT / "assets" / "backgrounds" / "l1_temple" / "bg_l1_mid_320x180.png"
+REFERENCE = OUT
 
 W, H = 320, 180
 GROUND = 148
@@ -117,8 +127,9 @@ def blit_wrap(dst: np.ndarray, src: np.ndarray, x: int, y: int) -> None:
 
 
 def build() -> tuple[np.ndarray, list[str]]:
-    plate = Image.open(OUT).convert("RGBA")
-    canvas = np.array(plate)
+    # 旧版在这里 Image.open(OUT)：第二次重跑会把上一次的成品（含旧件/旧手改）
+    # 当底板，改动件后旧的像素仍留在底下。底板必须是纯程序化结果。
+    canvas = build_bg_mid.build()
     used: list[str] = []
     for name, x, target_h, fade in PIECES:
         path = resolve(name)
@@ -130,6 +141,10 @@ def build() -> tuple[np.ndarray, list[str]]:
             y = GROUND - arr.shape[0]
         blit_wrap(canvas, arr, x, y)
         used.append(f"{path.name} -> {arr.shape[1]}x{arr.shape[0]} @ ({x},{y})")
+    # 旗杆属于中层定稿的一部分（finalize_l1.py 原先在写盘前补），
+    # 这里用同一组 banner_bbox / flag_pole 让 compose 单独重跑也能复现入库图。
+    bx0, _by0, bx1, by1 = F.banner_bbox(canvas)
+    T.flag_pole(canvas, (bx0 + bx1) // 2, by1, GROUND, F.SLATE, F.STEEL, F.NAVY, F.INK, F.MOSSD, F.MOSS, stub_rows=7)
     return canvas, used
 
 
@@ -137,11 +152,23 @@ def main(argv: list[str] | None = None) -> int:
     global OUT
     ap = argparse.ArgumentParser(description="合成 L1 中层背景")
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--check", action="store_true", help="与 --reference 比对像素，不写盘")
+    ap.add_argument("--reference", default=str(REFERENCE), help="--check 的参照 PNG")
     ap.add_argument("--preview", action="store_true")
     args = ap.parse_args(argv)
     OUT = Path(args.out)
 
     canvas, used = build()
+    if args.check:
+        try:
+            ref = np.array(Image.open(args.reference).convert("RGBA"))
+        except OSError as exc:
+            print(f"[compose-mid] check reference={args.reference} unreadable: {exc} -> FAIL")
+            return 1
+        ok = ref.shape == canvas.shape and np.array_equal(ref, canvas)
+        diff = int(np.any(ref != canvas, axis=2).sum()) if ref.shape == canvas.shape else -1
+        print(f"[compose-mid] check reference={args.reference} diff_px={diff} -> {'PASS' if ok else 'FAIL'}")
+        return 0 if ok else 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(canvas, "RGBA").save(OUT)
 

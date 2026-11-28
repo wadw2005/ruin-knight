@@ -160,6 +160,20 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 - 判定：②+④；P3；潜伏。
 - 处置：已落地（`72dadea`）——`player.gd:124-127` 在除法前判余数并 `push_error body_width_not_divisible`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible`；32/31 探针现出 3 条错误。
 
+#### 2.2.10 BUG-114（组 7，2026-11-28 发号，未修）：golden 不查未提交工作树
+
+- 证据：`out/handoff/derived/BUG-0NN-待编号-golden-worktree.md`（含 E1 R1 的 `git status` 与 `PASS: 19 个场景 / 529 个指标` 原文）。
+- 判定：④（判据只覆盖「已提交历史」，漏「采集后到提交前」）；P2；对「改代码先看 golden」的工作流是 fail-open。
+- 处置：归组 7；修法 = `source_problems()` 加一次 `dirty_paths(root)` + `affects_output()` 过滤，`--self-test` 19 → 21；细则 `docs/bugs.md` §3.7。
+- 为什么策略没拦住：BUG-104 落地时 §4 只写「`captured_commit..HEAD` 不得有受监视路径」，按文字实现不算违约 → 属策略缺口，已回填 §4 第 6 条。
+
+#### 2.2.11 BUG-115（组 7，2026-11-28 发号，未修）：`sprite_frames` 写盘分支重构后未复测
+
+- 证据：E1 `335c6ba` 对 `build()` 写盘循环的整体重排（`validate_table()` 先行、`counts` 改由它提供）；`tools/build_sprite_frames_runner.gd:8` 自承「本场景的 `RK_BUILD_WRITE=1` 未单独实测」；`out/handoff/E1-BUG-112-113-report.md` §8 第 6 项。
+- 判定：④（判据只覆盖默认 dry-run 路径）；P4；风险集中在「重建 SpriteFrames」时半写或丢 uid。
+- 处置：归组 7；用 `out/` 临时目录复测同一 `build()` 写盘路径（复制 8 个 `.tres` → 两次 write → `uid=` 52 行不变、diff 只允许 `sub_resource` 随机 id、`git status` 的 `data/` 零命中）；场景入口的 env 分支**判为不复测**，理由与升级条件写在 `docs/bugs.md` §3.7。
+- 为什么不并入组 4（美术生成器）：该分支写的是 `data/*.tres`，与 E2 的「生成器写 assets/」不同写域；组 7 已有 `tools/` 判据口径的上下文，且本项不需要改运行时。
+
 ### 2.3 监管者自身失误登记（2026-11-27 增）
 
 只记队长自己的失误（成员违规走 §2.2 上报单）。四列：日期 / 失误 / 后果 / 已加的防复发条款。

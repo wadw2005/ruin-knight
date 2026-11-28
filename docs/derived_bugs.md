@@ -207,12 +207,16 @@
 | BUG-111 | P3 | 二次 `--write` 把基线自身算进 `captured_dirty`，元数据误报来源脏 | ① 改一处引用没跟（基线目标路径未从脏集合排除） | **工具债**（F-D02，F 批验收衍生） | 已修 `e6aa8f7`：`capture_metadata(root, ignore=baseline)`；`second_write_ignores_baseline`；`docs/bugs.md` §3.7 |
 | BUG-112 | P3 | 修前：`FPS_ALLOWED` 在 `scripts/player/player.gd:143` 与 `tests/anim_contract_test.gd:16` 各有一份字面量副本；builder 改 const 后运行时与合同测试仍按旧集合判定 | ② 同一事实写多处 + ④ 判据只覆盖一部分 | **衍生**（E1 收窄 tools 侧单一源时暴露） | 已修（`72dadea`）：允许集下沉 `scripts/shared/anim_consts.gd:8`，`player.gd:150` / `tests/anim_contract_test.gd:90` / `builder:94` 同源；`check_art_metrics --self-test` 7/7；`docs/bugs.md` §3.7 |
 | BUG-113 | P3 | `scripts/player/player.gd:121` 用条带宽整数除法推帧数，:122 只校验等值、无整除判据；32/31、48/47、126/64 均放行 | ② 同一判据写多处 + ④ 判据只覆盖一部分 | **衍生**（E1 D3 抽 `validate_table()` 后全仓复核暴露） | 已修（`72dadea`）：`player.gd:124-127` 判余数并 `push_error`，`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible`；`docs/bugs.md` §3.7 |
+| BUG-114 | P2 | `compare_golden` 的 `source_problems()` 只查 `captured_dirty` 与 `captured_commit..HEAD`，不查当前工作树：采集干净后、提交前改受监视 `.gd` 且不提交，PASS 仍成立 | ④ 判据只覆盖「已提交历史」，漏「采集后到提交前」 | **派生**（BUG-104 判据的时间窗缺口；E1 R1 发现） | 在库未修：`docs/bugs.md` §3.7；组 7 |
+| BUG-115 | P4 | E1 `335c6ba` 重构 `build()` 写盘循环后，场景入口 `RK_BUILD_WRITE=1` 未复测（`--script` 写盘已实测 ok=true files=8） | ④ 判据只覆盖默认 dry-run 路径 | **暴露**（E1 自查记录、当时未编号） | 在库未修：`docs/bugs.md` §3.7；组 7 |
 
 > 2026-11-28 监管窗口另发两号，**已计入 §0**（合计 45 → 47、在库 33 → 35、性质 28/14/2；按用户 2026-11-28 裁定不再挂账）：BUG-108（沙箱内 `RK_GODOT` 假红，性质=暴露，根因④，属验收环境问题）与 BUG-109（`assets/sprites/boss/.gitkeep` 旧路径占位，性质=暴露，根因①，属仓库卫生）。明细见 `docs/bugs.md` §3.7，本节不再重复。
 
 > 2026-11-28 另把 F 批两条工具债发号为 **BUG-110 / BUG-111**（归 E1），按「工具债」单列，**不并入 §0 的 47 条**；两条已于 `e6aa8f7` 修复（场景限定 accept / 基线排除），详见 §5g 与 `docs/bugs.md` §3.7。
 
 > 2026-11-28 晚补发 **BUG-112 / BUG-113**（E1 衍生，组 3，工具/运行时判据债），与 110/111 一样按「工具债」单列，是否计入 §0 的 47 条由监管窗口定。两条均已修 `72dadea`；基线重采 `e1e0385` 后签收。
+
+> 2026-11-28 再补发 **BUG-114 / BUG-115**（组 7：golden 工作树盲区、写盘分支重构后复测），与 110..113 一样按工具债单列、**不计入 47 条**，两条均未修，细则见 `docs/bugs.md` §3.7。
 
 **E1 收口后的工具/运行时判据债（BUG-110/111/112/113 均已修，112/113 已修 `72dadea`；仍按工具债单列，不计入 47 条 BUG 总数）**：`BUG-110`（场景限定 accept，已修 `e6aa8f7`）、`BUG-111`（基线自身排除，已修 `e6aa8f7`）、`BUG-112`（`FPS_ALLOWED` 运行时/合同测试副本，已修 `72dadea`：`anim_consts.gd:8` 单一源）、`BUG-113`（武器条带宽未校验整除，已修 `72dadea`：`player.gd:124-127` + `tests:134`）。四条都不改像素资产与 golden；110/111 登记在 `docs/supervision_ledger.md` §2.2.6 / §2.2.7，112/113 在 §2.2.8 / §2.2.9。
 

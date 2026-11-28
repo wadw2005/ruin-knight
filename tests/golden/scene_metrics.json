@@ -1,6 +1,6 @@
 {
-  "captured_at": "2026-11-28T22:40:44+08:00",
-  "captured_commit": "7c23c4ef81fe62038fb25d880e20f71993eae6ba",
+  "captured_at": "2026-11-28T23:13:38+08:00",
+  "captured_commit": "95c362ee1ce8e37c2365f1b148fb23d3e0c406e1",
   "captured_dirty": [],
   "note": "由 tools/compare_golden.py --write 生成；带 captured_commit 供新鲜度判定",
   "scenes": {

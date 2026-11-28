@@ -485,34 +485,37 @@ golden：`feel_test` 改后重采应与基线一致（普通跑不掉坑，指�
 收工必须给两句原文：`--write` 打印的「场景数 / 指标数」，以及随后一次默认比对（不带额外参数）的输出行
 （基线入库后 HEAD 前进，按 §4 第 4 条仍应判「当前」；判成过期就说明第 3 条写错了）。
 
-### 7.2 对话 3：E1 补漏（BUG-042..052 的门禁部分 + BUG-095）——12 个受管文件
+### 7.2 对话 3：E1 补漏（BUG-042..052 的门禁部分 + BUG-095 + BUG-110/111）——已落地 `335c6ba` + `e6aa8f7`（基线 `49859ff`）
+
+> 2026-11-28 收口：D1–D4 五文件 `335c6ba`（5 files +202/−41），计划 A 四条门禁 `e6aa8f7`（4 files +178/−58）；
+> golden 指标数不变，重采仅把 `captured_commit` 绑定到 `e6aa8f7`（`49859ff`）。本节保留原计划文字，落地差异见 §7.2.4。
 
 #### 7.2.1 BUG-095：豁免表没有反向判据（fail-open）
 
 事实（`tools/check_doc_refs.py`）：
 
 - `read_allow()`（`:72-81`）只把非 `#` 行收进集合；
-- `is_allowed()`（`:84-87`）只做成员判断，**没有「豁免必须命中」的反向检查**；
+- `is_allowed()` 当时只做成员判断，**没有「豁免必须命中」的反向检查**（现已删除，改 `match_allow()` 返回命中条目 + `used_allow` 记账）；
 - 后果：一条豁免过期（指向已恢复的路径 / 已存在的脚本）后永远没人发现，白名单只增不减；
 - 同仓已有正例：`tools/check_data_contract.py:292-293` 的 `allow - hit_allow` 反向判据；
 - 2026-11-16 实测：真实仓全部豁免都命中（加反向判据零红），所以这条是「补判据」不是「救火」。
 
-修法：
+修法（已按 A 案落地 `e6aa8f7`）：
 
-1. 在三个 `is_allowed()` 调用点记录命中（脚本 / 参数 / 路径各一组，或包一层 `use_allow()` 统一记账）；
-2. 遍历结束后 `for token in sorted(allow - hits): report(f"豁免条目 {token} 未命中任何引用（白名单不许烂）")`；
-   措辞与 `check_data_contract.py` 的同类消息保持一致；
-3. 顺带修计数口径：`checked_flags += 1` 现在只在「参数不在 known」分支执行，打印的「参数 N」实为未命中数；
-   改为每次识别到参数就 +1（真实参数引用数），输出文案不变、只让数字说真话；
+1. `is_allowed()` 删除；`match_allow(token)` 返回命中的条目、`used_allow` 逐条记账（脚本 / 参数 / 路径三处调用点各自传集合）；
+2. 遍历结束后 `for token in sorted(allow - used_allow): report(f"豁免条目 {token} 未命中任何引用（白名单不许烂）")`；真实仓 23 篇 PASS；
+3. 计数口径已改为每次识别到参数就 `checked_flags += 1`（真实参数引用数），输出文案不变；
 4. 不新增 `run_checks` 项（项数口径不动）。
 
-探针（三例，落成 `--self-test`）：
+探针（实交 5 例，落成 `--self-test`；判据 8 与豁免反向判据共用同一套 fixture）：
 
-| # | fixture | 现行 | 改后 |
+| # | fixture | 改前 | 改后 |
 |---|---|---|---|
-| S1 | 合法仓副本（docs 引用真实脚本/路径，allow 命中） | exit 0 | exit 0 |
-| S2 | 过期豁免（allow 里写一条指向不存在引用的条目） | **exit 0（假绿）** | exit 1 且消息指名该条 |
-| S3 | 真实仓 `--root .` | exit 0 | exit 0（反向判据零红） |
+| S1 | 正文草稿标记（`-del-` / `BUG-0N…`） | 未检 | exit 1 |
+| S2 | 反引号 span 内引述上述词 | 未检 | exit 0（不算） |
+| S3 | fenced 块内引述上述词 | 未检 | exit 0（不算） |
+| S4 | 过期豁免（allow 里写一条指向不存在引用的条目） | **exit 0（假绿）** | exit 1 且消息指名该条 |
+| S5 | 真实仓 `--root .` | exit 0 | exit 0（反向判据零红，23 篇 PASS） |
 
 fixture 必须 `tempfile.mkdtemp()`；`out/` 在 `SKIP_DIRS` 里，`--root` 指过去会 exit 2。
 S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改真实仓。
@@ -521,15 +524,14 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 
 | 条目 | 事实入口 | 探针（红） | 验收（绿） |
 |---|---|---|---|
-| `max_white_block` 语义 | `tools/check_art_metrics.py` 的 M9 判据 | 造一张白块超限的测试图 → 现行仍 PASS | 同图 FAIL；合规图仍 PASS |
-| `FPS_ALLOWED` 写死 | 同上，帧率允许值硬编码 | grep 到字面量；改 `data` 后判据不跟 | 值从数据/常量单一来源取，改一处两边同步 |
-| runner 与 build 口径矛盾 | `tools/build_sprite_frames.gd` 与其 runner | 两边对「帧数是否整除」判据不一致 | 抽出同一函数，两边同判；两侧各贴一条输出 |
-| `__pycache__` 残留 | `tools/` 下未跟踪 pyc | 目录存在即红 | 清理 + 生成路径不受影响；重跑后不复发 |
-| `level_data_check` docstring 过期 | `tools/level_data_check.gd` 头部 | 注释描述与实际参数不符 | 注释与实际一致；`godot_run_headless` 跑通 |
-| `graybox_dump` 默认写 `out/` | `tools/graybox_dump.gd` | 默认参数直接写盘 | 默认 dry-run，写盘需显式开关 |
+| `max_white_block` 语义 | `tools/check_art_metrics.py` 的 **M6** 判据（`count <= 4`，不是 M9） | 5×5 块现行就 FAIL；2×2 块 + 1×3 条旧报 `(side 2, count 4)`，真最长边是 3 | `side` = 全图最长边、`count` = 最大面积块分开累计；2×2+1×3 → `(3, 4)`；阈值不动，5×5 仍 FAIL |
+| `FPS_ALLOWED` 写死 | 同上，帧率允许值硬编码（`[4.0,6.0,8.0,10.0,12.0]` 全仓 4 处副本） | grep 到字面量；改 builder const 后 M10 不跟 | `tools/` 两处收口为 builder `const FPS_ALLOWED` 唯一源，`check_art_metrics.py` 解析它（失败 fail-closed）；`tests/` / `scripts/` 两处副本另立 BUG-112（已修·工作树：下沉 `scripts/shared/anim_consts.gd:8`，`player.gd:150` / `tests:90` / `builder:94` 同源） |
+| runner 与 build 口径矛盾 | `tools/build_sprite_frames.gd` 与其 runner | 两边对「帧数是否整除」判据不一致 | 抽出 `validate_table()` 同一函数，两入口同调；坏表两入口同报 `width_not_divisible`；`--script` 在 4.7 实测 3/3 exit 0（不卡，但会真写盘） |
+| `__pycache__` 残留 | `tools/` 下未跟踪 pyc | 判据只针对**无源** pyc；清理后余 14 个均有源且被 `.gitignore` | 清理完成；无源 pyc 复发仍红，有源 pyc 不算 |
+| `level_data_check` docstring 过期 | `tools/level_data_check.gd` 头部 | 注释自称「与权威表逐行比对」但实现只 load + 报类型 | 注释改为实际行为；`[data] done count=7 failed=0` exit 0 |
+| `graybox_dump` 默认写 `out/` | `tools/graybox_dump.gd` | 默认参数直接写 24 KB `out/graybox_tres/dump.txt` | 默认 dry-run（`out=- ok=true mode=dry_run`）；显式 `write=true` 才落盘，字节一致 |
 
-条数口径（2026-11-17 实测）：本表 6 行；计划稿 `docs/fix_plan_all_bugs.md` §3 对话 3 行写「约 5 条」却枚举 6 项，是计数错，
-归对话 7 对账时一并改（**本文件不复述数字，只记来源与差异**，避免第三处计数）。
+条数口径（2026-11-28 已收口）：本表 6 行；`docs/fix_plan_all_bugs.md` §3 对话 3 行已改为「6 项」，与本节一致，不再有「约 5 条」的旧计数。
 
 #### 7.2.3 对话 3 的边界
 
@@ -537,7 +539,15 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 - 每个门禁脚本改完都要重跑 `py -3.12 tools/run_checks.py`，项数不变、PASS 不变；
 - 新参数（`--self-test`）必须先在脚本里存在，再写进文档与 CI，否则 `check_doc_refs` 会反过来判文档说谎。
 
+#### 7.2.4 落地结果（2026-11-28）
+
+- 提交：`335c6ba`（D1–D4 五文件：`build_sprite_frames.gd` / `build_sprite_frames_runner.gd` / `check_art_metrics.py` / `graybox_dump.gd` / `sprite_frames_builder.gd`，+202/−41）；`e6aa8f7`（计划 A 四条门禁：`check_doc_refs.py` / `compare_golden.py` / `doc_refs_allow.txt` / `level_data_check.gd`，+178/−58）；`49859ff`（golden 重采绑定 `e6aa8f7`，指标数不变）。
+- 验收原文：`check_doc_refs --self-test` 5/5；`compare_golden --self-test` 19/19；`check_art_metrics --self-test` 6/6；`run_checks` 9 行（8 PASS + `runtime_probes` SKIP）exit 0；`check_doc_refs --quiet` 23 篇 exit 0；`compare_golden` 19 场景 / 529 指标 exit 0。
+- D 组语义：`max_white_block` 的 `side` / `count` 分开累计（5×5 现行即 FAIL，2×2+1×3 新报 `(3,4)`）；`FPS_ALLOWED` 收口为 builder 单一源；`validate_table()` 统一两入口；graybox 默认 dry-run；`--script` 实测不卡但会写盘。
+- 未收口（不属本节）：`recolor_tiles` 双槽、`bg_gen` 幂等/断言/硬编码、`recover_ctex` 硬编码（BUG-042..052 剩余）；E2 两行注释留待下一批。BUG-112/113 于 2026-11-28 晚在工作树修复（不在 `335c6ba`/`e6aa8f7` 内）：FPS 允许集下沉 `scripts/shared/anim_consts.gd:8`、`player.gd:150` 与 `tests/anim_contract_test.gd:90` 同源；`player.gd:124-127` 判条带宽余数、`tests:134` 加 `aud01_width_divisible`；证据 `out/handoff/E1-BUG-112-113-report.md`，提交后需重采 golden。
+
 ### 7.3 对话 7：仓库卫生与口径对账（BUG-096 + 编号对账 + 自检进 CI）
+
 
 1. **BUG-096**：`.github/workflows/constitution.yml:22` 的注释仍写「run_checks 的 7 项口径 … 不算第 8 项」，
    与脚本 `CHECKS` 的实际项数矛盾 → 改为实际项数，并说明 `check_doc_refs` 是 CI 第二步、不计入项数；
@@ -942,7 +952,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-27 | F 批报备：BUG-104 单机制 367 行（`tools/compare_golden.py` 333+34），撞 H3 原 200 行上限；拆两笔后 A 笔仍 215 行且失去 self-test 断言 | H3 上限 200 → 400 行（numstat 新增+删除合计），不可拆的单一机制报备后 ≤600、>600 必须拆；数字只写在 H3 行，§1.3 / §3 停损线 / §13.3 / §13.11 改为指向「H3 上限」；报备四项随准入包并记 `docs/supervision_ledger.md` §1 | F 批报备单（`git diff --numstat` 实测 333/34）+ §7.1.4「代码与字段同笔」 |
 | 2026-11-27 | 队长自己把草稿标签写进台账 §2.1（三处表格行被替换成占位串），而三绿全绿——门禁不覆盖「文档里出现草稿标记」 | 新增 §13.12 文件交接（同时修掉 §13.7 里指向不存在小节的悬空引用）与 §13.13 编辑协议（具名参数、改后读回并扫草稿标记、numstat 对账）；台账新增「监管者自身失误登记」 | 本对话失误复盘（m01453 第 3 条） |
 | 2026-11-28 | 只改 `tools/check_doc_refs.py`（Python 门禁）就让 golden 判 `[stale]`：原口径「除 docs 与 tests/golden 外一律算来源」把门禁脚本也算进来 | §4 第 2、4 条改为显式受监视路径（含 `tools/**/*.gd`、不含 `tools/**/*.py`），唯一真源指向 `tools/compare_golden.py` 常量；`tools/compare_golden.py` 判据与 `--self-test`（7 → 10 例）同批落地；§12 第 11 条 | 用户裁定方案 A + 本对话实测（`6e5bd0c` 后 `[stale]`） |
-| 2026-11-28 | 编辑事故当时只有流程约束、没有机器判据（用户要求「登记后添加」） | `tools/check_doc_refs.py` 增判据 8（正文草稿标记）+ `--self-test` 4 例；台账 §9 加寿命行、`docs/tools.md` 同步、§13.13 第 2 条改为「机器兜底 + read 回看」 | 用户 m01519 + §9「新机制必须登记寿命」 |
+| 2026-11-28 | 编辑事故当时只有流程约束、没有机器判据（用户要求「登记后添加」） | `tools/check_doc_refs.py` 增判据 8（正文草稿标记）+ `--self-test` 4 例（BUG-095 后扩到 5 例，含「过期豁免必红」）；台账 §9 加寿命行、`docs/tools.md` 同步、§13.13 第 2 条改为「机器兜底 + read 回看」 | 用户 m01519 + §9「新机制必须登记寿命」 |
 | 2026-11-28 | 一笔文档提交（含审计带入的 `assets/README.md` 与 BUG-109 删除的 `.gitkeep`）落在 `assets/` 前缀下 → golden 判 `[stale]` exit 2：按目录名的口径把说明文件也当来源 | §4 第 2 条补扩展名维度；`tools/compare_golden.py` 增 `UNWATCHED_SUFFIXES` 并补 2 例反向 self-test（10 → 12）；§12 第 12 条；`docs/tools.md` 同步 | 本对话实测（`b2bdcfb` 后 `[stale]`），与 §12 第 11 条同型的第二次收窄 |
 | 2026-11-28 | 扩展名收窄把 `.uid` 也划成噪音，而本仓 `scenes/`（2 个文件 / 6 处）与 `data/`（8 个文件 / 63 处）确有 `uid://` 引用：改旁文件会改解析 | `.uid` 移出 `UNWATCHED_SUFFIXES`，按受监视处理；`--self-test` 12 → 13（新增「只改某个资产的 `.uid` 旁文件也必须判过期」）；§4 第 2 条与 §12 第 13 条、`docs/tools.md` 同步 | 用户 2026-11-28 指出；不重采（`9b11c7a..HEAD` 无 `.uid` 改动） |
 
@@ -1064,7 +1074,7 @@ docs/bugs.md 的台账行——这三处写了就是越界，该批作废。
    这类可被误当正文的参数（标记只许走日志）。
 2. **改后读回 + 扫草稿标记**：每批编辑结束必须按行号 `read` 回被改区段。`docs/` 内的草稿标记已由
    `tools/check_doc_refs.py` **判据 8** 机器兜底（2026-11-28 增：`-del-` / `-tmp-` / `-wip-` / `BUG-0N…` /
-   `TODO` / `FIXME` / `TBD` / `XXX`；fenced 块与反引号内的引述不计；`--self-test` 4 例）。
+   `TODO` / `FIXME` / `TBD` / `XXX`；fenced 块与反引号内的引述不计；`--self-test` 5 例，含「过期豁免必红」）。
    `docs/` 之外的文件（`tools/`、`tests/`、`scripts/`、`data/`）仍只能靠 read 回看——没有门禁扫它们。
 3. **numstat 对账**：`git diff --numstat` 与预期改动条数 / 行数不符即停手（改少了通常就是参数错位）。
 

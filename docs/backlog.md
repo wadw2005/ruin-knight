@@ -263,7 +263,7 @@ RK_BUILD_WRITE=1 godot --headless --path . scenes/tests/sprite_frames_build.tscn
 godot --headless --path . scenes/tests/anim_contract_test.tscn
 ```
 
-> `--script tools/build_sprite_frames.gd`（extends SceneTree）在 4.7 下会卡住不退出，所以入口做成场景 `scenes/tests/sprite_frames_build.tscn`。**默认 dry-run**（跑测试不会改 `data/sprite_frames/`）；写盘模式失败即不落盘（exit 1、0 文件变更），且 `_save_keep_uid()` 会把 `gd_resource` 与每条 `ext_resource` 的 uid 写回，避免把 uid 洗掉。Windows PowerShell 写法：`$env:RK_BUILD_WRITE=1; godot ...`，跑完 `git status` 只应看到预期的 `.tres`。
+> 入口推荐场景 `scenes/tests/sprite_frames_build.tscn`（默认 dry-run）；`--script tools/build_sprite_frames.gd`（extends SceneTree）在 2026-11-28 实测 4.7 下**不再卡住**（设备 3/3 exit 0），但它会**真写** `data/sprite_frames/*.tres`，所以仍不默认推荐。写盘模式失败即不落盘（exit 1、0 文件变更），且 `_save_keep_uid()` 会把 `gd_resource` 与每条 `ext_resource` 的 uid 写回，避免把 uid 洗掉。Windows PowerShell 写法：`$env:RK_BUILD_WRITE=1; godot ...`，跑完 `git status` 只应看到预期的 `.tres`。
 三条均 exit 0（2026-11-12）。
 
 RK-017 美术验收（2026-11-13，`out/` 不入库，本机跑）：

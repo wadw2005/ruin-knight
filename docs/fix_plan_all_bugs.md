@@ -7,9 +7,9 @@
 > 单类细案见 `docs/fix_plan_b_group.md`（B 组）；其余各类在对应对话开工时先写细案再动手。
 > 状态与编号唯一权威：`docs/bugs.md`；规则唯一权威：`.github/copilot-instructions.md`。
 
-> **2026-11-28 状态**（快照，非本文件维护项）：对话 1（B 组）`1b40afa` / 补证 `8b533d5`、对话 5/6（C1+C2）`6dfdd0e` / `a7b72a2`、F 批四条 `a8b3404` + 基线 `c3bc1de` 已提交；
+> **2026-11-28 状态**（快照，非本文件维护项）：对话 1（B 组）`1b40afa` / 补证 `8b533d5`、对话 5/6（C1+C2）`6dfdd0e` / `a7b72a2`、F 批四条 `a8b3404` + 基线 `c3bc1de`、**E1 `335c6ba` + `e6aa8f7` + 基线重绑 `49859ff`** 已提交；BUG-112/113 已修于工作树（待提交）。
 > 门禁、文档自检、golden 的结果一律以工具输出为准（本文件不复制项数与指标数）。
-> **下一步：对话 3（E1）**；F 批已收口（104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`，076/087/106/107 `a8b3404`），本文件 §1 表是 2026-11-16 22:05 出具时的历史快照。
+> **下一步：对话 4（E2）** 或按用户优先级转对话 7；F 批已收口（104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`，076/087/106/107 `a8b3404`），E1 已于 2026-11-28 收口（110/111 修复、095 移入已修），本文件 §1 表是 2026-11-16 22:05 出具时的历史快照。
 
 
 ---
@@ -22,7 +22,7 @@
 | 工作区 | 回档后只剩 `M tools/doc_refs_allow.txt`（规划豁免）+ 新增两份计划文档 + `?? docs/b_group_rerun_notes.md` |
 | 门禁 | 出具时 **7 项 PASS**；现为 8 项静态 + `runtime_probes` 一步（无 Godot 时 SKIP），未验证条数与退出码以工具输出为准 |
 | 文档自检 | DOC=0 |
-| 数值回归 | 出具时 19 场景 / **507** 指标；现基线为 `tests/golden/scene_metrics.json`（2026-11-28 F 批重采，19 场景 / 529 指标，以 `compare_golden.py` 输出为准） |
+| 数值回归 | 出具时 19 场景 / **507** 指标；现基线为 `tests/golden/scene_metrics.json`（2026-11-28 F 批重采 529，E1 后重绑 `e6aa8f7`、指标数不变，见 `49859ff`；以 `compare_golden.py` 输出为准） |
 | 已修 | A 组门禁（`cbc522f`）、护栏（`1ae03a6`）、D 组文档（`c2110d5`）、G 组渲染/终点（`5c9ad69`） |
 | 回档备份 | `out/backup_before_b_rerun/batch2_diff.patch`（191 444 B，上一轮 B 组全量改动，可参考实现，**不要直接 apply**） |
 | 解释器 / 引擎 | `py -3.12`；Godot 4.7.2 mono；`godot_*` 的 project_path 必须绝对路径 |
@@ -64,8 +64,8 @@
 | # | 对话主题 | 范围 | 预估文件 | 首步 | 交付判定 |
 |---|---|---|---|---|---|
 | 1 | **B 组：数据契约** ✅ 2026-11-16 | BUG-004, 014..022, 085（11 条）+ 补证 BUG-097/098/099 | 预估约 20 → 实交 **45**（`1b40afa`，+1659/−2380）+ 补证 9 文件（7 改 2 新，`8b533d5`）+ BUG-100/101 修复（`00f5d8d` / `d2c3a01`） | 读 `docs/fix_plan_b_group.md` → S0 三绿 → S1 判据 | ✅ 门禁与 golden 全绿（当时 8 项 + 516 指标；现行口径见 `docs/bugs.md` §1）；`test_room` 掉坑重生 x=24.0；三类断言见档案 §3.11 |
-| 2 | **F 组：测试判据** ✅ 2026-11-28 | BUG-076, 087, 104, 105, 106, 107 | 实交 4 代码文件（`scripts/camera/follow_camera.gd`、`scripts/levels/feel_test.gd`、`tests/art_full_test.gd`、`tools/compare_golden.py`）+ 基线 `tests/golden/scene_metrics.json`；104/105 另三笔提交；原预估里的 `docs/verify_scene.md` 是错指名（该文件无 FPS 内容） | 先写探针：连续 5 次跑 art_full，记录 fps_min 分布 | 判据抗抖动且**仍能抓真回归**（84 ms 单帧 PASS、`max_fps=59` / 50 fps 必红）；`--self-test` 16/16；golden 528 → 529；104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`，076/087/106/107 `a8b3404` |
-| 3 | **E1：门禁与生成器口径** | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」部分（约 5 条）+ BUG-110 / 111（F 批工具债：`--accept-disappeared` 场景粒度、二次 `--write` 元数据） | 6–9 | 逐条写探针（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 与 build 口径矛盾、`__pycache__`、`level_data_check` docstring、`graybox_dump` 默认 `out/`；110/111 写 `--accept-disappeared` 跨场景与二次 `--write` self-test） | 每条探针先红后绿；门禁脚本改动后 9 行口径（8 静态 + `runtime_probes`）仍一致；110/111 只加 self-test，不重采 golden |
+| 2 | **F 组：测试判据** ✅ 2026-11-28 | BUG-076, 087, 104, 105, 106, 107 | 实交 4 代码文件（`scripts/camera/follow_camera.gd`、`scripts/levels/feel_test.gd`、`tests/art_full_test.gd`、`tools/compare_golden.py`）+ 基线 `tests/golden/scene_metrics.json`；104/105 另三笔提交；原预估里的 `docs/verify_scene.md` 是错指名（该文件无 FPS 内容） | 先写探针：连续 5 次跑 art_full，记录 fps_min 分布 | 判据抗抖动且**仍能抓真回归**（84 ms 单帧 PASS、`max_fps=59` / 50 fps 必红）；`--self-test` 收口时 16/16、E1 后 19/19；golden 528 → 529；104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`，076/087/106/107 `a8b3404` |
+| 3 | **E1：门禁与生成器口径** ✅ 2026-11-28 | BUG-042..052 中「门禁语义 / 生成器口径 / 仓库残留」部分（实收 6 项）+ BUG-110 / 111（F 批工具债）+ BUG-095；衍生 112/113 已修（工作树，待提交） | 预估 6–9 → 实交 **9 个 tools 文件**（`335c6ba` 5 文件：build_sprite_frames / runner / check_art_metrics / graybox_dump / sprite_frames_builder；`e6aa8f7` 4 文件：check_doc_refs / compare_golden / doc_refs_allow / level_data_check） | 逐条写探针（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 与 build 口径矛盾、`__pycache__`、`level_data_check` docstring、`graybox_dump` 默认 `out/`；110/111 写 `--accept-disappeared` 跨场景与二次 `--write` self-test） | 每条探针先红后绿；门禁脚本改动后 9 行口径（8 静态 + `runtime_probes`）仍一致；110/111 已修、095 移入已修；`--self-test`：doc_refs 5/5、golden 19/19、art_metrics 6/6；E1 后基线重绑 `e6aa8f7`（529 指标不变，`49859ff`）；112/113 已修（工作树，待提交：`anim_consts.gd:8` 单一源、`player.gd:124-127` 判余数） |
 | 4 | **E2：美术生成器安全** | BUG-042..052 中「生成器写 `assets/` / 非幂等 / 无断言 / 硬编码路径」（约 5 条） | 6–8 | 先确认这批脚本**不重跑**（红线：不改 `assets/` 像素） | 脚本参数化/断言化；不产生任何 `assets/` 改动（`git status` 自证） |
 | 5 | **C1：关卡与检查点** ✅ 2026-11-27 | BUG-023, 027, 029 | 3（`scripts/levels/graybox_level.gd`、`tests/c1_probe.gd` + 场景） | 每条先写复现（实机/eval） | 未过存档点掉落回到出生点；回访区域重打；检查点回访不忽略——随 `6dfdd0e` 交付 |
 | 6 | **C2：玩家/相机/UI/测试** ✅ 2026-11-27 | BUG-024, 025, 026, 028, 030, 083（实做另含 088/089） | 6–8 | 每条先写复现（F1 面板、缺武器层、相机缺省、`queue_free`、测试复制数值） | 全绿 + 4 个探针场景（`c1` / `c2a` / `c2b` / `c2c_probe`）；golden 差异逐条（相机缺省改 0 使 28 键整组改名，已随 `df0e0b4` 入基线）；交付提交 `6dfdd0e` / `a7b72a2` |

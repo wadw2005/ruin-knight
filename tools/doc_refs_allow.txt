@@ -34,6 +34,3 @@ docs/history/bugs-archive-2026-11-16.md :: docs/m1_handoff.md
 # === 已删除文件的历史记录（与 Q6=A 同型：删除动作本身要留档，路径实体不再存在） ===
 # BUG-109：assets/sprites/boss/.gitkeep 2026-11-28 经用户授权删除，台账 §2.2/§3.7 保留记录
 assets/sprites/boss/.gitkeep
-# BUG 条目 9（E1，2026-11-28）：tools/check_background.py 已无源文件，以下 pyc 是残留；
-# 清理时一并删除，docs/bugs.md §3.9 保留「删除动作」记录，故路径实体不再存在。
-tools/__pycache__/check_background.cpython-312.pyc

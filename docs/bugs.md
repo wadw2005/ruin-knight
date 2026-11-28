@@ -33,14 +33,14 @@
 | 附录 B | WARN 0；M1–M9 PASS；**M10 BLOCKED**（运行时未接线）；**M11 PASS**（机器判据）；**M12 PASS**（读签核）；M2 石族 0.9531 / M3 E 0.0000 | `py -3.12 tools/check_art_metrics.py --quiet` |
 | 60 FPS | `samples=33 fps_min=60 fps_max=60 fps_avg=60.0 goal=true frames=2108` | 窗口跑 `scenes/tests/art_full_test.tscn` |
 | headless 回归 | 11 个旧回归 `scenes/tests/*.tscn` exit 0；`scenes/tests/` 现 16 个（另 4 个 C 批探针 + `data_contract_runtime_test`，无 Godot 时 `runtime_probes` SKIP）；golden 采集 19 个场景（11 tests + 8 关卡/预览） | `godot_run_headless --scene <scene>` |
-| 数值回归（golden） | **19 场景 / 529 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；基线自带 `captured_commit`，采集 HEAD `a8b3404`） | `py -3.12 tools/compare_golden.py` |
+| 数值回归（golden） | **19 场景 / 529 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；基线自带 `captured_commit`） | `py -3.12 tools/compare_golden.py` |
 
 > 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表前 8 项 PASS 现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
 > D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；护栏 `py -3.12 tools/check_doc_refs.py` 的扫描篇数与引用数由脚本自己打印（本文不复制这些数字，避免改一处就过期），**DOC=0** 才算过。
 > 终点体验批次（2026-11-16，BUG-080/081/082/084）只改 5 个脚本，`data/` 与 `assets/` 零改动；golden 基线由 504 → **507** 指标（新增 `level|-|respawns` 与 jump_height 的 `fall_frames`，都是本轮日志里本来就有、上一版因抖动没被判稳定的项）。
 > B 组（2026-11-16，BUG-004/014..022/085）golden 基线 507 → **516** 指标，重采后先 FAIL 18 处、逐条确认全是本批**预期差异**后才 `--write`：`anim|-|scene_guards 2→3`（S5 给 `SCENE_GUARDS` 加了 `scenes/enemies/boss.tscn`）、`build_sprite_frames|mode=dry_run|files 6→8`（新增 boss/body + boss/weapon 两层）、以及 `scenes/tests/level_data_check.tscn` 的 16 条 `data|*|frames 1→0` / `data|*|idle_fps 1.0→0.0`（S2 把 `prop_def.gd` 的 `frames`/`idle_fps` 默认值清零，非 checkpoint 道具本就不该有动画帧，dump 只如实打印字段）。
 > C 组运行时（2026-11-27，BUG-023..030/083/088/089，`6dfdd0e` / `a7b72a2`）与 F 批验收（`0b3c6c8` / `9b11c7a` / `df0e0b4`）让 golden 516 → **528**，三处来源：①`follow_camera` 缺省改 0（BUG-026）后 7 个场景的 `camera|room=3200x180|*` 28 键整组改名；②BUG-105 给 `checkpoint_keep` 加 `state=kept` 判别键后 2 个场景各多 3 键；③`movement_test` 的 6 个 `expect_*` 首次被判稳定。基线同时开始记录 `captured_commit` / `captured_dirty` / `captured_at`（BUG-104）：来源路径脏或快照过期即打印 `[stale]` 并 exit 2。
-> F 批四条（2026-11-28，BUG-076/087/106/107，`a8b3404`）再把基线 528 → **529**：`camera|room=0x0|*` 28 键整组改名为实际房间尺寸（净 0），`perf|result=PASS|avg_target` 新增 1 键；基线 `c3bc1de`，采集 HEAD `a8b3404`。
+> F 批四条（2026-11-28，BUG-076/087/106/107，`a8b3404`）再把基线 528 → **529**：`camera|room=0x0|*` 28 键整组改名为实际房间尺寸（净 0），`perf|result=PASS|avg_target` 新增 1 键；F 批基线 `c3bc1de`（采集 HEAD `a8b3404`）。E1 收口后重采绑定 `e6aa8f7`、指标数仍 529（`49859ff`，`captured_dirty=[]`）。
 
 ---
 
@@ -50,10 +50,7 @@
 
 | ID | P | 一句话（详情见 §3） | 组 |
 |---|---|---|---|
-| BUG-042..052 | P2/P3 | E 工具 11 条（`max_white_block` 语义、`FPS_ALLOWED` 写死、runner 口径矛盾、`recolor_tiles` 双槽、生成器非幂等、`__pycache__` 残留等，见 §3.7） | E |
-| BUG-095 | P2 | `tools/check_doc_refs.py` 的豁免表只有成员判断（`read_allow()` `:72-81` / `is_allowed()` `:84-87`），没有「豁免必须命中」的反向判据 → 过期豁免永不报红；同仓正例 `tools/check_data_contract.py:292-293` | 3 |
-| BUG-110 | P3 | `tools/compare_golden.py` 的 `--accept-disappeared` 只按指标键、无场景维度，同名指标跨 7 场景只能登记 4 条成因，消失成因不可按场景追溯（F-D01） | 3 |
-| BUG-111 | P3 | 二次 `--write` 时基线自身被算进 `captured_dirty`，元数据留下「来源脏」假陈述（F-D02） | 3 |
+| BUG-042..052 | P2/P3 | E 工具剩余条目（`recolor_tiles` 双槽、美术生成器非幂等/无断言/硬编码、`recover_ctex` 读 `.godot`，见 §3.7；E1 已收口门禁语义、生成器口径与仓库残留部分） | E |
 | BUG-096 | P4 | `.github/workflows/constitution.yml:22` 注释仍写「run_checks 的 7 项口径…不把它算作第 8 项」，与脚本 `CHECKS` 实际项数矛盾（活文档说假话） | 7 |
 | BUG-102 | P2 | CI 只跑 `tools/run_checks.py` 与 `tools/check_doc_refs.py`，runner 无 Godot → `runtime_probes` 恒 SKIP，而 `run_checks` 仍 exit 0 并打印「9 项检查全部通过」→ 运行时探针在 CI 永不执行 | 7 |
 | BUG-108 | P3 | 沙箱内设 `RK_GODOT` 跑 `run_checks` 时 `runtime_probes` 假红（`c2a_probe` 的 089 因 `user://` 被宿主拦拿到 `result=19`；同一场景经 `godot_*` 为 exit 0），且台账原写「设 `RK_GODOT` 即 PASS」 | 7 |
@@ -76,10 +73,15 @@
 | BUG-100 | B 组衍生：坑是 `kind` 的一个值（`"pit"`），只有 `test_room` 认它，`graybox_level` 对所有 kind 无条件建碰撞 → 把 pit 写进任何 graybox 关卡就复刻 BUG-085；`debug_pit`/`debug_backdrop` 被门禁要求必填却只有 `test_room` 读 | `00f5d8d` | 档案 §3.13 |
 | BUG-101 | 判据 B 用整行子串 `"@required" in 注释行` 判定必填标记 → 在注释里写「本字段不标 @required」就让 18 个段块报缺字段 `hole`（文档措辞能改坏门禁） | `d2c3a01` | 档案 §3.14 |
 | BUG-023..030, 083, 088, 089 | C 组运行时与 UI（检查点重生点初始化 / 面板空指针 / 武器层朝向 / 相机缺省改 0 / `zone_exited` 清零 / overlay 退场 / 检查点保序 / 测试数值改读 `data/` 且物理帧不 `free` / 相机先加抖动再取整 / 面板字段与布局 / 保存改写 `user://tuning/`） | `6dfdd0e` / `a7b72a2` | 提交 + 本文 §3.5（验收原文留档 `out/handoff/C-batch-report.md`，未入库） |
-| BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，受监视路径脏即拒写；比对时 `captured_commit..HEAD` 出现受监视路径改动或缺字段 → `[stale]` exit 2（口径 2026-11-28 收窄为显式受监视路径，见 `docs/fix_strategy.md` §4 与 §12 第 11 条）；`--self-test` 13 例（含 `.uid` 必判过期；BUG-106 后扩到 16 例）；重采 516 → 528 | `0b3c6c8` / `df0e0b4` / `b642406` | 本文 §3.8 |
+| BUG-104 | golden 基线绑定源版本并 fail-closed：`--write` 写 `captured_commit` / `captured_dirty` / `captured_at`，受监视路径脏即拒写；比对时 `captured_commit..HEAD` 出现受监视路径改动或缺字段 → `[stale]` exit 2（口径 2026-11-28 收窄为显式受监视路径，见 `docs/fix_strategy.md` §4 与 §12 第 11 条）；`--self-test` 13 例（含 `.uid` 必判过期；BUG-106 后扩到 16 例、E1 后 19 例）；重采 516 → 528 | `0b3c6c8` / `df0e0b4` / `b642406` | 本文 §3.8 |
 | BUG-105 | `checkpoint_keep` 日志行加非数值判别键 `state=kept`，与 `goal_reached` 分属不同行标识 → 该行标识下的 `x`（goal 3150）恢复比对（改前它与 goal 撞标识、降级为 variable，断言静默失效） | `9b11c7a` | 本文 §3.8 |
 | BUG-076, 087, 106, 107 | F 批测试判据与工具（FPS 双层阈值 / `feel_test` 坑底只画不建 / golden 行标识 allowlist + 消失成因 / 相机 ready 移到注入后）；golden 528 → 529 | `a8b3404` / `c3bc1de` | 本文 §3.8（验收原文 `out/handoff/F-batch-report.md`，未入库） |
 | BUG-109 | 仓库卫生：`assets/sprites/boss/.gitkeep` 是旧路径空占位（0 B，Boss 素材实际在 `assets/sprites/enemies/boss/`）→ 用户授权后 `git rm` 该文件并删空目录；未改任何 PNG / `.import` / md5 | `b2bdcfb` | 本文 §3.7 |
+| BUG-095 | 豁免表反向判据：`check_doc_refs.py` 删 `is_allowed()`，改 `match_allow()` 返回命中条目 + `used_allow` 逐条记账；遍历后 `allow - used_allow` 非空即指名红（exit 1），`--self-test` 4 → 5 例（新增「过期豁免必红」） | `e6aa8f7` | 本文 §3.7 + `docs/fix_strategy.md` §7.2.1 |
+| BUG-110 | golden `--accept-disappeared` 场景粒度：支持场景限定键（`<scene>` + `<metric>=<cause>`，两者用竖线连接），同一指标可跨场景各记成因；旧 `<metric>=<cause>` 仅在「该指标只对应一个场景」时放行，多场景仍要求场景限定；`--self-test` 16 → 19 例（本条 +2，BUG-111 +1） | `e6aa8f7` | 本文 §3.7 + `tools/compare_golden.py` 用法行 |
+| BUG-111 | 二次 `--write` 元数据：`capture_metadata(root, ignore=…)` 在算 `captured_dirty` 前排除基线目标路径；`--self-test` 增 `second_write_ignores_baseline`（两次写均 `captured_dirty=[]`） | `e6aa8f7` | 本文 §3.7 |
+| BUG-112 | E1 衍生：FPS 允许集在运行时/合同测试仍有字面量副本。已把允许集下沉 `scripts/shared/anim_consts.gd:8`（唯一源），`scripts/player/player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(...)`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE`（换名复制也拦），`--self-test` 7/7 | 工作树（待提交） | 本文 §3.7 |
+| BUG-113 | E1 衍生：运行时武器条带宽缺整除判据。`scripts/player/player.gd:124-127` 在整数除法前判余数并 `push_error("[weapon] body_width_not_divisible …")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言；32/31 探针现出 3 条错误 | 工作树（待提交） | 本文 §3.7 |
 
 ### 2.3 初版编号对照
 
@@ -128,14 +130,14 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 ### 3.6b D 组衍生（BUG-077..079 + 086）：已修 → 档案 §3.6b
 
-### 3.7 E 组：工具与验收环境（批3 未修 + 衍生/审计 102/103/108/109/110/111）
+### 3.7 E 组：工具与验收环境（E1 已收口部分 + 衍生/审计 102/103/108/109/110/111/112/113）
 
-- `check_art_metrics.py` `max_white_block` 按像素数选 best 却返回 side（与 docstring「最长边」不符）。
-- `sprite_frames_builder.gd` `FPS_ALLOWED=[4,6,8,10,12]` 写死、帧数不校验整除。
-- `build_sprite_frames.gd:5` 教 `--script` 方式，`build_sprite_frames_runner.gd:4` 明写该方式在 4.7 会卡住 —— 互相矛盾。
-- `recolor_tiles.py:37-43` `SLOT_MAP` 把 `0xE8B796` 与 `0xEAD4AA` 都映射到 `0xC0CBDC`（双槽塌一色）；`--check` 用 PIL 重编码比 md5（Pillow 版本敏感）。
-- `tools/bg_gen/compose_bg_mid.py:120` 以已入库成品为底板再叠（非幂等）；`hand_edits.py` 盲写像素无断言；`recover_ctex.py:1,6` 读 `.godot/imported` 且硬编码前缀 `20261114`。
-- `tools/__pycache__/check_background.cpython-312.pyc` 残留（`check_background.py` 已不存在）；`graybox_dump.gd:19` 默认写 `res://out/`；`level_data_check.gd:2` docstring 仍称「与权威表逐行比对」但实现只 load+print。
+- `check_art_metrics.py` `max_white_block`：已把 `side` / `count` 分开累计（`side` = 全图最长白边、`count` = 最大面积块），M6 阈值仍 `count <= 4`；5×5 现行即 FAIL，真红点是 2×2 块 + 1×3 条旧报 `2px/4px`。已修 `335c6ba`。
+- `sprite_frames_builder.gd`：`FPS_ALLOWED` 改为唯一来源（`check_art_metrics.py` 解析该 const，失败 fail-closed）；新增 `validate_table()` 统一做帧宽整除判据，坏表报 `width_not_divisible`；生成场景入口与 `--script` 入口同走它。已修 `335c6ba`。
+- `build_sprite_frames.gd` / `build_sprite_frames_runner.gd`：`--script` 在 4.7 实测不卡（3/3 exit 0），但会真写 `data/sprite_frames/*.tres`；注释改为推荐场景入口（默认 dry-run），不删文件。已修 `335c6ba`。
+- `recolor_tiles.py:37-43` `SLOT_MAP` 把 `0xE8B796` 与 `0xEAD4AA` 都映射到 `0xC0CBDC`（双槽塌一色）；`--check` 用 PIL 重编码比 md5（Pillow 版本敏感）。**未修**。
+- `tools/bg_gen/compose_bg_mid.py:120` 以已入库成品为底板再叠（非幂等）；`hand_edits.py` 盲写像素无断言；`recover_ctex.py:1,6` 读 `.godot/imported` 且硬编码前缀 `20261114`。**未修**。
+- `__pycache__` 残留已清（仅无源 pyc 才算红，清理后余 14 个均有源且在 `.gitignore`）；`graybox_dump.gd` 默认改 dry-run（`out=- ok=true mode=dry_run`，`write=true` 才落盘）；`level_data_check.gd` docstring 已改为「只 load + 报类型」，正确性靠 graybox 对拍与 traversal。已修 `335c6ba` / `e6aa8f7`。
 
 #### BUG-102（衍生自 C 批，2026-11-27）：`runtime_probes` 门禁在 CI 永不执行
 
@@ -147,7 +149,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **根因分类**：④ 判据只覆盖一部分（覆盖「本机没装」，未覆盖「CI 永远没装」）。
 
-**建议修法（待批3 定）**：`run_checks.py` 增加 `--require-godot`（或 `RK_CI=1` 时把该步骤的 SKIP 视为 FAIL）；CI 侧安装 Godot 并带该开关，或在 workflow 里显式声明「探针只在本机执行」并把声明纳入文档检查。
+**建议修法（待对话 7 定）**：`run_checks.py` 增加 `--require-godot`（或 `RK_CI=1` 时把该步骤的 SKIP 视为 FAIL）；CI 侧安装 Godot 并带该开关，或在 workflow 里显式声明「探针只在本机执行」并把声明纳入文档检查。
 
 **影响面**：仅 `tools/run_checks.py` 与 CI workflow；不影响 gameplay 与现有检查（该入口现输出 9 行 = 8 项静态 + 运行时探针）。
 
@@ -159,7 +161,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **根因分类**：② 同一事实写多处 + ③ 注释与判据相反（例外表未绑定未修 BUG 行）。
 
-**建议修法（待批3 定）**：删除 `player_tuning_` 例外；例外表每条须注明对应未修 BUG 编号，关闭后 CI 报警。
+**建议修法（待对话 7 定）**：删除 `player_tuning_` 例外；例外表每条须注明对应未修 BUG 编号，关闭后 CI 报警。
 
 **影响面**：仅 `tools/check_constitution.py` 例外表；删除后若仓库残留旧快照，constitution 会立即红，可顺带清残留。
 
@@ -193,7 +195,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **根因分类**：④ 判据只覆盖一部分（只按指标键，不按场景）。
 
-**建议修法（E1）**：accept 键支持 `<scene>|<metric>=<cause>` 并保留旧语法；`--self-test` 加「同名指标跨两场景」用例；只改 `tools/compare_golden.py` 与 self-test，不重采 golden。
+**建议修法（E1，已落地 `e6aa8f7`）**：accept 键支持场景限定（`<scene>` + `<metric>=<cause>`，竖线连接）并保留旧 `<metric>=<cause>`（仅单场景可用）；`--self-test` 加「同名指标跨两场景」2 例与「旧写法单场景」1 例（16 → 19）。**验收**：`--self-test` 19/19；真基线 529 未重采、比对一致。
 
 **影响面**：仅 `tools/compare_golden.py` 的审计粒度与文档；不影响运行时与当前 529 指标。
 
@@ -205,16 +207,41 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **根因分类**：① 改一处引用没跟（基线目标路径未从来源脏路径集合排除）。
 
-**建议修法（E1）**：`capture_metadata()` 排除 baseline 目标路径，或 `--write` 前要求基线无未提交改动；`--self-test` 加「二次 write」用例；不改数值比对逻辑。
+**建议修法（E1，已落地 `e6aa8f7`）**：`capture_metadata(root, ignore=…)` 在算 `captured_dirty` 前排除基线目标路径；`--self-test` 加 `second_write_ignores_baseline`（两次 `--write` 均 `captured_dirty=[]`）；不改数值比对逻辑。**验收**：`--self-test` 19/19。
 
 **影响面**：仅 `--write` 的元数据与可重复性；不影响数值比对与 gameplay。
+
+#### BUG-112（E1 衍生，2026-11-28 发号，已修·工作树待提交）：FPS 允许集曾有运行时/合同测试副本
+
+**事实（修前）**：E1 把 `tools/check_art_metrics.py` 的 M10 允许集改为解析 `tools/sprite_frames_builder.gd:16` 的 `const FPS_ALLOWED`，但当时全仓仍有字面量副本：`scripts/player/player.gd:143` 与 `tests/anim_contract_test.gd:16`。**已修（工作树，待提交）**：允许集下沉 `scripts/shared/anim_consts.gd:8` 唯一源；`player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(snappedf(fps, 0.001))`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源引用；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE` 与「换名复制」判据。
+
+**复现**：修前 `git grep -n "4.0, 6.0, 8.0, 10.0, 12.0" -- scripts/ tests/` 命中 2 行；修后 `git grep -n --untracked '4.0, 6.0, 8.0, 10.0, 12.0' -- '*.gd' '*.py' '*.tres' '*.tscn'` 只命中 `scripts/shared/anim_consts.gd:8`。
+
+**根因分类**：② 同一事实写多处（第二真源）+ ④ 判据只覆盖一部分（本批只收 tools/ 门禁侧）。
+
+**修法（已落地，工作树待提交）**：A 案（共享值下沉）+ 门禁补强——`tools/check_art_metrics.py` 同时扫 `scripts/`/`tests/`/`tools/`/`autoload/`，发现第二处字面量即红；`--self-test` 7/7（含换名复制注入 6/7、fixture 缺文件不崩栈）。
+
+**影响面**：`scripts/player/player.gd` 运行时帧率白名单、`tests/anim_contract_test.gd` 合同测试、以及后续任何改 FPS 允许集的批次；不涉及像素资产与 golden。八字段见 `docs/supervision_ledger.md` §2.2.8；证据 `out/handoff/E1-BUG-112-113-report.md`。
+
+#### BUG-113（E1 衍生，2026-11-28 发号，已修·工作树待提交）：运行时武器条带宽缺整除判据
+
+**事实（修前）**：`scripts/player/player.gd:121` 用条带宽整数除法推帧数、`:122` 只校验「算出的帧数 == `body_frames`」，没有 `strip_w % frame_w == 0` 判据。**已修（工作树，待提交）**：`player.gd:124-127` 在除法前判余数，非 0 即 `push_error("[weapon] body_width_not_divisible step=… strip=… frame=…")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言。
+
+**复现（修前/修后）**：修前 32/31 探针 exit 0、stderr 空（截断 1 恰等于 `body_frames` 1）；修后同一探针输出 3 条 `body_width_not_divisible`（probe_0/1/2，栈顶 `player.gd:125`）。当前武器 96/32、96/32、160/32 余数 0，不触发。
+
+**根因分类**：② 同一判据写多处（builder 侧已修，运行时仍是整数截断）+ ④ 判据只覆盖一部分（合同测试只逐帧核单帧宽，不核条带宽整除）。
+
+**修法（已落地，工作树待提交）**：A 案——运行时余数判据 + 合同测试同式断言（见上）；未新增合成坏数据的常驻负向用例（临时探针 `out/e1_audit/e1_probe.tscn` 未入库）。
+
+**影响面**：`scripts/player/player.gd` 武器步校验；当前数据不触发，属潜伏；换条带/加帧（帧宽非 2 的幂或条带留边）即可能显形；不涉及资产与 golden。八字段见 `docs/supervision_ledger.md` §2.2.9。
 
 
 ### 3.8 F 组：测试判据（批3；BUG-076 / 087 / 106 / 107 已修 → `a8b3404`，基线 `c3bc1de`）
 
 > BUG-104（golden 绑定源版本）与 BUG-105（`checkpoint_keep` 撞行标识）于 2026-11-27 修完，提号与验收见 §2.2；
 > 细案留在 `docs/fix_strategy.md` §7.1.3 / §7.1.4。F 批剩余四条于 2026-11-28 修完，验收原文在
-> `out/handoff/F-batch-report.md`（未入库）；golden 由 528 → **529**，采集 HEAD `a8b3404`。
+> `out/handoff/F-batch-report.md`（未入库）；golden 由 528 → **529**，采集 HEAD `a8b3404`；E1 后重采绑定
+> `e6aa8f7`（见 `49859ff`，指标数不变）。
 
 #### BUG-076 60FPS 判据抗抖动（P2，已修 `a8b3404`）
 
@@ -226,13 +253,13 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 #### BUG-106 golden 行标识撞车与指标消失无成因（P2，已修 `a8b3404`）
 
-**事实**：`tools/compare_golden.py:89-101` 的 `line_id()` 找不到非数值 key 时返回 `模块|-`；`--write` 不读旧基线，指标消失也能写。**修法**：`ALLOWED_UNTAGGED` 登记 20 个合法无字符串键指标；`--write` 对消失的稳定指标强制 `--accept-disappeared <key>=<cause>`，无成因 exit 2；`--self-test` 13 → 16 例。**验收**：16/16 PASS；真基线 528 → 529；本次 28 条 `camera|room=0x0|*` 消失按 4 个指标键登记成因（覆盖 7 场景），场景粒度限制见 BUG-110。
+**事实**：`tools/compare_golden.py:89-101` 的 `line_id()` 找不到非数值 key 时返回 `模块|-`；`--write` 不读旧基线，指标消失也能写。**修法**：`ALLOWED_UNTAGGED` 登记 20 个合法无字符串键指标；`--write` 对消失的稳定指标强制 `--accept-disappeared <key>=<cause>`，无成因 exit 2；`--self-test` 13 → 16 例。**验收**：16/16 PASS（BUG-110 扩到 19/19）；真基线 528 → 529；本次 28 条 `camera|room=0x0|*` 消失按 4 个指标键登记成因（覆盖 7 场景），场景粒度限制见 BUG-110。
 
 #### BUG-107 相机 ready 日志在房间注入前打印 `room=0x0`（P3，已修 `a8b3404`）
 
 **事实**：`scripts/camera/follow_camera.gd:38` 在 `_ready()` 打印 `[camera] ready ... room=0x0`；room 由父节点 `_ready()` 注入。**修法**：ready 日志移到 `_validate_room()` 的有效分支（`was_valid` 去重），缺尺寸仍只打一次 `room_missing`。**验收**：`l1_graybox` 输出 `room=3200x180`；19 个日志 `room=0x0` 0 命中；golden 28 条 `camera|room=0x0|*` 消失、28 条实际房间尺寸键新增，总数不变。
 
-> F 批审计遗留 E2（`tests/art_full_test.gd:7` / `:18` 两行注释精度）不影响判据与指标，留待下一批 2 行提交；F-D01 / F-D02 为 `--accept-disappeared` 场景粒度与二次 `--write` 元数据工具债，2026-11-28 发号 **BUG-110 / BUG-111**、归 E1，八字段见 `docs/supervision_ledger.md` §2.2.6 / §2.2.7。
+> F 批审计遗留 E2（`tests/art_full_test.gd:7` / `:18` 两行注释精度）不影响判据与指标，留待下一批 2 行提交；F-D01 / F-D02 为 `--accept-disappeared` 场景粒度与二次 `--write` 元数据工具债，2026-11-28 发号 **BUG-110 / BUG-111**、归 E1，已于 `e6aa8f7` 修完（`--self-test` 19/19）；八字段见 `docs/supervision_ledger.md` §2.2.6 / §2.2.7。
 
 
 ## 3.9 修复纪律（2026-11-16 立，修任何 BUG 前先读）
@@ -329,7 +356,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 2. ~~**G 组渲染/终点体验（BUG-080/081/082/084）**~~ ✅ 2026-11-16 已修，见 §3.10（用户裁定 BUG-081 走方案1「通关即锁 + 结算」）；**BUG-083 已随 C 批 `6dfdd0e` 修好（见 §2.2）**，**BUG-085 并入第 3 步的 B 组**（与 BUG-019 同改 `test_room`；`feel_test` 半拆 BUG-087，已随 F 批 `a8b3404` 修好）。
 3. ~~**B 组数据契约 + BUG-004 宪法判据**~~ ✅ **2026-11-16 已修，见 §3.4**（`test_room` 的坑随之改真坑，BUG-085 的 `feel_test` 一半拆为 BUG-087，后由 F 批 `a8b3404` 修好）。原计划：先给 `player_tuning.tres` 落 14 个值（用户已裁定），再清 `prop_def`/`level_segment`/`level_zone` 默认值、补 `l1_layout` 6 个 debug 色、把 Boss 43 帧补进 `anim_table`（同时扩 `anim_contract_test` 的 `KNOWN_LAYERS`/`SCENE_GUARDS`）、重写 `test_room` 读 layout、删 `player_tuning_2026-11-09-*.tres`；**最后**加「数值只来自 data/*.tres」判据，保证提交点全绿。
 4. ~~**F 测试判据（BUG-076 / 087 / 104 / 105 / 106 / 107）**~~ ✅ 2026-11-28 全部修完（104/105 `0b3c6c8` / `9b11c7a` / `df0e0b4`；076/087/106/107 `a8b3404`，基线 `c3bc1de`，528 → 529）。判据口径的权威是 `tests/art_full_test.gd` 的 docstring 与 `docs/rk023_audit.md` §7，**不是** `docs/verify_scene.md`（该文件无 FPS 内容）。
-5. **E 工具（BUG-042..052）**：`max_white_block` 语义、`sprite_frames_builder` 帧数整除校验、`build_sprite_frames.gd` 与 runner 口径、`recolor_tiles` 双槽、生成器幂等与硬编码、`__pycache__` 残留清理；BUG-095（豁免表无反向判据）并入对话 3，BUG-110 / 111（golden 工具债）并入对话 3；BUG-096 / 102 / 103 / 108 归对话 7。
+5. **E 工具（BUG-042..052）**：E1 已收口 `max_white_block` 语义、`sprite_frames_builder` 帧数整除、两入口口径、`__pycache__` 残留、graybox 默认 dry-run、`level_data_check` docstring；**剩余** `recolor_tiles` 双槽、生成器幂等/断言/硬编码。BUG-095 / 110 / 111 已随 E1 `e6aa8f7` 修完；BUG-112 / 113（E1 衍生）已修（工作树，待提交：`anim_consts.gd:8` 单一源、`player.gd:150`、`player.gd:124-127`、`tests/anim_contract_test.gd:134`）。BUG-096 / 102 / 103 / 108 归对话 7。
 6. ~~**C 组运行时（BUG-023..030 / 083 / 088 / 089）**~~ ✅ 2026-11-27 已修（`6dfdd0e` / `a7b72a2`），见 §3.5；顺序原为 BUG-023 重生点 → 024 F1 崩溃 → 025 朝向 → 026 相机缺省 → 027 区域退出 → 029 检查点顺序 → 028/030。
 7. 每批之后跑 `py -3.12 tools/run_checks.py`（要求 exit 0 + 未验证项已登记）+ `tools/check_doc_refs.py` + `tools/compare_golden.py` + 11 个旧回归 + 4 个 C 批探针（有 Godot 时；无 Godot 时 `runtime_probes` SKIP）+ 必要实机确认；回填本台账后**停下汇报并给 commit message**，由用户提交。
 
@@ -390,7 +417,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 - 2026-11-16 终点体验批次（§3.10）引入了**统一的控制锁** `player.gd` 的 `lock_control()`：M3 做死亡/结算/过场时一律走它，不要在 `player.gd` 里另开 `_dead`/`_game_over` 门闩，否则两套锁互相打架；通关后的兜底 `_keep_in_arena()` 只对 `_goal_reached` 生效，别把它当成全局防坠。
 - `Settlement` 是运行时 `CanvasLayer`（`SETTLE_LAYER=10`），不在场景文件里；要在编辑器里看它，得实机通关或临时 eval 调 `_play_settlement()`。
 - D 组修完后的**读文档顺序**：`docs/tools.md` §2 三段（门禁 11 / 工作流 8 / 美术生成器 16 个，共 35 个全登记，不再凭记忆猜脚本）+ §2.4 护栏用法；`docs/credits.md` §0 口径（`tools/` 已入库可复跑 vs `out/` 未入库不可复跑）+ §3 带日期复核记录不回改；历史稿看 `docs/audit-2026-11-12.md` 的勘误 E1/E2 与 `docs/rk023_audit.md` §7 E1–E5。
-- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；剩余问题集中在工具（E）与仓库卫生（对话 7）；B/C/F 已收口。
+- 资产像素本身没有已知坏图（126 张全过附录 A 机器项）；E1 收口后剩余问题集中在 `recolor_tiles` 双槽、`bg_gen` 幂等/断言/硬编码（E）、仓库卫生（对话 7）；BUG-112/113 已修（工作树，待提交），B/C/F 已收口。
 - 若新对话修复了本文任一条，请同步更新对应行（加「已修 + 提交号 + 日期」），避免台账再次变成假话。
 
 ## 9. 机制登记（寿命表，2026-11-16 立）
@@ -417,9 +444,9 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | `tools/human_signoff.txt` | A 组 | 204 处人工签核的机器凭据（`M12 36` + Q5 59 / Q6 36 / Q9 36 / Q10 73） | 永久 | 签核制度变更时重写 |
 | `tools/appendix_a_na.txt` | A 组 | Q7 na 名单（`moss_crow`） | 永久 | 名单变更时同步 |
 | BLOCKED 状态 + 「未验证 N 项」汇总行 | A 组 | 区分「没量过」与「量过没过」（`Q4=A`） | 永久 | — |
-| `tools/check_doc_refs.py` + `tools/doc_refs_allow.txt` | 护栏（`1ae03a6`） | 文档引用：脚本/参数/路径/表格结构/机制登记 | 永久 | 豁免超 40 条或出现误报时复查 |
-| `tools/check_doc_refs.py` 判据 8（正文草稿标记，2026-11-28 增） | 监管（队长自身失误复盘） | `docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL；fenced 块与反引号 span 内不计；`--self-test` 4 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 真实仓零红） | 永久 | 引述这些词一律放进反引号或 fenced；真实仓误报先改写法，确需放行再扩 allow（当前 0 条） |
-| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 529 指标数值回归；基线带 `captured_commit`，受监视路径有改动即 `[stale]` exit 2（BUG-104）；无字符串键指标走 `ALLOWED_UNTAGGED`，稳定指标消失必须 `--accept-disappeared`（BUG-106） | 永久 | 场景增删或受监视路径改动后在全绿状态 `--write` 重建；基线必须单独一笔提交 |
+| `tools/check_doc_refs.py` + `tools/doc_refs_allow.txt` | 护栏（`1ae03a6`） | 文档引用：脚本/参数/路径/表格结构/机制登记；每条豁免当轮必须命中（反向判据，BUG-095） | 永久 | 豁免超 40 条或出现误报时复查 |
+| `tools/check_doc_refs.py` 判据 8（正文草稿标记，2026-11-28 增） | 监管（队长自身失误复盘） | `docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL；fenced 块与反引号 span 内不计；`--self-test` 5 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 过期豁免必红 / 真实仓零红） | 永久 | 引述这些词一律放进反引号或 fenced；真实仓误报先改写法，确需放行再扩 allow（当前 0 条） |
+| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 529 指标数值回归；基线带 `captured_commit`，受监视路径有改动即 `[stale]` exit 2（BUG-104）；无字符串键指标走 `ALLOWED_UNTAGGED`，稳定指标消失必须 `--accept-disappeared`（BUG-106），支持场景限定键（BUG-110）；二次 `--write` 不把基线自身算来源脏（BUG-111） | 永久 | 场景增删或受监视路径改动后在全绿状态 `--write` 重建；基线必须单独一笔提交 |
 | `docs/evidence/rk023_l1_art_320x180.png` 等入册证据 | A 组 | M2/M3/M12 读的入库件（不读被忽略的 `out/`） | 永久 | 换图须重拍并记 sha256 |
 | `docs/history/bugs-archive-*.md` | 压缩（本批） | 已修 BUG 详情归档 | 永久（只追加） | 每批新建一个日期文件 |
 | `player.gd` 的 `lock_control()` + `Settlement` 结算层 | G 组 | 通关即锁与结算（M3 死亡/过场复用） | 永久 | M3 接入死亡/过场时复核，不要另开 `_dead` 门闩 |

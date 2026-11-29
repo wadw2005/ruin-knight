@@ -92,6 +92,20 @@ func _check(check_name: String, ok: bool, detail: String) -> void:
 		print("[test] name=%s result=FAIL detail=%s" % [check_name, detail])
 
 
+## CAND-1-03：v²/(2a) 是连续积分值；60 Hz 下逐帧离散积分会多出约一帧的速度量，
+## S01 的期望位移必须用同一离散公式推导，否则 ±1px 容差刚好盖住真实偏差（实测差 0.75px）。
+func _expected_run_dx(frames: int) -> float:
+	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
+	var accel: float = _t("acceleration")
+	var max_speed: float = _t("max_speed")
+	var v: float = 0.0
+	var total: float = 0.0
+	for i: int in range(frames):
+		v = minf(v + accel * dt, max_speed)
+		total += v * dt
+	return total
+
+
 func _test_s01() -> void:
 	_new_world()
 	_add_floor(-200.0, 600.0, 0.0)
@@ -101,9 +115,8 @@ func _test_s01() -> void:
 	await _step(6)
 	var vx: float = _player.velocity.x
 	var dx: float = _player.global_position.x - x0
-	## 匀加速位移 = v²/(2a)；60Hz 离散积分会差一帧量级，容差 ±1px（缺陷单 D6 记录）。
-	var expect_dx: float = _t("max_speed") * _t("max_speed") / (2.0 * _t("acceleration"))
-	_check("S01", absf(vx - _t("max_speed")) <= 1.8 and absf(dx - expect_dx) <= 1.0,
+	var expect_dx: float = _expected_run_dx(6)
+	_check("S01", absf(vx - _t("max_speed")) <= 1.8 and absf(dx - expect_dx) <= 0.5,
 			"vx=%.2f dx=%.2f expect_dx=%.2f" % [vx, dx, expect_dx])
 	Input.action_release("move_right")
 

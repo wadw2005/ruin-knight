@@ -55,6 +55,7 @@ UNVERIFIED_PREFIX = "未验证"
 # 并保持退出码 0（BLOCKED）。本地 DSH 沙箱会拦截 Godot 的 user:// 写入，探针必须由
 # godot_* 工具启动，不能在这里子进程拉起；CI / 有 Godot 的开发机由本步骤真跑。
 RUNTIME_PROBE_SCENES: tuple[str, ...] = (
+    "scenes/tests/respawn_fallback_test.tscn",
     "scenes/tests/c1_probe.tscn",
     "scenes/tests/c2a_probe.tscn",
     "scenes/tests/c2b_probe.tscn",
@@ -65,6 +66,9 @@ RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/jump_height_test.tscn",
     "scenes/tests/l1_traversal_test.tscn",
     "scenes/tests/data_contract_runtime_test.tscn",
+    # C-02 静态几何门禁：level_data_check 校验 spawn/segment/zone/trigger/goal 落点，
+    # 不接进这里就只在人工采集 golden 时才跑，等于「有判据没门禁」。
+    "scenes/tests/level_data_check.tscn",
 )
 RUNTIME_TIMEOUT_S = 180
 

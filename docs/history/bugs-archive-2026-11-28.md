@@ -33,3 +33,11 @@
 | BUG-111 | 二次 `--write` 元数据：`capture_metadata(root, ignore=…)` 在算 `captured_dirty` 前排除基线目标路径；`--self-test` 增 `second_write_ignores_baseline`（两次写均 `captured_dirty=[]`） | `e6aa8f7` | `docs/bugs.md` §3.7 |
 | BUG-112 | E1 衍生：FPS 允许集在运行时/合同测试仍有字面量副本。已把允许集下沉 `scripts/shared/anim_consts.gd:8`（唯一源），`scripts/player/player.gd:150` 改 `AnimConsts.FPS_ALLOWED.has(...)`，`tests/anim_contract_test.gd:90` 与 `tools/sprite_frames_builder.gd:94` 同源；`check_art_metrics.py` 增 `FPS_DEF_RE`/`FPS_LITERAL_RE`（换名复制也拦），`--self-test` 7/7 | `72dadea` | `docs/bugs.md` §3.7 |
 | BUG-113 | E1 衍生：运行时武器条带宽缺整除判据。`scripts/player/player.gd:124-127` 在整数除法前判余数并 `push_error("[weapon] body_width_not_divisible …")`；`tests/anim_contract_test.gd:134` 加 `aud01_width_divisible` 合同断言；32/31 探针现出 3 条错误 | `72dadea` | `docs/bugs.md` §3.7 |
+
+---
+
+## 勘误（2026-11-29 审计窗口，只追加）
+
+- **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。
+- **B-08 的「38 个 tracked .uid」**：2026-11-29 复核为 **37 个**（差额是 `junk.gd.uid` 已随 `95c362e` 删除）；已在 `docs/bugs.md` §2.3 B-08 修正。
+- 本文件其余表行未复核，保持迁入时原样（2026-11-29 审计只做状态回填，不回改历史正文）。

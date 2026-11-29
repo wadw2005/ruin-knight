@@ -32,8 +32,8 @@
 | 附录 A | 126 张 0「否」；Q12 126/126；**人工 204 处已签收**（`tools/human_signoff.txt`） | `py -3.12 tools/check_appendix_a.py --quiet` |
 | 附录 B | WARN 0；M1–M9 PASS；**M10 BLOCKED**（运行时未接线）；**M11 PASS**（机器判据）；**M12 PASS**（读签核）；M2 石族 0.9531 / M3 E 0.0000 | `py -3.12 tools/check_art_metrics.py --quiet` |
 | 60 FPS | `samples=33 fps_min=60 fps_max=60 fps_avg=60.0 goal=true frames=2108` | 窗口跑 `scenes/tests/art_full_test.tscn` |
-| headless 回归 | 11 个旧回归 `scenes/tests/*.tscn` exit 0；`scenes/tests/` 现 16 个（另 4 个 C 批探针 + `data_contract_runtime_test`，无 Godot 时 `runtime_probes` SKIP）；golden 采集 19 个场景（11 tests + 8 关卡/预览） | `godot_run_headless --scene <scene>` |
-| 数值回归（golden） | **19 场景 / 529 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；基线自带 `captured_commit`） | `py -3.12 tools/compare_golden.py` |
+| headless 回归 | 11 个旧回归 `scenes/tests/*.tscn` exit 0；`scenes/tests/` 现 17 个（11 旧回归 + C 批 4 探针 + 2026-11-29 新增 `respawn_fallback_test` + `data_contract_runtime_test`；其中 5 个探针由 `runtime_probes` 跑，无 Godot 时 SKIP）；golden 采集 19 个场景（11 tests + 8 关卡/预览） | `godot_run_headless --scene <scene>` |
+| 数值回归（golden） | **19 场景 / 529 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；2026-11-29 修复轮重采后 539；基线自带 `captured_commit`） | `py -3.12 tools/compare_golden.py` |
 
 > 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表前 8 项 PASS 现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
 > D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；护栏 `py -3.12 tools/check_doc_refs.py` 的扫描篇数与引用数由脚本自己打印（本文不复制这些数字，避免改一处就过期），**DOC=0** 才算过。
@@ -73,7 +73,7 @@ BUG-037..040 在台账中没有独立记录。按「初版映射只作历史」�
 | B-05 | BUG-003 | 保留 |
 | B-06 | BUG-036（冲突） | BUG-036 已被 D 组占用；「仓库卫生组」由组 7 六条（BUG-096/102/103/108/114/115）与本轮卫生项承接，不另占号 |
 | B-07 | BUG-037 | 原指 `scripts` 目录下的 `junk.gd`；本轮已删除该文件与其 `.uid`，不另占号 |
-| B-08 | BUG-038 | 原指 `.uid` 缺失；实测 38 个 tracked `.uid` 均有对应文件，删 `junk.gd` 后其孤儿 `.uid` 一并删除，当前不复现 |
+| B-08 | BUG-038 | 原指 `.uid` 缺失；实测 tracked `.uid` **37 个**（2026-11-29 复核：`git ls-files '*.uid'` = 37，与 37 个 `.gd` 一一配对；组 8 归档时写的 38 是删 `junk.gd` 前的数），删 `junk.gd` 后其孤儿 `.uid` 一并删除，当前不复现 |
 | B-09 | BUG-039 | 原指 credits 指向 `out/`；已由 BUG-031 的 `docs/credits.md` §0 口径覆盖（`tools/` 可复跑 / `out/` 未入库），BUG-039 无独立记录 |
 | B-10 | BUG-040 | 原指新克隆冷色图集未实测；本轮在 `git archive` 冷启动副本跑 `recolor_tiles.py --check --tileset`，2 个图集均 OK，结果见本轮交接报告（`out/` 未入库） |
 
@@ -286,7 +286,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
    - `py -3.12 tools/run_checks.py`（9 行 = 8 项静态 + `runtime_probes`，含阈值与数据契约）→ 必须 exit 0；
    - `py -3.12 tools/check_doc_refs.py`（脚本/参数/路径引用）→ 必须 exit 0；
    - 数值回归：重采日志后 `py -3.12 tools/compare_golden.py` → 必须与 `tests/golden/scene_metrics.json` 一致
-     （19 场景 / 529 指标；采集流程见 `docs/tools.md` §2.4）。
+     （19 场景 / 529 指标；2026-11-29 修复轮新增 `level_data_check` 10 个指标，重采后 539；采集流程见 `docs/tools.md` §2.4）。
 6. **一批一存档点**。一批改动 → 汇报 + commit message → 用户提交；出问题整批 `git revert`，
    不带病继续修下一条。
 7. **不顺手重构**。修 A 组不动 B 组文件；发现别的 BUG 只登记，不改。
@@ -326,7 +326,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 | G-05 | 无音频 | `assets/audio/{music,sfx}` 只有 `.gitkeep`；`AudioStreamPlayer*` 在 gameplay 代码 0 处（仅 `autoload/mcp_interaction_server.gd` 工具桥引用） | M3 之后 |
 | G-06 | 苔鸦 telegraph 首帧多停 1 tick（M10） | `data/anim_table.tres` 已记 `frames=3 / fps=8.0 / note 首帧多停`；`scripts/` 无落点 → M10 现为 BLOCKED | RK-022 二期 |
 | G-07 | 灰盒模式道具是纯色块 | `art_skin=false` 时 checkpoint/goal/stele 画 Polygon2D；`art_skin=true` 才贴图 | 设计如此 |
-| G-09 | 关卡数据 dump 不认 `hole` | `tools/level_data_check.gd:54` 只打印 `seg.kind`，不含 `level_segment.hole`；现有段改 `hole=true` 时 golden 的 rect 指标不变，但新增坑段会新增 rect 指标（`compare_golden` 只计「新增指标」不判红；BUG-100 的判据盲区，运行时侧已由 P4 兜住） | 下次动 dump 或 M4 关卡任务时补 |
+| G-09 | ~~关卡数据 dump 不认 `hole`~~ **2026-11-29 已修** | `tools/level_data_check.gd` 的 segment 行补 `hole=%s`；几何判据与 `scripts/shared/level_geometry.gd` 共用；常驻探针 `tests/respawn_fallback_test.gd`。**覆盖面同时补强**：默认扫描 `res://data/levels/` 全部布局（`test_room_layout` 由此纳入，不再依赖 `paths` 枚举），新增关卡自动受检；目录内坏 `.tres` / 非布局资源判 `layout_load_failed` / `layout_wrong_type`（fail-closed） | 已闭合（2026-11-29） |
 | G-08 | 数据契约判据只覆盖「资源脚本」 | `check_data_contract.py` 判据 A 只扫 `scripts/resources/*.gd`；`feel_test.gd` 的 `GROUND_TOP=160`/`TILE`/8 个 `COLOR_*`（:16-23）这类**关卡布局常量**仍写死在脚本里，不被判据覆盖 | 关卡布局常量是否也要外置，等 M4 关卡任务时裁定 |
 
 
@@ -411,7 +411,8 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 #   把玩家传到 x=3150 → 期望 [level] goal_settled respawns=0、控制锁住、出现 TEMPLE CLEARED 结算
 #   再把玩家丢到 (600,400) → 期望回到 (3150,148)，[level] settle_guard x=3150，respawn_count 不涨
 
-# 11 个旧 headless 回归（feel_test 必须 --quit-after 120；C 批 4 个探针另由 runtime_probes 跑）
+# 11 个旧回归（feel_test 必须 --quit-after 120；C 批 4 探针 + respawn_fallback_test 由 runtime_probes 跑，
+# 另复跑 movement/jump_height/l1_traversal/data_contract_runtime/level_data_check）
 #   scenes/tests/{movement,l1_traversal,scene_contract,jump_height,anim_contract,
 #                 level_data_check,tile_palette,graybox_dump,sprite_frames_build,
 #                 art_full,feel_test}.tscn
@@ -439,10 +440,11 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | 机制 | 引入阶段 | 用途 | 寿命 | 复查 / 淘汰条件 |
 |---|---|---|---|---|
 | `tools/run_checks.py` | A 组 | 统一自检入口（8 项静态 + `runtime_probes`，B 组起含 `data_contract`）+ 三态 + 汇总首行「未验证 N 条」 | 永久 | `CHECKS` 项数上限 10（运行时探针是独立的第 9 步，不占该名额），超了先合并再新增 |
-| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 4 个探针场景（`c1` / `c2a` / `c2b` / `c2c_probe`）+ 4 个回归场景；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 用 `--skip-runtime` 显式跳过并打印「跳过 1 项」（BUG-102 已修 `e381ec0`），有 Godot 的环境用 `--require-godot` 改为必跑 |
+| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 5 个探针场景（`respawn_fallback_test` + `c1` / `c2a` / `c2b` / `c2c_probe`）+ 5 个回归场景（`movement` / `jump_height` / `l1_traversal` / `data_contract_runtime` / `level_data_check`）；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 用 `--skip-runtime` 显式跳过并打印「跳过 1 项」（BUG-102 已修 `e381ec0`），有 Godot 的环境用 `--require-godot` 改为必跑 |
 | `tools/check_data_contract.py` | B 组 | 数据契约判据 A（`scripts/resources/*.gd` 的 `@export` 默认值必须为空）+ 判据 B（`## @required` 字段必须写进 `.tres`）；`--self-test` 7 例 fixture 防「恒绿 / 恒红」（B 组补证 B-2a；S6 = 注释句子里出现 `@required` 不算标记，BUG-101） | 永久 | 新增资源脚本必须带 `## @required`；换判定口径要先改注释与白名单；必填标记只认行首 `## @required` |
 | `tools/data_contract_allow.txt` | B 组 | 判据 A 的枚举哨兵豁免（`none`/`body`/`feet`/`ground`/`warm` 共 5 条，未命中即 FAIL） | 永久 | 枚举默认值变更时同步，只许减不许滥加 |
 | `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn` | B 组补证 B-2b | 四个运行时探针固化（P1 检查点 light fps 守护 / P2 `test_room` 真坑重生 / P3 `anim_table`→SpriteFrames parity / P4 `hole` 段在两个建造器里都无碰撞不换皮），18 项断言 + 四类反向注入；不采入 golden | 永久 | 新增运行时不变式先加探针再改行为；产物层数变化同步 `EXPECTED_LAYERS`；共享值语义变更同步 P4 |
+| `scripts/shared/level_geometry.gd` | 2026-11-29（CAND-2-03 / CAND-3-01） | 关卡几何唯一判据：玩家包围盒、`can_stand`、重生/终点落点回退；运行时与 `tools/level_data_check.gd` 共用同一份，不各写一套 | 永久 | 玩家碰撞盒或贴地容差变更时必须同步常量（`respawn_fallback_test` 的 4 条 `player_*_sync` 会红）；新增落点必须走 `resolve_respawn` |
 | `scripts/resources/level_segment.gd` 的 `hole` 字段 | B 组衍生（BUG-100） | 与 `kind` 正交的物理语义：`hole = true` 的段不建碰撞、不换皮，只画深色竖井；两个建造器共用同一解释 | 永久 | 新增段消费方必须读 `hole` 而不是猜 `kind`；坑色 `debug_pit` 只在布局含 `hole` 段时必填；消费者登记表见 `docs/case_bug100_shared_value.md` 附录（§11.3 实例） |
 | 资源脚本的 `## @required` + `missing_fields()` | B 组 | 「默认值留空 + 字段必填」的机器可读契约，运行时缺字段即 `push_error` | 永久 | 新增 `@export` 必须同标 `## @required` 或写清为什么不标 |
 | `tools/check_constitution.py` | A 组 | 宪法机械判据（9 项，含 autoload 注册；扫描含 `tools/`） | 永久 | 宪法改节时同步 |
@@ -457,7 +459,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | BLOCKED 状态 + 「未验证 N 项」汇总行 | A 组 | 区分「没量过」与「量过没过」（`Q4=A`） | 永久 | — |
 | `tools/check_doc_refs.py` + `tools/doc_refs_allow.txt` | 护栏（`1ae03a6`） | 文档引用：脚本/参数/路径/表格结构/机制登记；每条豁免当轮必须命中（反向判据，BUG-095） | 永久 | 豁免超 40 条或出现误报时复查 |
 | `tools/check_doc_refs.py` 判据 8（正文草稿标记，2026-11-28 增） | 监管（队长自身失误复盘） | `docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL；fenced 块与反引号 span 内不计；`--self-test` 5 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 过期豁免必红 / 真实仓零红） | 永久 | 引述这些词一律放进反引号或 fenced；真实仓误报先改写法，确需放行再扩 allow（当前 0 条） |
-| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 529 指标数值回归；基线带 `captured_commit`，受监视路径有改动即 `[stale]` exit 2（BUG-104）；无字符串键指标走 `ALLOWED_UNTAGGED`，稳定指标消失必须 `--accept-disappeared`（BUG-106），支持场景限定键（BUG-110）；二次 `--write` 不把基线自身算来源脏（BUG-111） | 永久 | 场景增删或受监视路径改动后在全绿状态 `--write` 重建；基线必须单独一笔提交；比对还须查**工作树**，受监视文件未提交改动即 `[stale]`（BUG-114，已修 `e381ec0`） |
+| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 529 指标数值回归（2026-11-29 修复轮重采后 539）；基线带 `captured_commit`，受监视路径有改动即 `[stale]` exit 2（BUG-104）；无字符串键指标走 `ALLOWED_UNTAGGED`，稳定指标消失必须 `--accept-disappeared`（BUG-106），支持场景限定键（BUG-110）；二次 `--write` 不把基线自身算来源脏（BUG-111） | 永久 | 场景增删或受监视路径改动后在全绿状态 `--write` 重建；基线必须单独一笔提交；比对还须查**工作树**，受监视文件未提交改动即 `[stale]`（BUG-114，已修 `e381ec0`） |
 | `docs/evidence/rk023_l1_art_320x180.png` 等入册证据 | A 组 | M2/M3/M12 读的入库件（不读被忽略的 `out/`） | 永久 | 换图须重拍并记 sha256 |
 | `docs/history/bugs-archive-*.md` | 压缩（本批） | 已修 BUG 详情归档 | 永久（只追加） | 每批新建一个日期文件 |
 | `player.gd` 的 `lock_control()` + `Settlement` 结算层 | G 组 | 通关即锁与结算（M3 死亡/过场复用） | 永久 | M3 接入死亡/过场时复核，不要另开 `_dead` 门闩 |
@@ -465,6 +467,6 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | 本台账 §3.6 修复纪律 + §9 寿命表 | 护栏 / 压缩 | 防「改 A 忘同步 B」与台账膨胀 | 永久 | 纪律条目超 10 条时合并同类 |
 | `docs/history/handoff_retired_2026-11-16.md` + 交接稿退役策略 | 压缩（本批） | 把「交付即过期」的开工交接稿移出活文档面（12 篇 / 2209 行），只留批次 / 行数 / 去向；原文用 `git show <退役前提交>:<原路径>` 取回 | 永久 | 新交接稿交付后同批登记并退役；索引只写去向，不复制会过期的数字口径 |
 | `docs/derived_bugs.md` | 压缩（本批） | 修复期派生 / 暴露 / 误判 BUG 总账：阶段 + 事实 + 根因 + 预防 + 密度 | 永久（只追加） | 新批次按 §0 一览加一行；历史阶段小节不改；台账 §2.1 仍是状态权威 |
-| `docs/fix_plan_b_group.md` / `docs/fix_plan_all_bugs.md` | 计划（本批） | 逐组施工计划 + 对话切分（字段映射表、验收口径、红线引用） | `临时:各组落地后转存档` | **2026-11-28 已到复查点**：组 1–7 已落地，`docs/fix_plan_b_group.md` 已标方案存档；组 8 收尾完成后把 `docs/fix_plan_all_bugs.md` 移入 `docs/history/` |
+| `docs/fix_plan_b_group.md` / `docs/fix_plan_all_bugs.md` | 计划（本批） | 逐组施工计划 + 对话切分（字段映射表、验收口径、红线引用） | `临时:各组落地后转存档` | **2026-11-28 已到复查点**：组 1–7 已落地，`docs/fix_plan_b_group.md` 已标方案存档；组 8 收尾完成后把 `docs/fix_plan_all_bugs.md` 移入 `docs/history/`；**2026-11-29 复核改判：留在原位**——`docs/fix_strategy.md` 有 15 处以「§3 对应行」引用它，移档会让活文档引用同时失效，收益只是少一篇活文档；组 8 状态已在 §3 第 8 行回填 |
 | 编号复用约定（§2.3 一句 + 派生总账 §5.1 对照表） | 压缩（本批） | 防「087/089/090..094」在回档前后含义混淆；引用旧编号必须带阶段 | 永久 | 2026-11-28 触发条件已满足（最高号 ≥095）：可删 `docs/derived_bugs.md` §5.1 对照表、只留「不得复活已丢弃编号」一句；删表须同改 `docs/bugs.md` §2.3 的指针，不删不算违规（2026-11-29 组 8 复核未删） |
 | 已修小节的「正向 / 反向 / 引用」三行断言（`docs/history/bugs-archive-*.md` + `docs/bugs.md` §3.4b） | B 组补证 B-2c | 每个已修批次在档案小节里贴一条可复跑的正向、一条必红的反向、一条引用落点，复跑时逐条对照 | 永久 | 新增已修批次必须三行齐全；缺行视为回填未完成（`fix_strategy` H1）；「引用」行只写落点、**禁写死行号与命中数**（它们随每次编辑漂移，复核一律跑 `git grep`） |

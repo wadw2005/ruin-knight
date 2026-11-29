@@ -11,6 +11,8 @@ const PropDefRes := preload("res://scripts/resources/prop_def.gd")
 const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 ## 通关结算的标题字体（8x8 像素字体，RK-021）。
 const UIFontRes := preload("res://scripts/ui/ui_font_8x8.gd")
+## 几何语义（可站立 / 重生点回退）：运行时与 tools/level_data_check.gd 共用同一份判据。
+const LevelGeometry := preload("res://scripts/shared/level_geometry.gd")
 
 ## 换皮（RK-023）：true 时用瓦片铺地形视觉 + 贴图道具，碰撞仍由 StaticBody2D 提供；
 ## false 时画纯色灰盒块（地形色取 layout.debug_color_for()，道具色取 prop.debug_color），
@@ -86,7 +88,7 @@ func _ready() -> void:
 	_build_goal()
 	## BUG-023：未过存档点时的重生点就是关卡出生点（不是 (0,0)）；
 	## 过存档点后由 _on_checkpoint_body_entered 覆盖。
-	_checkpoint_position = layout.player_spawn
+	_checkpoint_position = _resolved_respawn(layout.player_spawn, "spawn")
 	_player.global_position = _checkpoint_position
 	_camera.set("target", _player)
 	_camera.set("room_width", layout.level_width)
@@ -135,19 +137,44 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _player.global_position.y > layout.fall_limit:
 		_respawn_count += 1
-		print("[level] respawn reason=fell x=%.1f" % _checkpoint_position.x)
-		_player.global_position = _checkpoint_position
+		## CAND-2-03：检查点重生点不再直接信任 (x - trigger_offset.x, floor_y)——
+		## 该点可能落在实体段里（cp2 的 2176 就在台阶 1840..2200 内部），直接传回去会
+		## 反复「掉出→传回实体→再掉出」。落点统一过 LevelGeometry 校验，越界回退。
+		var target: Vector2 = _resolved_respawn(_checkpoint_position, "respawn")
+		print("[level] respawn reason=fell x=%.1f fallback=%s"
+			% [_checkpoint_position.x, "false" if target.is_equal_approx(_checkpoint_position) else "true"])
+		_player.global_position = target
 		_player.velocity = Vector2.ZERO
 		_camera.call("reset_look_ahead")
+
+
+## 落点整形：能站就原样返回；放不下时按 LevelGeometry 的规则回退并留日志。
+## where 只是日志字段（spawn / respawn），不参与判定。
+## 回退也失败时（数据连出生点都站不住）必须 push_error 留痕——绝不静默把玩家摆到
+## 未经验证的位置，否则又会退化成 CAND-2-03 那种「无限坠落」且日志只有 reason=fell。
+func _resolved_respawn(point: Vector2, where: String) -> Vector2:
+	var target: Vector2 = LevelGeometry.resolve_respawn(layout, point)
+	if not LevelGeometry.can_stand(layout, target):
+		push_error("[level] respawn_unstandable where=%s pos=(%.1f,%.1f)"
+			% [where, target.x, target.y])
+		return target
+	if target.is_equal_approx(point):
+		return point
+	push_warning("[level] respawn_fallback where=%s from=(%.1f,%.1f) to=(%.1f,%.1f)"
+		% [where, point.x, point.y, target.x, target.y])
+	return target
 
 
 ## 通关后的兜底：玩家若从终点门口掉出房间边界，直接摆回门口（不计重生次数、不重播结算）。
 func _keep_in_arena() -> void:
 	if _player.global_position.y <= layout.fall_limit:
 		return
-	_player.global_position = _goal_center
+	## 与重生同一条判据：终点落点若被数据改成不可站立，也要回退并留日志（R5-03）。
+	var target: Vector2 = _resolved_respawn(_goal_center, "goal")
+	_player.global_position = target
 	_player.velocity = Vector2.ZERO
-	print("[level] settle_guard x=%.0f" % _goal_center.x)
+	## 打印实际落点（回退时 x 会偏离 _goal_center.x，日志要说真话）。
+	print("[level] settle_guard x=%.0f" % target.x)
 
 
 func is_goal_reached() -> bool:

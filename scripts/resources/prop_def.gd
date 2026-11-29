@@ -12,6 +12,8 @@ extends Resource
 ## behavior 报出；标 ## @required 的字段由 tools/check_data_contract.py 判据 B 校验。
 
 ## 行为分支：none = 纯装饰 / 实体道具，character = 播动画，checkpoint = 可点亮存档点，goal = 终点门。
+## 下面 @export_enum 的字面量只是编辑器下拉提示；真正的合法集合是 BEHAVIORS，
+## 未知值不再静默降级成普通装饰（CAND-2-01），由 missing_fields() 报出。
 @export_enum("none", "character", "checkpoint", "goal") var behavior: String = "none"
 ## @required
 ## 资产 id：静态道具节点名由 "Prop_<prop_id>_<x>" 生成，也用于日志。
@@ -57,10 +59,22 @@ extends Resource
 @export var trigger_offset: Vector2 = Vector2.ZERO
 
 
+## 合法 behavior 集合的唯一来源：@export_enum 只是编辑器下拉，序列化时不校验，
+## 所以运行时与静态门禁都必须查这里（否则写错一个字母就静默变成纯装饰道具）。
+const BEHAVIORS: Array[String] = ["none", "character", "checkpoint", "goal"]
+
+
+## behavior 是否合法（静态门禁与运行时体检共用）。
+func is_known_behavior() -> bool:
+	return BEHAVIORS.has(behavior)
+
+
 ## 按 behavior 的必填字段（空数组 = 数据完整）。
 ## character 不吃贴图，checkpoint / goal 吃触发盒——用一条通用规则会误报（R3）。
 func missing_fields() -> PackedStringArray:
 	var missing: PackedStringArray = PackedStringArray()
+	if not is_known_behavior():
+		missing.append("behavior")
 	match behavior:
 		"character":
 			if sprite_frames == null:

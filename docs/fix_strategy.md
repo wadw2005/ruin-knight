@@ -507,7 +507,7 @@ golden：`feel_test` 改后重采应与基线一致（普通跑不掉坑，指�
 修法（已按 A 案落地 `e6aa8f7`）：
 
 1. `is_allowed()` 删除；`match_allow(token)` 返回命中的条目、`used_allow` 逐条记账（脚本 / 参数 / 路径三处调用点各自传集合）；
-2. 遍历结束后 `for token in sorted(allow - used_allow): report(f"豁免条目 {token} 未命中任何引用（白名单不许烂）")`；真实仓 23 篇 PASS；
+2. 遍历结束后 `for token in sorted(allow - used_allow): report(f"豁免条目 {token} 未命中任何引用（白名单不许烂）")`；真实仓 23 篇 PASS（2026-11-29 复核为 25 篇）；
 3. 计数口径已改为每次识别到参数就 `checked_flags += 1`（真实参数引用数），输出文案不变；
 4. 不新增 `run_checks` 项（项数口径不动）。
 
@@ -519,7 +519,7 @@ golden：`feel_test` 改后重采应与基线一致（普通跑不掉坑，指�
 | S2 | 反引号 span 内引述上述词 | 未检 | exit 0（不算） |
 | S3 | fenced 块内引述上述词 | 未检 | exit 0（不算） |
 | S4 | 过期豁免（allow 里写一条指向不存在引用的条目） | **exit 0（假绿）** | exit 1 且消息指名该条 |
-| S5 | 真实仓 `--root .` | exit 0 | exit 0（反向判据零红，23 篇 PASS） |
+| S5 | 真实仓 `--root .` | exit 0 | exit 0（反向判据零红，23 篇 PASS；2026-11-29 复核为 25 篇） |
 
 fixture 必须 `tempfile.mkdtemp()`；`out/` 在 `SKIP_DIRS` 里，`--root` 指过去会 exit 2。
 S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改真实仓。
@@ -546,7 +546,7 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
 #### 7.2.4 落地结果（2026-11-28）
 
 - 提交：`335c6ba`（D1–D4 五文件：`build_sprite_frames.gd` / `build_sprite_frames_runner.gd` / `check_art_metrics.py` / `graybox_dump.gd` / `sprite_frames_builder.gd`，+202/−41）；`e6aa8f7`（计划 A 四条门禁：`check_doc_refs.py` / `compare_golden.py` / `doc_refs_allow.txt` / `level_data_check.gd`，+178/−58）；`49859ff`（golden 重采绑定 `e6aa8f7`，指标数不变）。
-- 验收原文：`check_doc_refs --self-test` 5/5；`compare_golden --self-test` 19/19；`check_art_metrics --self-test` 7/7（BUG-112 后）；`run_checks` 9 行（8 PASS + `runtime_probes` SKIP）exit 0；`check_doc_refs --quiet` 23 篇 exit 0；`compare_golden` 19 场景 / 529 指标 exit 0。
+- 验收原文：`check_doc_refs --self-test` 5/5；`compare_golden --self-test` 19/19；`check_art_metrics --self-test` 7/7（BUG-112 后）；`run_checks` 9 行（8 PASS + `runtime_probes` SKIP）exit 0；`check_doc_refs --quiet` 23 篇 exit 0；`compare_golden` 19 场景 / 529 指标 exit 0（2026-11-29 复核：`compare_golden --self-test` 21 例、`check_doc_refs --quiet` 25 篇、golden 539 指标；本行保留为当日验收原文）。
 - D 组语义：`max_white_block` 的 `side` / `count` 分开累计（5×5 现行即 FAIL，2×2+1×3 新报 `(3,4)`）；`FPS_ALLOWED` 收口为 builder 单一源；`validate_table()` 统一两入口；graybox 默认 dry-run；`--script` 实测不卡但会写盘。
 - 已于 2026-11-28 收口（见 §7.2.5）：`recolor_tiles` 双槽与编码无关 `--check`、`bg_gen` 幂等/断言、`recover_ctex` 参数化由 E2 `09a0b21` 修完；F 批两行注释由 `7c23c4e` 修完。BUG-112/113 于 2026-11-28 晚由 `72dadea` 修复（基线重采 `e1e0385`）：FPS 允许集下沉 `scripts/shared/anim_consts.gd:8`、`player.gd:150` 与 `tests/anim_contract_test.gd:90` 同源；`player.gd:124-127` 判条带宽余数、`tests:134` 加 `aud01_width_divisible`；证据 `out/handoff/E1-BUG-112-113-report.md`，基线已重采 `e1e0385`。
 

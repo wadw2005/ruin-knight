@@ -24,8 +24,13 @@ jobs:
         # 拦的是「改代码忘了同步文档」这类尾巴（删掉的 --flag 仍写在文档里、证据图指旧目录）。
         run: python tools/check_doc_refs.py --quiet
       - name: 门禁脚本自检（故障注入）
-        # 两个自检都不依赖 Godot / out/logs：check_doc_refs 的过期豁免、compare_golden 的基线元数据。
-        # 顺序：脚本参数已存在 → CI 调用 → 文档提及（docs/tools.md §4）。
+        # 全部自检都不依赖 Godot / out/logs：check_doc_refs 的过期豁免、compare_golden 的基线元数据、
+        # check_data_contract 的默认值与 @required、check_art_metrics 的阈值解析、run_checks 的缺引擎两态、
+        # check_constitution 的时间戳快照。顺序：脚本参数已存在 → CI 调用 → 文档提及（docs/tools.md §4）。
         run: |
           python tools/check_doc_refs.py --self-test
           python tools/compare_golden.py --self-test
+          python tools/check_data_contract.py --self-test
+          python tools/check_art_metrics.py --self-test
+          python tools/run_checks.py --self-test
+          python tools/check_constitution.py --self-test

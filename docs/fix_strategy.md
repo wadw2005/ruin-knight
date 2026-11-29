@@ -6,6 +6,7 @@
 > **修订（2026-11-27）**：C 批验收暴露「一绿说假话」——`tools/compare_golden.py` 比的是上次采集的日志，
 > 不是 HEAD；据此新增根因 ④c、§4「快照型判据」与 §13.3 的引用标注（见 §12 第 9 条）。
 > 同日二次修订：原「三条硬要求」有两条按字面不可执行，已扩为五条并补采集入口裁定（见 §12 第 10 条）。
+> **证据路径口径（2026-11-29 立）**：§7 / §13 里出现的 `out/...`（报告、探针、日志、fixture）都是本机临时证据——`out/` 已 gitignore、不入库，新克隆上不存在；可入库的证据是提交哈希与正文条款。复查一律重跑命令；在条款里引用 `out/` 时必须标注「未入库」。
 > **用途**：回答「BUG 越修越多，接下来该怎么修」——把「怎么改」升级成「怎么证明改对了」，
 > 并把证明过程沉淀成可复跑的判据，而不是靠记性。
 > **边界**：本文件写**规则、协议、探针、验收判定、失败处理**；不写「修到哪了」（状态见 `docs/bugs.md` §2），
@@ -578,7 +579,7 @@ S2 的「改前红」用**副本**跑现行脚本取证，不许为了造红改�
    2026-11-28 用户授权后已用 `OS.set_environment` 探针在 `out/probe_frames/` 真跑（`ok=true files=8`），升级条件（uid 行数变 / 出现其它 diff → P2 停手）写在 `docs/bugs.md` §3.7。
 7. 收工时台账 §2.1 行数 = 计划计数，差一行就说明还有一条没归属；**2026-11-28 收口后 §2.1 应为 0 行**。
 
-**落地结果（2026-11-28，`e381ec0`）**：六条全部修完且各有探针或 self-test——096 CI 注释改「8 项静态 + runtime_probes」；102 CI 改 `--skip-runtime` 并打印「跳过 1 项」（有引擎时 `--require-godot`）；103 删 `TUNING_SAVE` 白名单、改 snake_case 时间戳判据；108 `user://` 不可写记 `BLOCKED reason=user_write_denied`；114 golden 比对查工作树（`--self-test` 21/21）；115 写盘分支在 `out/probe_frames/` 限域复测（两次 `ok=true`、`uid=` 52 行不变）。基线随之重采 `77c2233`（19 场景 / 529 指标），C 批遗留的两行注释由 `7c23c4e` 修完。**批外遗留（2026-11-28 已完成）**：第 2 条两个 `--self-test` 已进 CI（`constitution.yml` 新步骤）；第 3 条 §2.3 已对账（BUG-036 归 D 组，B-06..B-10 逐条结论）；第 4 条 bin 14 PNG、`junk.gd`/`.uid` 已删，`credits` 由 BUG-031 覆盖，`git archive` 冷启动 8 项静态 PASS + 冷色图集 OK。
+**落地结果（2026-11-28，`e381ec0`）**：六条全部修完且各有探针或 self-test——096 CI 注释改「8 项静态 + runtime_probes」；102 CI 改 `--skip-runtime` 并打印「跳过 1 项」（有引擎时 `--require-godot`）；103 删 `TUNING_SAVE` 白名单、改 snake_case 时间戳判据；108 `user://` 不可写记 `BLOCKED reason=user_write_denied`；114 golden 比对查工作树（`--self-test` 21/21）；115 写盘分支在 `out/probe_frames/` 限域复测（两次 `ok=true`、`uid=` 52 行不变）。基线随之重采 `77c2233`（19 场景 / 529 指标），C 批遗留的两行注释由 `7c23c4e` 修完。**批外遗留（2026-11-28 已完成）**：第 2 条两个 `--self-test` 已进 CI（`constitution.yml` 新步骤；2026-11-29 扩到全部门禁自检，见台账 §1 CI 行）；第 3 条 §2.3 已对账（BUG-036 归 D 组，B-06..B-10 逐条结论）；第 4 条 bin 14 PNG、`junk.gd`/`.uid` 已删，`credits` 由 BUG-031 覆盖，`git archive` 冷启动 8 项静态 PASS + 冷色图集 OK。
 
 ---
 
@@ -990,6 +991,8 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-28 | E1 R1 发现 `tools/compare_golden.py` 不查工作树：采集干净后、提交前改受监视 `.gd` 仍 PASS；另 E1 自查记录 runner 写盘分支重构后未复测（当时无号） | §4 第 4 条补「当前工作树」维度；发号 BUG-114 / BUG-115 归组 7（`docs/bugs.md` §2.1 + §3.7、台账 §2.2.10 / §2.2.11）；§7.3 范围 +2；§12 第 14 条 | 用户 2026-11-28 指出两条无号挂账；`out/handoff/E1-BUG-112-113-report.md` §8 第 6 项 |
 | 2026-11-28 | 回填发现 E2 与组 7 代码已落地（`09a0b21` / `e381ec0` / `7c23c4e`），但 §1.3、§7.2.4、§7.3 仍写「未修 / 留待下一批」 | §1.3 改历史时态并注明已修；§7.2.4 未收口段改指 §7.2.5；新增 §7.2.5（E2 落地结果）；§7.3 标题与第 7 条改完成态并如实补「仍未做」清单；§12 第 15 条 | 提交 `09a0b21` / `e381ec0` / `7c23c4e` / `77c2233` + `out/handoff/E2-report.md` / `E1-group7-report.md` |
 | 2026-11-29 | 组 8 收尾复核交出 7 处文字/口径问题（缺口表 G-05/G-08/G-09、计划对话 8 范围与 §7-2 举例、§9 计划稿寿命到期未登记、台账正文 338 > 320 非空行） | 监管窗口按其报告逐条复跑取证后回填：缺口表 3 行改写、计划 2 处改写、§9 2 行改写、§2.2 整表迁入 `docs/history/bugs-archive-2026-11-28.md`（338 → 313 行）；新档登记 §2.3 失误一条（照抄报告计数） | 用户 2026-11-29 转来的组 8 报告 + 本对话实测（三绿：doc_refs 24 篇 / run_checks 8 PASS+SKIP / golden 529） |
+| 2026-11-29 | 用户转来审计窗口的「未归档文档」清单：「out/ 未入库」断链 20+ 处、8 篇过程文档无性质标记、编号复用对照表删留未决、`docs/credits.md` 指向已退役的交接稿 | 逐条复跑取证后裁定：三篇活文档（`docs/supervision_ledger.md` / `docs/bugs.md` / 本文件）头部各加「证据路径口径」；6 篇过程文档加性质或状态标记；`docs/derived_bugs.md` §5.1 保留并标历史存档；`docs/credits.md` 只加勘误块；`docs/fix_plan_all_bugs.md` 加方案存档 banner；审计模板 §2 去硬数字改语义期望 | 用户 2026-11-29 转来的清单 + 本对话实测（`git status`、Test-Path、活引用 grep） |
+| 2026-11-29 | 修复窗口指出监管汇报把「CI 两个 `--self-test`」当成未做项 | 复跑核对：`4f05c6f` 已在 `.github/workflows/constitution.yml` 接入 `check_doc_refs` 与 `compare_golden` 的自检；真正未接 CI 的是 `check_constitution` / `check_data_contract` / `check_art_metrics` / `run_checks` 四个核心脚本和三个生成器工具；误判登记在 `docs/supervision_ledger.md` §2.3，范围裁决排在其 §3 | `git blame -L 26,32 .github/workflows/constitution.yml`（全部指向 `4f05c6f`）+ 六个 `--self-test` 实跑原文；2026-11-29 用户裁定「现在接 4 个」，四个脚本已并入 `.github/workflows/constitution.yml` 同一 step（台账 §1 CI 行） |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）
 

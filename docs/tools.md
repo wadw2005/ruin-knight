@@ -97,7 +97,10 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 ```
 1. 用 godot_run_headless 跑场景（project_path 必须绝对路径），把 stdout/stderr 落盘到
-   out/logs/<scene>.log，格式：### stdout … ### stderr …；同时写 out/logs/_manifest.json
+   out/logs/<scene>.log，格式：### stdout … ### stderr …（**文件名 = 场景路径去掉 `scenes/`
+   前缀、`/` 换成 `__`**，如 `scenes/tests/movement_test.tscn` → `tests__movement_test.log`；
+   `compare_golden.scene_from_log()` 按此反推，名字不符会报「manifest 登记但缺日志」）；
+   同时应写 out/logs/_manifest.json
    记录每个场景的 scene / exit_code（脚本不启动 Godot，因为 shell 启 Godot 会被沙箱拦
    user:// 写入，见 docs/bugs.md §0）。**`art_full_test` 必须用 godot_run_project 窗口跑**
    （headless 无 GPU，帧率无意义），其余场景 headless；窗口跑完把 stderr 空行也按同样分隔符落盘。
@@ -171,6 +174,11 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 3. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
 4. `python tools/check_doc_refs.py --self-test`（过期豁免 / 反引号 / fenced 块等 5 例）
 5. `python tools/compare_golden.py --self-test`（基线元数据与消失成因 21 例，不读真仓）
+6. `python tools/check_data_contract.py --self-test`（默认值 / `## @required` 两类判据，7 例）
+7. `python tools/check_art_metrics.py --self-test`（阈值解析与半入舍，7 例）
+8. `python tools/run_checks.py --self-test`（缺引擎两态与 `--require-godot`，5 例）
+9. `python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
+（2026-11-29 起该 step 跑全部门禁自检；此前只有第 4、5 两条。）
 
 静态检查与本地同口径，避免「本机过、CI 不过」。运行时探针在 CI 无 Godot 时仍 SKIP（见 `docs/bugs.md` 的 BUG-102），所以 CI 绿不等于 `runtime_probes` 真跑过。2026-11-15 之前 CI 跑的是
 `--fast`（跳过度量），附录 B 的阈值在 CI 里从未执行过——这是 B-05。

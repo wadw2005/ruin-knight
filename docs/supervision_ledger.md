@@ -7,6 +7,8 @@
 > **写者**：只有队长（监管者）写。修复成员不得写本文件与 `docs/bugs.md` 的台账行，
 > 也不得自取 BUG 编号；它们只把证据留在任务卡的 output 里，由队长回填（避免双写，见策略 §13.1 与 §13.8）。
 > **2026-11-17 增**：本表按「任务卡」登记（策略 §13.7）——批次、卡 id、write scope 三者一一对应。
+> **证据路径口径（2026-11-29 立）**：本表与后文出现的 `out/...`（报告、探针、日志、fixture）都是本机临时证据——`out/` 已 gitignore、不入库，新克隆上不存在；可入库的证据只有提交哈希与本文件正文。复查时重跑命令，不要指望读到别人的 `out/`；写新行引用 `out/` 时必须标注「未入库」。
+> **性质**：监管活台账（现状文件，不是历史稿）；批次结论只在这里记一次，不复述 `docs/bugs.md` 的状态。
 
 ---
 
@@ -27,8 +29,12 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | E2-2026-11-28 | E2 美术生成器安全：BUG-042..052 剩余四项（recolor 双槽 / 编码无关 `--check`、compose 幂等、`hand_edits` 写前断言、`recover_ctex` 参数化） | 未开卡（用户 2026-11-28 派发） | 修复窗口（E2） | 四条改前红原文见报告 | 三绿；四脚本 `--self-test` / `--check` 全 exit 0；`assets/` 零改动 | 签收（`09a0b21`，4 文件 +284/−33） | 0 | 通过（仅 `tools/` 四个生成器，与在飞批次零重叠） | `out/handoff/E2-report.md` |
 | G7-2026-11-28 | 组 7：BUG-096 / 102 / 103 / 108 / 114 / 115（6 条） | 未开卡（用户 2026-11-28 派发） | 修复窗口（E1 续作） | 六条探针与 self-test 见报告 | 三绿；`compare_golden --self-test` 21/21；`run_checks --self-test` 5/5；重采 `77c2233` 后 19 场景 / 529 指标 | 签收（`e381ec0` 7 文件 +199/−30；基线 `77c2233`）；**批外遗留（2026-11-28 已完成）**：§2.3 编号对账（BUG-036 归 D 组，B-06..B-10 逐条结论）、bin 14 PNG 与 `junk.gd`/`.uid` 删除、`credits` 由 BUG-031 覆盖、`git archive` 冷启动 8 项静态 PASS + 冷色图集 OK（`out/handoff/E1-group7-leftovers-report.md`） | 0 | 通过（`tools/` + CI + 文档 + golden） | `out/handoff/E1-group7-report.md`、`out/handoff/E1-group7-leftovers-report.md` |
 | G8-2026-11-29 | 组 8 收尾复核回填：缺口表 3 行（G-05 / G-08 / G-09）、计划 2 处（对话 8 范围、§7-2 举例）、§9 2 行（计划稿寿命到复查点、编号复用触发条件）、§2.2 整表归档 | 未开卡（用户 2026-11-29 把组 8 报告交监管窗口） | 修复窗口（组 8 只读复核）+ 监管窗口回填（写域例外） | 报告：HEAD `e055b3d`、工作区空、代码/docs/tests 零改动；监管侧逐条复跑取证：`AudioStreamPlayer` 全在 `autoload/mcp_interaction_server.gd`（gameplay 0 处）、`scripts/levels/feel_test.gd:16-23` 共 8 个 `COLOR_*`、golden 里 `level_data_check` 有 13 条 rect 键、`docs/backlog.md:225` M3 未开始、`docs/history/` 原只有 2026-11-16 两件 | 三绿：`PASS: doc_refs 24 篇` / `PASS: 8 项检查通过；跳过 1 项（runtime_probes）` / `PASS: 19 个场景 / 529 个指标`；台账非空行 338 → 313（≤320） | 签收（回填完成，待用户复核 diff） | 0 | 通过（只碰 `docs/`；`tools/`、`tests/`、`assets/`、`data/` 零命中） | 本行 + `docs/bugs.md` §4 缺口表 / §9 寿命表 / §2.2 指针 + `docs/history/bugs-archive-2026-11-28.md`；彻底收口（按组把 §3 明细也迁档案）未做——§3 现状已是指向 2026-11-16 档案的指针，不阻塞上限 |
+| G9-2026-11-29 | 文档归属与归档收口：out/ 证据口径 3 篇、计划稿方案存档 banner、credits 退役交接稿勘误、编号复用表保留裁定、6 篇过程文档性质标记、审计模板 §2 去硬数字 | 未开卡（用户 2026-11-29 把审计窗口的「文档归属与处置清单」交监管窗口） | 监管窗口（**写域例外**，见策略 §13.1 例外条） | 清单逐条复跑取证：docs/handoff_rk017.md Test-Path 为假；`docs/audit-2026-11-12.md` 与 `docs/b_group_rerun_notes.md` 各有活引用（`docs/backlog.md` / `docs/derived_bugs.md` / 两份计划稿），移档即断链；默认 `tools/compare_golden.py` 的 12 处差异经查是本机 `out/logs` 早于 `a07ad9b` 的旧采集，同日新采集（`out/audit-2026-11-29/round8/logs`）实测 `PASS: 19 个场景 / 539 个指标` | 三绿：`PASS: 25 篇文档…全部成立（参数 0，豁免 24 条）` / `PASS: 8 项检查通过；跳过 1 项（runtime_probes），未验证 2 条已汇总` / `PASS: 19 个场景 / 539 个指标与基线一致`；台账非空行 316（上限 320） | 签收（回填完成，待用户复核 diff） | 0 | 通过（只碰 `docs/`；`tools/`、`tests/`、`data/`、`assets/`、`tests/golden` 零命中） | 本行 + `out/audit-2026-11-29/100-doc-ownership.md` §1/§2 + 策略 §13.6 的 2026-11-29 行 |
+| CI-2026-11-29 | 门禁自检接入 CI：`check_data_contract` / `check_art_metrics` / `run_checks` / `check_constitution` 四条并入既有「门禁脚本自检」step（原只有 `check_doc_refs` + `compare_golden`） | 未开卡（用户 2026-11-29 回「现在接4个」） | 监管窗口（**写域例外**，只改 CI 文件） | 本对话实测六个 `--self-test` 全 rc=0（5 / 21 / 7 / 7 / 5 例 + constitution PASS）；四个新脚本均纯 Python、不依赖 Godot 与 out/logs | 判据一个没改，只加执行点；接入后六个自检复跑全绿，三绿不变 | 签收（待用户复核 diff） | 0 | 无（只动 `.github/workflows/constitution.yml`） | `.github/workflows/constitution.yml` 第 26-36 行（step 内 6 条命令） |
 
 > 组 8 报告里一处计数经监管复跑纠正：`AudioStreamPlayer` 实测 14 行（全在 `autoload/mcp_interaction_server.gd`），报告写 12；回填行因此不含命中数，只写落点（`docs/bugs.md` §9 的「引用行不写死行号与命中数」同理）。
+
+> **2026-11-29 收口说明（G9）**：默认 `tools/compare_golden.py` 当时报 12 处差异，根因是本机 `out/logs` 还是 2026-11-28 的旧采集（早于 `a07ad9b` 的判据与关卡改动），审计窗口在 `out/audit-2026-11-29/100-doc-ownership.md` §1 记了同一现象。已把当天新采集同步进 `out/logs`（旧集备份 `out/logs_stale_2026-11-29`），默认比对恢复 PASS 539——`out/` 不入库，这次同步不产生仓库改动。
 
 **C 批退回说明（2026-11-27，队长复核）**：11 条 BUG 的代码与 4 个探针场景已实修（证据在报告与 `6dfdd0e` / `a7b72a2` 两笔提交里），退回针对的是**交付物完整性**，不是代码质量——
 1. 台账未回填：交付时 §2.1 仍把 11 条列成未修（队长本次已补 `docs/bugs.md` §2.2 一行，见该节）。
@@ -188,6 +194,8 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 2026-11-27 | 批量编辑 `docs/bugs.md` §2.1 时，用位置参数调用自写包装，第 4 个参数「标签」被当成正文传进替换文本 | 三处表格行被替换成 `§2.1-del-...` 占位串，粘在相邻行首；三绿全绿、无任何门禁报红，靠 `read` 回看才发现 | 策略 §13.13 三条（具名参数 / 改后读回并扫草稿标记 / numstat 对账）+ 单条 DoD 第 7 条；机器判据：`tools/check_doc_refs.py` 判据 8 + `--self-test` 5 例（2026-11-28 增，见 `docs/bugs.md` §9） |
 | 2026-11-27 | 把 `compare_golden` 的 PASS 当成「本 HEAD 无回归」 | 7 个场景 28 个键过期期间，三绿里的那一绿是假绿（BUG-104 的直接触发） | 策略 §4「快照型判据」五条 + §13.3 绿的语义标注 |
 | 2026-11-29 | 组 8 回填时先照复核报告誊写 G-05「`AudioStreamPlayer` 全仓 12 命中」 | 若直接落盘会把错计数写进台账（实测 14 行），正是 §1.2 根因②的再犯 | 回填前逐条复跑取证（策略 §13.5 第 1 步）；该类句子改「只写落点不写命中数」（条款已见 `docs/bugs.md` §9） |
+| 2026-11-29 | G9 回填时把 `check_doc_refs` 的「脚本 350 / 路径 1239」抄进台账批次行的三绿格 | 台账由此变成计数第二真源（§1.2 根因②），而且同一秒内删掉自己的行再复跑，数字已经变成 352 / 1245 —— 抄下来的那一刻就是假话 | 读回 diff 时删掉易变数字，只留「篇数不变 + 参数 0 + 豁免条数」；同批实测值（539 指标 / 316 非空行）保留，因为那是本批出口的判定依据 |
+| 2026-11-29 | 汇报 G9 收尾「仍未做」时称「CI 里加两个 `--self-test` step 仍缺」 | 与仓库现状相反：`4f05c6f`（2026-11-28）已在 `.github/workflows/constitution.yml:26-31` 接入 `check_doc_refs.py --self-test` 与 `compare_golden.py --self-test`，本文件 §7.3 落地结果也早写「已完成」；我把「两个」误当成另一批待办 | 声称「某门禁没进 CI」前先读 CI 文件并 `git blame` 该行，不引策略稿里的旧描述；口径改为「CI 已接 2 个自检 / 未接 4 个核心脚本 + 3 个生成器工具」；同日用户裁定后那 4 个已接入（见 §1 CI-2026-11-29 行），3 个生成器工具仍不进 CI |
 
 ---
 
@@ -202,6 +210,7 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 2026-11-27 | CI 是否装 Godot 以真正执行 `runtime_probes`（BUG-102） | 要改 CI 与门禁口径，属红线级 | 待裁决 |
 | 2026-11-27 | C 批退回后是否重开卡复验（11 条代码已实修，缺口在台账与口径） | 是否再走一轮验收由用户定 | 待裁决（2026-11-28 整改复验四项已闭合，见 §1 C 行下说明） |
 | 2026-11-28 | 删除 `assets/sprites/boss/.gitkeep`（BUG-109，旧路径空占位，Boss 实际在 `assets/sprites/enemies/boss/`） | 删除属 `assets/` 写域（`docs/bugs.md` §5 红线），需用户授权才能动 | 已裁决：用户 2026-11-28 回「109删除」，随同日文档提交执行；未动 PNG / `.import` |
+| 2026-11-29 | 其余门禁自检是否接进 CI：`check_constitution.py`、`check_data_contract.py`（7 例）、`check_art_metrics.py`（7 例）、`run_checks.py`（5 例）；另有 3 个生成器工具（`tools/recolor_tiles.py`、`tools/bg_gen/hand_edits.py`、`tools/bg_gen/recover_ctex.py`）也有 `--self-test` 但非门禁 | 改 `.github/workflows/constitution.yml` 属 CI 基础设施；成本低（纯 Python，CI 已装 numpy / Pillow，不依赖 Godot，`run_checks --self-test` 只是自旋 python 子进程），但要用户定范围与顺序 | 已裁决：用户 2026-11-29 回「现在接4个」，四个核心脚本已并入同一 step（见 §1 CI 行）；3 个生成器工具自检仍不进 CI |
 
 ---
 

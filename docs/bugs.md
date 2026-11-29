@@ -31,9 +31,9 @@
 | 调色板 | bad=0，52 张免描边 | `py -3.12 tools/check_palette.py --strict --quiet` |
 | 附录 A | 126 张 0「否」；Q12 126/126；**人工 204 处已签收**（`tools/human_signoff.txt`） | `py -3.12 tools/check_appendix_a.py --quiet` |
 | 附录 B | WARN 0；M1–M9 PASS；**M10 BLOCKED**（运行时未接线）；**M11 PASS**（机器判据）；**M12 PASS**（读签核）；M2 石族 0.9531 / M3 E 0.0000 | `py -3.12 tools/check_art_metrics.py --quiet` |
-| 60 FPS | `samples=33 fps_min=60 fps_max=60 fps_avg=60.0 goal=true frames=2108` | 窗口跑 `scenes/tests/art_full_test.tscn` |
+| 60 FPS | `samples=33 fps_min=60 fps_max=61 fps_avg=60.0 goal=true frames=2108` | 窗口跑 `scenes/tests/art_full_test.tscn` |
 | headless 回归 | 11 个旧回归 `scenes/tests/*.tscn` exit 0；`scenes/tests/` 现 17 个（11 旧回归 + C 批 4 探针 + 2026-11-29 新增 `respawn_fallback_test` + `data_contract_runtime_test`；其中 5 个探针由 `runtime_probes` 跑，无 Godot 时 SKIP）；golden 采集 19 个场景（11 tests + 8 关卡/预览） | `godot_run_headless --scene <scene>` |
-| 数值回归（golden） | **19 场景 / 529 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；2026-11-29 修复轮重采后 539；基线自带 `captured_commit`） | `py -3.12 tools/compare_golden.py` |
+| 数值回归（golden） | **19 场景 / 539 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；2026-11-29 修复轮重采 529 → 539，`f77d662`，采集 HEAD `a07ad9b`；基线自带 `captured_commit`） | `py -3.12 tools/compare_golden.py` |
 
 > 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表前 8 项 PASS 现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
 > D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；护栏 `py -3.12 tools/check_doc_refs.py` 的扫描篇数与引用数由脚本自己打印（本文不复制这些数字，避免改一处就过期），**DOC=0** 才算过。

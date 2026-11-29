@@ -22,7 +22,7 @@
 | 工作区 | 回档后只剩 `M tools/doc_refs_allow.txt`（规划豁免）+ 新增两份计划文档 + `?? docs/b_group_rerun_notes.md` |
 | 门禁 | 出具时 **7 项 PASS**；现为 8 项静态 + `runtime_probes` 一步（无 Godot 时 SKIP），未验证条数与退出码以工具输出为准 |
 | 文档自检 | DOC=0 |
-| 数值回归 | 出具时 19 场景 / **507** 指标；现基线为 `tests/golden/scene_metrics.json`（2026-11-28 F 批重采 529，E1 后重绑 `e6aa8f7`、指标数不变，见 `49859ff`；以 `compare_golden.py` 输出为准） |
+| 数值回归 | 出具时 19 场景 / **507** 指标；现基线为 `tests/golden/scene_metrics.json`（2026-11-28 F 批重采 529，E1 后重绑 `e6aa8f7`、指标数不变，见 `49859ff`；2026-11-29 修复轮重采 539，`f77d662`，采集 HEAD `a07ad9b`；以 `compare_golden.py` 输出为准） |
 | 已修 | A 组门禁（`cbc522f`）、护栏（`1ae03a6`）、D 组文档（`c2110d5`）、G 组渲染/终点（`5c9ad69`） |
 | 回档备份 | `out/backup_before_b_rerun/batch2_diff.patch`（191 444 B，上一轮 B 组全量改动，可参考实现，**不要直接 apply**） |
 | 解释器 / 引擎 | `py -3.12`；Godot 4.7.2 mono；`godot_*` 的 project_path 必须绝对路径 |

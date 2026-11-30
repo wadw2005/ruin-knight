@@ -34,6 +34,8 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 
 > **2026-11-30 写域/行数例外（M3-PREP，vendored 依赖）**：M3 前置批要把 GUT 以源码整目录入库（`addons/gut`），行数远超策略 §2 的 H3 上限，执行窗口按 §13.2 申请行数报备。监管窗口裁定：**只对第三方 vendored 依赖开逐目录例外，非常设豁免**，条件五条——上游 release 原样不改一行；单独一笔 `chore(vendor)` 并写明 tag + sha256 + 文件数 + 字节数 + 许可证位置；与 runner、CI、回填分笔且各自可 revert；门禁口径与项数不变；下一份 vendored 依赖重新申请。细则见策略 §2「H3 的 vendored 例外」与 §13.2。**本段不占批次行**——该批尚未交付，签收时另起一行记结论。
 
+> **2026-11-30 M3-PREP 复验（监管窗口亲跑，基线 `e5914b5`，工作树未提交）**：vendor 字节级一致——解压上游 zip 后与工作树逐文件 sha256 比对，上游 259 / 入库 259、仅上游 0、仅入库 0、内容不同 0，共 2 545 856 B，`addons/gut/plugin.cfg` 记 9.7.1；zip sha256 与报告一致；`git ls-files -z --cached --others --exclude-standard` 计 881，与报告「新克隆 881 文件」一致。报告有一处断言必须纠正：**新增受监视文件提交后仍判 `[stale]`**——`tools/compare_golden.py:368-374` 用 `git diff {captured_commit}..HEAD` 判过期，把 `scenes/tests/gut_runner.tscn` 等 5 个新文件写进历史后，范围里照样出现受监视路径，只有全量重采才能签收第三绿。另：真实 GitHub Actions 首跑本批未验证，`docs/bugs.md` BUG-102 收口段已如实写明须由用户推送后确认。**已提交落地**：`3604257`（vendor 259 文件）+ `7855608`（runner 与 smoke 5 文件）+ `a0d65d0`（CI 与台账回填 3 文件）+ `ccd421b`（基线重采，captured=a0d65d0）；重采确为实跑（18 场景 headless + `art_full_test` 窗口），逐指标 missing 0 / extra 0 / changed 0，`PASS: 19 个场景 / 539 个指标`。一处披露缺口备查：`docs/tools.md` 第 1 行的 UTF-8 BOM 删除随 `a0d65d0` 入库，但该笔提交信息未点名（一字节、对判据无影响，记此以免日后核对 diff 时误判为夹带格式化）。
+
 > 组 8 报告里一处计数经监管复跑纠正：`AudioStreamPlayer` 实测 14 行（全在 `autoload/mcp_interaction_server.gd`），报告写 12；回填行因此不含命中数，只写落点（`docs/bugs.md` §9 的「引用行不写死行号与命中数」同理）。
 
 > **2026-11-29 收口说明（G9）**：默认 `tools/compare_golden.py` 当时报 12 处差异，根因是本机 `out/logs` 还是 2026-11-28 的旧采集（早于 `a07ad9b` 的判据与关卡改动），审计窗口在 `out/audit-2026-11-29/100-doc-ownership.md` §1 记了同一现象。已把当天新采集同步进 `out/logs`（旧集备份 `out/logs_stale_2026-11-29`），默认比对恢复 PASS 539——`out/` 不入库，这次同步不产生仓库改动。
@@ -209,10 +211,12 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 
 | 日期 | 事项 | 为什么需要裁决 | 状态 |
 |---|---|---|---|
-| 2026-11-27 | CI 是否装 Godot 以真正执行 `runtime_probes`（BUG-102） | 要改 CI 与门禁口径，属红线级 | 待裁决 |
+| 2026-11-27 | CI 是否装 Godot 以真正执行 `runtime_probes`（BUG-102） | 要改 CI 与门禁口径，属红线级 | 已裁决（2026-11-30）：装 Godot 4.7.2 并真跑 `runtime_probes` 与 GUT；落地见 `docs/bugs.md` BUG-102 收口段与 `.github/workflows/constitution.yml`（M3-PREP 批，代码已提交 3604257 / 7855608 / a0d65d0，基线 ccd421b；真实 Actions 首跑待推送后确认） |
 | 2026-11-27 | C 批退回后是否重开卡复验（11 条代码已实修，缺口在台账与口径） | 是否再走一轮验收由用户定 | 待裁决（2026-11-28 整改复验四项已闭合，见 §1 C 行下说明） |
 | 2026-11-28 | 删除 `assets/sprites/boss/.gitkeep`（BUG-109，旧路径空占位，Boss 实际在 `assets/sprites/enemies/boss/`） | 删除属 `assets/` 写域（`docs/bugs.md` §5 红线），需用户授权才能动 | 已裁决：用户 2026-11-28 回「109删除」，随同日文档提交执行；未动 PNG / `.import` |
 | 2026-11-29 | 其余门禁自检是否接进 CI：`check_constitution.py`、`check_data_contract.py`（7 例）、`check_art_metrics.py`（7 例）、`run_checks.py`（5 例）；另有 3 个生成器工具（`tools/recolor_tiles.py`、`tools/bg_gen/hand_edits.py`、`tools/bg_gen/recover_ctex.py`）也有 `--self-test` 但非门禁 | 改 `.github/workflows/constitution.yml` 属 CI 基础设施；成本低（纯 Python，CI 已装 numpy / Pillow，不依赖 Godot，`run_checks --self-test` 只是自旋 python 子进程），但要用户定范围与顺序 | 已裁决：用户 2026-11-29 回「现在接4个」，四个核心脚本已并入同一 step（见 §1 CI 行）；3 个生成器工具自检仍不进 CI |
+| 2026-11-30 | M3-PREP 的提交与签收顺序：是否按「vendor → runner/CI/文档 → 全量重采全部场景 → 基线」四步落地 | 新受监视文件提交后 `compare_golden` 仍判 `[stale]`（判据看 `captured_commit..HEAD`），不重采无法签收第三绿；重采含 `art_full_test` 必须窗口跑，且提交权在用户 | 待裁决 |
+| 2026-11-30 | 是否收窄 `compare_golden` 的过期判据：新增的受监视文件（以后每加一个 GUT 用例）一律判 stale，等于每次新增都要重采全部场景 | 属放宽门禁判据，必须用户裁决；候选号 BUG-116（P3），当前不改判据、按重采处理 | 待裁决 |
 
 ---
 

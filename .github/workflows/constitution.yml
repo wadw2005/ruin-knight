@@ -30,9 +30,9 @@ jobs:
         with:
           path: ${{ runner.tool_cache }}/godot-4.7.2-linux-x86_64
           key: godot-4.7.2-linux-x86_64-${{ env.GODOT_ZIP_SHA256 }}
-      - name: 安装 Godot 4.7.2（校验 sha256，再断言 --version 前缀）
+      - name: 安装 Godot 4.7.2（校验 sha256，再断言版本字符串）
         # 缺引擎时后面的 run_checks --require-godot 会 FAIL（BUG-102 的红探针就是这一步故意失败）。
-        # 版本断言防「URL 没变但内容换了」：sha256 已覆盖这一点，前缀断言再抓一次人眼可读的版本漂移。
+        # 版本断言防「URL 没变但内容换了」：sha256 已覆盖这一点，版本断言再抓一次人眼可读的版本漂移。
         run: |
           set -euo pipefail
           GODOT_DIR="$RUNNER_TOOL_CACHE/godot-4.7.2-linux-x86_64"
@@ -46,9 +46,12 @@ jobs:
             chmod +x "$GODOT_DIR/godot"
           fi
           echo "$GODOT_DIR" >> "$GITHUB_PATH"
-          "$GODOT_DIR/godot" --version
-          "$GODOT_DIR/godot" --version | grep -q '^Godot Engine v4\.7\.2\.stable' || {
-            echo "Godot 版本前缀不符：期望 v4.7.2.stable（见上方 --version 输出）"; exit 1; }
+          GODOT_VER="$("$GODOT_DIR/godot" --version)"
+          echo "$GODOT_VER"
+          # 2026-11-30 run #1 实测：官方 linux 构建输出 `4.7.2.stable.official.ed1daf0fb`，
+          # 不带 "Godot Engine v" 前缀（那是编辑器启动横幅的写法）；旧断言按横幅匹配，故误判。
+          echo "$GODOT_VER" | grep -Eq '^(Godot Engine )?v?4\.7\.2\.stable(\.|$)' || {
+            echo "Godot 版本不符：期望 4.7.2.stable.*（实际：$GODOT_VER）"; exit 1; }
       - name: 刷新全局脚本类缓存（新克隆没有 .godot；GUT 的 class_name 依赖此缓存）
         # 实测：无缓存时 GUT 的 gut_cmdln.gd 会 push_error 后 quit(0)（假绿）。--import 由引擎自己
         # 重建 .godot/（gitignored），不是手改缓存文件。run_checks 的运行时探针也依赖导入后的资源。

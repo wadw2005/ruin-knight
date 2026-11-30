@@ -173,12 +173,14 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 2. `actions/setup-python@v5`（3.12）
 3. `pip install -r tools/requirements.txt`
 4. `actions/cache@v4`：缓存 runner 工具目录下的 `godot-4.7.2-linux-x86_64`，key 为「版本 + sha256」，下载内容一变就换 key
-5. 安装 Godot：下载 zip（`curl -fsSL --retry 3`）→ `sha256sum -c` 复核 → 解压为缓存目录里的 `godot` 并 `chmod +x` → 写入 `$GITHUB_PATH` → 断言 `godot --version` 前缀是 `Godot Engine v4.7.2.stable`（版本漂移即红）。sha256 取自 GitHub Releases API 的 asset digest，CI 每次下载后都重新复核
+5. 安装 Godot：下载 zip（`curl -fsSL --retry 3`）→ `sha256sum -c` 复核 → 解压为缓存目录里的 `godot` 并 `chmod +x` → 写入 `$GITHUB_PATH` → 回显 `godot --version` 实际值，再断言匹配 `^(Godot Engine )?v?4\.7\.2\.stable(\.|$)`（官方 linux 构建输出形如 `4.7.2.stable.official.ed1daf0fb`，**没有** `Godot Engine v` 横幅；版本漂移即红）。sha256 取自 GitHub Releases API 的 asset digest，CI 每次下载后都重新复核
 6. `godot --headless --path . --import`：新克隆没有 `.godot/`，必须先重建全局类缓存；漏掉这步时 `addons/gut` 的 `class_name` 解析失败，GUT 会以 0 退出（假绿，0 用例）
 7. `python tools/run_checks.py --require-godot --quiet`：运行时探针必跑，缺引擎即 FAIL（BUG-102 收口，不再出现「跳过 1 项」）
 8. GUT headless：`godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests/gut -gexit`；除退出码外还断言日志含 `All tests passed` 且 `Passing Tests` 至少 1（防 0 用例假绿）
 9. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
 10. 门禁脚本自检 step（2026-11-29 起全量）：`python tools/check_doc_refs.py --self-test`（5 例）、`python tools/compare_golden.py --self-test`（21 例）、`python tools/check_data_contract.py --self-test`（7 例）、`python tools/check_art_metrics.py --self-test`（7 例）、`python tools/run_checks.py --self-test`（5 例）、`python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
+
+> 真实 Actions 已于 2026-11-30 验证：首跑 run [`46419978401`](https://github.com/wadw2005/ruin-knight/actions/runs/46419978401)（`30239f5`）因第 5 步旧前缀断言误红；`fed66af` 改为可选前缀后，run [`46422790091`](https://github.com/wadw2005/ruin-knight/actions/runs/46422790091) 的 10 个 run step 全 success（日志下载需认证，结论取自 Actions API）。
 
 静态检查与本地同口径，避免「本机过、CI 不过」。运行时探针与 GUT 自 2026-11-30 起在 CI 真跑（见 `docs/bugs.md` 的 BUG-102），`--skip-runtime` 只用于没装引擎的本地环境、不用于 CI。2026-11-15 之前 CI 跑的是
 `--fast`（跳过度量），附录 B 的阈值在 CI 里从未执行过——这是 B-05。

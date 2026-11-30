@@ -91,6 +91,15 @@
 | H4 | 同一时间只有一个对话持有这个工作区 | B 组曾被并行修复线的 `git reset --hard` 整体回档 | 提交前看 `git status` 是否只有本批文件 |
 | H5 | 共享值 / 共享字段的**新增、删除、改名**先填开工卡（§11.2）与登记表（§11.3）：**本批要动的值**若还有消费者空着，不许开工 | BUG-100：枚举加第 5 个值，只有 `test_room` 按新语义实现；另一个建造器的三处 `kind` 分叉里两处没跟（建碰撞、贴图），全仓遍历与三绿都没拦住 | 本批值在登记表里每个消费者 decision 非空；新值有交叉断言（§11.5）；建档前的存量空格登记成缺口排期，不阻塞无关批次 |
 
+> **H3 的 vendored 例外（2026-11-30 增；逐目录审批，不是常设豁免）**：第三方依赖以源码形式整目录入库（例：测试框架 `addons/gut`）时**不计入 H3 行数**，但必须同时满足五条：
+> 1. 只含上游发布物——与上游 release 包逐文件一致，仓库内不改一行；不夹带自写代码、示例工程、上游的 `.git` 目录；
+> 2. 单独一笔提交，类型用 `chore`、scope 写 `vendor`；提交信息写明上游版本 tag、release 包 sha256、目录、文件数、字节数、许可证文件位置；
+> 3. 与自写改动分笔：vendor 一笔 / runner 一笔 / CI 与回填一笔，每笔各自可 `git revert`，自写代码不许塞进 vendor 笔；
+> 4. 门禁口径不变：不新增 `tools/run_checks.py` 的检查项、不改任何判据；若新目录可能落进某个扫描集，先给出「扫描集未变」的实测结论；
+> 5. 准入包报备，并由队长在 `docs/supervision_ledger.md` §1 记一行「写域/行数例外：vendored」；**下一份 vendored 依赖要重新申请**。
+
+> 验收时监管者核对的是「上游原样 + 版本 sha256 + 文件数」，不逐行读 vendor diff——H3 要保的是「可定位、可整批 revert」，vendored 目录分笔提交后同样满足。
+
 > **禁止 `git reset --hard` 清理自己的实验**：只允许 `git checkout -- <单个文件>` 或 `git revert <提交>`。
 > 回档会作废别人的工作，也会让编号含义分叉（`docs/derived_bugs.md` §5.1 就是那次回档的产物）。
 
@@ -889,6 +898,11 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
     触发事实：这些提交早已落地，而本文件仍写「未修 / 留待下一批」——正是 §1.2 根因 ① 的文档侧同型（改完代码，引用它的文档没跟）。
     既有条款一字未删。
 
+16. **修订（2026-11-30，M3 前置批报备触发）**：给 H3 开一个**只限第三方 vendored 依赖**的逐目录例外（§2 的「H3 的 vendored 例外」五条 + §13.2 vendored 报备条 + §13.3 行数口径）。
+    触发事实：M3 前置批要把 GUT 整目录入库（`addons/gut`），行数远超 H3 的 600 行例外上限，执行窗口按 §13.2 报备时发现「vendored 目录算不算行数」没有条款可依。
+    为什么不是把 H3 上限整体抬高：H3 保的是「一批可整批 revert、可定位」，vendored 目录原样入库后逐行审阅没有信息量，真正要审计的是「版本与来源」——所以用「原样 + sha256 + 文件数 + 单独一笔 + 门禁口径不变」换行数豁免，而不是放宽所有批次。
+    该例外逐目录审批，下一份 vendored 依赖须重新申请。
+
 ---
 
 ## 13. 监管协议（2026-11-17 新增；本对话角色 = 监管者）
@@ -931,6 +945,8 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 
 > **行数报备（2026-11-27 增，H3 例外）**：本批 diff 超过 H3 默认上限时，准入包另须附四项——机制名、`git diff --numstat` 的新增+删除合计、为什么不能拆（含「拆后哪一笔会失去断言」）、拆批后的中间态会不会红。
 > 报备由队长记入 `docs/supervision_ledger.md` §1 的「范围」列：**只写在对话里的报备不算凭证**。
+>
+> **vendored 依赖（2026-11-30 增）**：整目录入库的第三方依赖，准入包的「文件清单」只报目录 + 上游 tag + release 包 sha256 + 文件数 + 字节数，不逐个列文件；行数不计入 H3（规则见 §2 的「H3 的 vendored 例外」），但仍须单独一笔 vendor 提交。
 
 ### 13.3 出口验收：一条不满足即不签收，退回重做
 
@@ -944,7 +960,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
   除非按 §4「快照型判据」第 4 条判定未过期（自 `captured_commit` 起来源路径无改动），否则这句绿只能写「与上次采集一致」，
   不得写成「无回归 / 数值未变」；
 - `git status --porcelain -uall` 中资产目录与 `art_source` 零命中；
-- `git diff --stat` 本批行数在 H3 上限内，超限须事前报备并记入准入包（未报备的超限一律退回）；
+- `git diff --stat` 本批行数在 H3 上限内，超限须事前报备并记入准入包（未报备的超限一律退回）；vendored 目录按 §2 的 H3 例外单独计，不并入自写代码行数；
 - 行数与计数一律以 `git diff --numstat` 或工具输出为准：中文 Windows 控制台的 `Get-Content` 会因解码吞换行而少读行数（2026-11-17 我据此把行数写错过一次，当场用提交修订改掉）；
 - 三类断言原文：正向（期望行为发生）、反向（不该发生的没发生）、引用（旧串全仓 0 命中）。
 
@@ -993,6 +1009,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-29 | 组 8 收尾复核交出 7 处文字/口径问题（缺口表 G-05/G-08/G-09、计划对话 8 范围与 §7-2 举例、§9 计划稿寿命到期未登记、台账正文 338 > 320 非空行） | 监管窗口按其报告逐条复跑取证后回填：缺口表 3 行改写、计划 2 处改写、§9 2 行改写、§2.2 整表迁入 `docs/history/bugs-archive-2026-11-28.md`（338 → 313 行）；新档登记 §2.3 失误一条（照抄报告计数） | 用户 2026-11-29 转来的组 8 报告 + 本对话实测（三绿：doc_refs 24 篇 / run_checks 8 PASS+SKIP / golden 529） |
 | 2026-11-29 | 用户转来审计窗口的「未归档文档」清单：「out/ 未入库」断链 20+ 处、8 篇过程文档无性质标记、编号复用对照表删留未决、`docs/credits.md` 指向已退役的交接稿 | 逐条复跑取证后裁定：三篇活文档（`docs/supervision_ledger.md` / `docs/bugs.md` / 本文件）头部各加「证据路径口径」；6 篇过程文档加性质或状态标记；`docs/derived_bugs.md` §5.1 保留并标历史存档；`docs/credits.md` 只加勘误块；`docs/fix_plan_all_bugs.md` 加方案存档 banner；审计模板 §2 去硬数字改语义期望 | 用户 2026-11-29 转来的清单 + 本对话实测（`git status`、Test-Path、活引用 grep） |
 | 2026-11-29 | 修复窗口指出监管汇报把「CI 两个 `--self-test`」当成未做项 | 复跑核对：`4f05c6f` 已在 `.github/workflows/constitution.yml` 接入 `check_doc_refs` 与 `compare_golden` 的自检；真正未接 CI 的是 `check_constitution` / `check_data_contract` / `check_art_metrics` / `run_checks` 四个核心脚本和三个生成器工具；误判登记在 `docs/supervision_ledger.md` §2.3，范围裁决排在其 §3 | `git blame -L 26,32 .github/workflows/constitution.yml`（全部指向 `4f05c6f`）+ 六个 `--self-test` 实跑原文；2026-11-29 用户裁定「现在接 4 个」，四个脚本已并入 `.github/workflows/constitution.yml` 同一 step（台账 §1 CI 行） |
+| 2026-11-30 | M3 前置批报备：vendored `addons/gut` 整目录入库，行数远超 H3（400 / 600 例外上限） | 新增 §2「H3 的 vendored 例外」（五条 + 验收口径）、§13.2 vendored 报备条、§13.3 行数单独计；§12 第 16 条；台账 §1 记一行写域/行数例外 | 执行窗口 2026-11-30 报备（该批未交付，尚未签收） |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）
 

@@ -37,6 +37,15 @@
 
 ---
 
+## 2.2b BUG-116（M3-PREP 收口，2026-12-01）
+
+- 产生批次：M3-PREP（2026-11-30）。
+- 现象：`tests/gut/` 下新增 GUT 用例后，`tools/compare_golden.py` 把 `tests/` 全部当受监视路径，默认比对报 `[stale]` exit 2；每加一个用例都要全量重采。
+- 修法：`UNWATCHED_PREFIXES` 增 `tests/gut/`；`WATCHED_PREFIXES`、`UNWATCHED_SUFFIXES`、`source_problems()` 其余逻辑不动；`--self-test` 21→23。
+- 验证：红 tests/gut/probe_tmp.gd（临时探针，验证后已删除）→ `[stale]` exit 2；绿同文件 → 19/539 PASS；负向 tests/other_tmp.gd（临时）仍 exit 2；`--self-test` 23/23。
+- 代码提交：`ec30b3d`。
+- 根因：④ 判据只覆盖一部分（`tests/` 整目录受监视，未区分不改变场景日志的 GUT 用例）。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

@@ -37,7 +37,7 @@
 ### 1.1 可复核的事实
 
 - 2026-11-15 起四个批次（截至 2026-11-16）共产生 **33 条**派生 / 暴露 / 误判，**运行时回归 0 次**：当时 19 个采集场景与 golden 每次都绿。
-  现行总账见 `docs/derived_bugs.md`（截至 2026-11-28 为 47 条，含 C/F 收口的 102/103/106/107 与监管发号的 108/109）；本段只陈述那四个批次的历史实测，不复述现行数字。
+  现行总账见 `docs/derived_bugs.md`（截至 2026-11-28 为 47 条，含 C/F 收口的 102/103/106/107 与监管发号的 108/109；2026-12-01 M3-PREP 收口后 48 条，新增 BUG-116）；本段只陈述那四个批次的历史实测，不复述现行数字。
 - 问题全部集中在「文档、注释、计数、判据口径」这一层，不在游戏逻辑。
 - 密度（条 / 100 行 diff）：A 组 ≈0.5 → D 组 ≈1.6 → G 组 ≈2.2 → B 组两轮 ≈1.4。
   密度没降，但**严重级总体在降**：最早是 P2「门禁说假话」，D/G 之后多为 P3/P4「注释、表格、面板显示」；
@@ -258,8 +258,8 @@ fail-open 是判据在不该通过时通过；这一种是判据通过、**所�
    空列表 = 干净）、`captured_at`。缺任一项按「未验证」处理，不得当证据。
 2. **采集前置（脏路径口径）**：采集时 `git status --porcelain -uall` 的脏路径只许落在**非受监视路径**上；
    凡受监视路径有未提交改动 → 不许采集。判据是「会不会改变日志内容」：`docs/**` 不产生日志，
-   `tests/golden/**` 是被写对象本身，`tools/**/*.py` 是 Python 门禁（Godot 不加载），`out/` 已 gitignore（不计入）；**扩展名层面**同理——Godot 不加载 `.md` / `.txt` / `.py` / `.gitkeep`，故 `assets/README.md`、目录占位 `.gitkeep` 这类改动即使落在受监视目录下也不算来源（2026-11-28 收窄，见 §12 第 12 条）。反过来，`.uid` 虽是旁文件却**算受监视**：`scenes/` 与 `data/` 里存在 `uid://` 引用，单独改一个 `.uid` 可能改变解析结果（同日三次修订，见 §12 第 13 条）。
-   **受监视路径**（2026-11-28 收窄，见 §12 第 11 条）= `scripts/`、`scenes/`、`data/`、`tests/`（`tests/golden/` 除外）、
+   `tests/golden/**` 是被写对象本身，`tools/**/*.py` 是 Python 门禁（Godot 不加载），`out/` 已 gitignore（不计入）；**扩展名层面**同理——Godot 不加载 `.md` / `.txt` / `.py` / `.gitkeep`，故 `assets/README.md`、目录占位 `.gitkeep` 这类改动即使落在受监视目录下也不算来源（2026-11-28 收窄，见 §12 第 12 条）。反过来，`.uid` 虽是旁文件却**算受监视**（`tests/gut/` 随目录豁免）：`scenes/` 与 `data/` 里存在 `uid://` 引用，单独改一个 `.uid` 可能改变解析结果（同日三次修订，见 §12 第 13 条）。
+   **受监视路径**（2026-11-28 收窄，见 §12 第 11 条）= `scripts/`、`scenes/`、`data/`、`tests/`（`tests/golden/`、`tests/gut/` 除外）、
    `autoload/`、`assets/`、`project.godot`，以及 `tools/` 下的 `.gd`（有场景 preload：`graybox_dump` /
    `level_data_check` / `build_sprite_frames_runner` / `sprite_frames_builder`）。唯一实现真源是
    `tools/compare_golden.py` 的 `WATCHED_PREFIXES` / `UNWATCHED_PREFIXES` / `UNWATCHED_SUFFIXES` / `WATCHED_FILES`，
@@ -1037,8 +1037,9 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-29 | 组 8 收尾复核交出 7 处文字/口径问题（缺口表 G-05/G-08/G-09、计划对话 8 范围与 §7-2 举例、§9 计划稿寿命到期未登记、台账正文 338 > 320 非空行） | 监管窗口按其报告逐条复跑取证后回填：缺口表 3 行改写、计划 2 处改写、§9 2 行改写、§2.2 整表迁入 `docs/history/bugs-archive-2026-11-28.md`（338 → 313 行）；新档登记 §2.3 失误一条（照抄报告计数） | 用户 2026-11-29 转来的组 8 报告 + 本对话实测（三绿：doc_refs 24 篇 / run_checks 8 PASS+SKIP / golden 529） |
 | 2026-11-29 | 用户转来审计窗口的「未归档文档」清单：「out/ 未入库」断链 20+ 处、8 篇过程文档无性质标记、编号复用对照表删留未决、`docs/credits.md` 指向已退役的交接稿 | 逐条复跑取证后裁定：三篇活文档（`docs/supervision_ledger.md` / `docs/bugs.md` / 本文件）头部各加「证据路径口径」；6 篇过程文档加性质或状态标记；`docs/derived_bugs.md` §5.1 保留并标历史存档；`docs/credits.md` 只加勘误块；`docs/fix_plan_all_bugs.md` 加方案存档 banner；审计模板 §2 去硬数字改语义期望 | 用户 2026-11-29 转来的清单 + 本对话实测（`git status`、Test-Path、活引用 grep） |
 | 2026-11-29 | 修复窗口指出监管汇报把「CI 两个 `--self-test`」当成未做项 | 复跑核对：`4f05c6f` 已在 `.github/workflows/constitution.yml` 接入 `check_doc_refs` 与 `compare_golden` 的自检；真正未接 CI 的是 `check_constitution` / `check_data_contract` / `check_art_metrics` / `run_checks` 四个核心脚本和三个生成器工具；误判登记在 `docs/supervision_ledger.md` §2.3，范围裁决排在其 §3 | `git blame -L 26,32 .github/workflows/constitution.yml`（全部指向 `4f05c6f`）+ 六个 `--self-test` 实跑原文；2026-11-29 用户裁定「现在接 4 个」，四个脚本已并入 `.github/workflows/constitution.yml` 同一 step（台账 §1 CI 行） |
-| 2026-11-30 | M3 前置批报备：vendored `addons/gut` 整目录入库，行数远超 H3（400 / 600 例外上限） | 新增 §2「H3 的 vendored 例外」（五条 + 验收口径）、§13.2 vendored 报备条、§13.3 行数单独计；§12 第 16 条；台账 §1 记一行写域/行数例外 | 执行窗口 2026-11-30 报备（该批未交付，尚未签收） |
+| 2026-11-30 | M3 前置批报备：vendored `addons/gut` 整目录入库，行数远超 H3（400 / 600 例外上限） | 新增 §2「H3 的 vendored 例外」（五条 + 验收口径）、§13.2 vendored 报备条、§13.3 行数单独计；§12 第 16 条；台账 §1 记一行写域/行数例外 | 执行窗口 2026-11-30 报备（该批已签收，见 `docs/supervision_ledger.md` §1 的 M3-PREP 行） |
 | 2026-11-30 | M3-PREP CI 首跑 `46419978401` 误红：版本断言按「编辑器横幅」的习惯写法，官方 Linux 构建实际输出 `4.7.2.stable.official.ed1daf0fb` | §4 新增「期望值来源」五条（实跑原样复制 / 文档只作参考 / 硬性要求才绑文档 / 远端断言单列待首跑 / 反向自检）；§3 步 3 加指向；§12 第 17 条 | 用户 2026-11-30 裁定「期望值来源于实际数据，文档只作参考」 |
+| 2026-12-01 | 新增 GUT 用例后 golden 仍判 stale（BUG-116） | `tools/compare_golden.py` 的 `UNWATCHED_PREFIXES` 增 `tests/gut/`；`--self-test` 21→23；不重采 | 红：tests/gut/probe_tmp.gd（临时探针，已删除）→ `[stale]` exit 2；绿：同文件 PASS；负向：tests/other_tmp.gd（临时）仍 exit 2；`compare_golden` 19/539 |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）
 

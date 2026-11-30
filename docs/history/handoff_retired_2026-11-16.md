@@ -19,8 +19,9 @@
 | handoff_rk021.md | 174 | RK-021 UI 素材 | 素材已交付；**HUD 接入配方尚未落地（RK-037/RK-045 仍要照抄）→ 待移植进 docs/backlog.md** |
 | handoff_graybox_tres.md | 361 | 灰盒 → 实例化 .tres | GX-06（重生点 x-24）已进 docs/bugs.md §5 红线；布局真值在 data/levels/ |
 | m1_handoff.md | 173 | M1 灰盒 | M1 12 项已完成；手感数值口径已由 B 组 BUG-022 改写为「14 值全在 data/player_tuning.tres」 |
+| handoff_m3_prep.md | 235 | M3-PREP（M3 前置三件事） | 收口记录（判据豁免、复验结论）→ `docs/history/bugs-archive-2026-11-28.md` §2.2b；根因分类真源 = `docs/fix_strategy.md` §1.2（原稿 §3 第 8 项误指 `docs/derived_bugs.md`） |
 
-**合计退役 12 篇 / 2209 行。** 删除理由统一为三类：
+**合计退役 13 篇 / 2444 行。** 删除理由统一为三类：
 1. 任务已完成，帧表/色板/布局已由 data/*.tres 与 style-bible 唯一承载（副本只会漂移）；
 2. 旧口径把「当时的门禁项数 / golden 指标数 / 规划中路径」写死，交付后立即过期；
 3. 开工前的「待裁定项（D1–D5）」在任务完成时已裁定，留着会被误读成仍待办。

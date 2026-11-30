@@ -5,6 +5,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  # Godot 4.7.2（与本机 4.7.2 mono 同 minor；CI 只跑 GDScript，不需要 mono 版）。
+  # 下载源、版本、sha256 三者都写死：禁用 latest / 浮动 tag，否则某天上游重打包会悄悄变行为。
+  GODOT_VERSION: "4.7.2"
+  GODOT_ZIP_URL: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+  # sha256 取自 GitHub Releases API 的 asset digest（2026-11-30 查询）；下载步骤用 sha256sum -c 复核。
+  GODOT_ZIP_SHA256: "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4"
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -15,10 +23,48 @@ jobs:
           python-version: "3.12"
       - name: 安装检查依赖（numpy / Pillow）
         run: python -m pip install -r tools/requirements.txt
-      - name: 机械自检（宪法 + 命名 + 导入 + 调色板 + art_source + 附录 A + 初值度量）
-        # 静态检查全量跑，不跳 art_metrics：CI 与本地同一套判据，否则度量类红线只有本地看得到。
-        # CI 没有 Godot，运行时探针用 --skip-runtime 显式跳过；输出「跳过 1 项」，不得写成全量通过（BUG-102）。
-        run: python tools/run_checks.py --skip-runtime
+      - name: 缓存 Godot 4.7.2（key 含版本与官方 sha256）
+        # 缓存的是解压后的引擎目录；key 一旦与下载源/版本/哈希不符就必然 miss 并重新下载，
+        # 不会被旧缓存静默顶替。
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/godot-4.7.2-linux-x86_64
+          key: godot-4.7.2-linux-x86_64-${{ env.GODOT_ZIP_SHA256 }}
+      - name: 安装 Godot 4.7.2（校验 sha256，再断言 --version 前缀）
+        # 缺引擎时后面的 run_checks --require-godot 会 FAIL（BUG-102 的红探针就是这一步故意失败）。
+        # 版本断言防「URL 没变但内容换了」：sha256 已覆盖这一点，前缀断言再抓一次人眼可读的版本漂移。
+        run: |
+          set -euo pipefail
+          GODOT_DIR="$RUNNER_TOOL_CACHE/godot-4.7.2-linux-x86_64"
+          if [ ! -x "$GODOT_DIR/godot" ]; then
+            curl -fsSL --retry 3 --retry-all-errors -o /tmp/godot.zip "$GODOT_ZIP_URL"
+            echo "$GODOT_ZIP_SHA256  /tmp/godot.zip" | sha256sum -c -
+            rm -rf /tmp/godot-unzip
+            mkdir -p /tmp/godot-unzip "$GODOT_DIR"
+            unzip -q -o /tmp/godot.zip -d /tmp/godot-unzip
+            mv /tmp/godot-unzip/Godot_v4.7.2-stable_linux.x86_64 "$GODOT_DIR/godot"
+            chmod +x "$GODOT_DIR/godot"
+          fi
+          echo "$GODOT_DIR" >> "$GITHUB_PATH"
+          "$GODOT_DIR/godot" --version
+          "$GODOT_DIR/godot" --version | grep -q '^Godot Engine v4\.7\.2\.stable' || {
+            echo "Godot 版本前缀不符：期望 v4.7.2.stable（见上方 --version 输出）"; exit 1; }
+      - name: 刷新全局脚本类缓存（新克隆没有 .godot；GUT 的 class_name 依赖此缓存）
+        # 实测：无缓存时 GUT 的 gut_cmdln.gd 会 push_error 后 quit(0)（假绿）。--import 由引擎自己
+        # 重建 .godot/（gitignored），不是手改缓存文件。run_checks 的运行时探针也依赖导入后的资源。
+        run: godot --headless --path . --import
+      - name: 机械自检（宪法 + 命名 + 导入 + 调色板 + art_source + 附录 A + 初值度量 + 运行时探针）
+        # CI 现在装 Godot，运行时探针用 --require-godot 真跑（缺引擎即 FAIL），不再用 --skip-runtime；
+        # 静态检查仍全量跑，不跳 art_metrics：CI 与本地同一套判据（BUG-102）。
+        run: python tools/run_checks.py --require-godot --quiet
+      - name: GUT 单元测试（headless；退出码 + 「确有测试通过」双断言）
+        # gut_cmdln.gd 在 GUT 类名未导入时 push_error 后 quit(0)，只看退出码会假绿；因此除退出码外
+        # 必须断言 All tests passed 且 Passing Tests 至少 1 条。--import 步骤已保证类缓存就绪。
+        run: |
+          set -o pipefail
+          godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests/gut -gexit 2>&1 | tee /tmp/gut.log
+          grep -q 'All tests passed' /tmp/gut.log
+          grep -Eq 'Passing Tests[[:space:]]+[1-9]' /tmp/gut.log
       - name: 文档引用自检（docs 里的脚本 / 参数 / 路径是否仍然成立）
         # 单独一步：run_checks 是 8 项静态检查 + runtime_probes（脚本输出 9 行）；check_doc_refs 不计入项数。
         # 拦的是「改代码忘了同步文档」这类尾巴（删掉的 --flag 仍写在文档里、证据图指旧目录）。

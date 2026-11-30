@@ -134,8 +134,11 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **根因分类**：④ 判据只覆盖一部分（覆盖「本机没装」，未覆盖「CI 永远没装」）。
 
-**修法（已落地 `e381ec0`）**：`run_checks.py` 增加 `--require-godot`（找不到 Godot 即 FAIL，供有引擎的开发机）与 `--skip-runtime`（显式跳过，输出「跳过 1 项」而不是「全部通过」）；CI 改用 `--skip-runtime` 并在 workflow 注释里声明「探针只在本机执行」，不再冒充全量通过。**验收**：CI 命令 = `python tools/run_checks.py --skip-runtime`；`--self-test` 5/5 覆盖「缺引擎时 `--require-godot` 判 FAIL」与「默认 SKIP」两态。
+**修法（已落地 `e381ec0`）**：`run_checks.py` 增加 `--require-godot`（找不到 Godot 即 FAIL，供有引擎的开发机）与 `--skip-runtime`（显式跳过，输出「跳过 1 项」而不是「全部通过」）；CI 改用 `--skip-runtime` 并在 workflow 注释里声明「探针只在本机执行」，不再冒充全量通过。**当时验收**（2026-11-27，临时口径）：CI 命令 = `python tools/run_checks.py --skip-runtime`；`--self-test` 5/5 覆盖「缺引擎时 `--require-godot` 判 FAIL」与「默认 SKIP」两态。该临时口径已被下方 2026-11-30 收口段取代。
 
+**2026-11-30 M3-PREP 收口（已裁决：CI 装 Godot）**：`.github/workflows/constitution.yml` 改为安装 Godot 4.7.2（官方 linux x86_64；下载 URL、版本、sha256 全部写死，`sha256sum -c` 复核后断言 `--version` 前缀 `Godot Engine v4.7.2.stable`），`actions/cache` 以「版本 + sha256」为 key；之后依次执行 `godot --headless --path . --import`（无 `.godot` 的新克隆必须先重建全局类缓存，否则 `addons/gut` 的 `class_name` 解析失败且 GUT 会假绿退出 0）、`python tools/run_checks.py --require-godot --quiet`、GUT headless CLI（`-s addons/gut/gut_cmdln.gd -gdir=res://tests/gut -gexit`，除退出码外还断言 `All tests passed` 与 `Passing Tests` ≥1）。
+
+**探针**：红 = PATH 无 `godot`/`godot4` 且未设 `RK_GODOT` 时跑 `--require-godot` → `FAIL: 1 项未通过（runtime_probes）`，exit 1；绿 = 本机按 `docs/tools.md` §5 复制出 881 文件的新克隆（**无** `.godot`），在克隆目录里依次跑上述三条命令：`[clone] import exit=0`、`[clone] gut exit=0`（`1/1 passed`、`---- All tests passed! ----`）、`[clone] run_checks exit=0`（`PASS: 9 项检查全部通过，未验证 1 条已汇总`，其中 `runtime_probes PASS`；不再出现「跳过 1 项」）。真实 GitHub Actions 首跑须由用户推送后确认，本批不自行 push。
 **影响面**：仅 `tools/run_checks.py` 与 CI workflow；不影响 gameplay 与现有检查（该入口现输出 9 行 = 8 项静态 + 运行时探针）。
 
 #### BUG-103（衍生自 C 批，2026-11-27，已修 `e381ec0`）：`check_constitution.py` 白名单曾放行 `player_tuning_<ts>.tres`
@@ -160,7 +163,7 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 **修法（已落地 `e381ec0`）**：①`run_checks` 增加 `user_write_denied()` 预检，命中时打 `runtime_probes BLOCKED reason=user_write_denied` 并计入「未验证」，不把环境限制算成探针 FAIL；②缺 Godot 时只有 `--require-godot` 才判 FAIL，默认 SKIP 并打印可判别行；③文档侧沙箱内改走 `godot_*` 逐场景跑并贴 exit 0 原文（已随本条改）。
 
-**影响面**：仅本地在 DSH 沙箱内按台账复跑门禁的人；不涉及 gameplay、资产、`data/*.tres`。CI 无 Godot 仍 SKIP，但现在是 `--skip-runtime` 的**显式**跳过（BUG-102 已修 `e381ec0`），两者口径独立。
+**影响面**：仅本地在 DSH 沙箱内按台账复跑门禁的人；不涉及 gameplay、资产、`data/*.tres`。CI 已装 Godot 并跑 `--require-godot`（2026-11-30，BUG-102 收口），`--skip-runtime` 只留给未装引擎的本地环境；两者口径独立。
 
 #### BUG-109（仓库卫生，2026-11-28 发号并当日修）：`assets/sprites/boss/.gitkeep` 是旧路径空占位
 
@@ -441,7 +444,9 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | 机制 | 引入阶段 | 用途 | 寿命 | 复查 / 淘汰条件 |
 |---|---|---|---|---|
 | `tools/run_checks.py` | A 组 | 统一自检入口（8 项静态 + `runtime_probes`，B 组起含 `data_contract`）+ 三态 + 汇总首行「未验证 N 条」 | 永久 | `CHECKS` 项数上限 10（运行时探针是独立的第 9 步，不占该名额），超了先合并再新增 |
-| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 5 个探针场景（`respawn_fallback_test` + `c1` / `c2a` / `c2b` / `c2c_probe`）+ 5 个回归场景（`movement` / `jump_height` / `l1_traversal` / `data_contract_runtime` / `level_data_check`）；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 用 `--skip-runtime` 显式跳过并打印「跳过 1 项」（BUG-102 已修 `e381ec0`），有 Godot 的环境用 `--require-godot` 改为必跑 |
+| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 5 个探针场景（`respawn_fallback_test` + `c1` / `c2a` / `c2b` / `c2c_probe`）+ 5 个回归场景（`movement` / `jump_height` / `l1_traversal` / `data_contract_runtime` / `level_data_check`）；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 已装 Godot 4.7.2 并跑 `--require-godot`（2026-11-30，BUG-102 收口；装前先 `--import` 重建类缓存）；未装引擎的本地环境用 `--skip-runtime` 显式跳过并打印「跳过 1 项」 |
+| `tests/gut_runner.gd` + `scenes/tests/gut_runner.tscn` | M3-PREP | 本机 headless 跑 `addons/gut` 用例：加载 `res://addons/gut/gut.gd`、`add_directory("res://tests/gut")`，退出码 = 失败数（pass=0 也判非 0），输出 `[gut] pass=N fail=M` | 永久 | GUT 升级时先跑本 runner 验接口（`end_run` 信号 + `get_pass_count`/`get_fail_count`）；GUT 停用或换测试框架时删除 |
+| CI 的 Godot 安装 step（`.github/workflows/constitution.yml`） | M3-PREP | CI 真跑 `runtime_probes` 与 GUT：写死版本/URL/sha256 + 缓存 + `--import` + 版本前缀断言 | 永久 | 引擎 minor 变更时同步 `GODOT_VERSION`、`GODOT_ZIP_URL`、`GODOT_ZIP_SHA256` 三处并重采 sha256；GUT 类缓存机制变化时复查 `--import` step |
 | `tools/check_data_contract.py` | B 组 | 数据契约判据 A（`scripts/resources/*.gd` 的 `@export` 默认值必须为空）+ 判据 B（`## @required` 字段必须写进 `.tres`）；`--self-test` 7 例 fixture 防「恒绿 / 恒红」（B 组补证 B-2a；S6 = 注释句子里出现 `@required` 不算标记，BUG-101） | 永久 | 新增资源脚本必须带 `## @required`；换判定口径要先改注释与白名单；必填标记只认行首 `## @required` |
 | `tools/data_contract_allow.txt` | B 组 | 判据 A 的枚举哨兵豁免（`none`/`body`/`feet`/`ground`/`warm` 共 5 条，未命中即 FAIL） | 永久 | 枚举默认值变更时同步，只许减不许滥加 |
 | `tests/data_contract_runtime_test.gd` + `scenes/tests/data_contract_runtime_test.tscn` | B 组补证 B-2b | 四个运行时探针固化（P1 检查点 light fps 守护 / P2 `test_room` 真坑重生 / P3 `anim_table`→SpriteFrames parity / P4 `hole` 段在两个建造器里都无碰撞不换皮），18 项断言 + 四类反向注入；不采入 golden | 永久 | 新增运行时不变式先加探针再改行为；产物层数变化同步 `EXPECTED_LAYERS`；共享值语义变更同步 P4 |
@@ -464,7 +469,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | `docs/evidence/rk023_l1_art_320x180.png` 等入册证据 | A 组 | M2/M3/M12 读的入库件（不读被忽略的 `out/`） | 永久 | 换图须重拍并记 sha256 |
 | `docs/history/bugs-archive-*.md` | 压缩（本批） | 已修 BUG 详情归档 | 永久（只追加） | 每批新建一个日期文件 |
 | `player.gd` 的 `lock_control()` + `Settlement` 结算层 | G 组 | 通关即锁与结算（M3 死亡/过场复用） | 永久 | M3 接入死亡/过场时复核，不要另开 `_dead` 门闩 |
-| `graybox_level.gd` 的 `PROP_Z=-1` | G 组 | 道具/检查点/终点门压在玩家之下 | 阶段:M3 | 引入 `y_sort_enabled` 或换渲染方案时淘汰 |
+| `graybox_level.gd` 的 `PROP_Z=-1` | G 组 | 道具/检查点/终点门压在玩家之下（玩家 `z_index=0`，三类道具 `z_index=-1`） | 阶段:M4 | 2026-11-30 实测：柱正下方（脚底 156）/ 柱中重叠（脚底 140）/ 柱正上方（脚底 124）与门前站位（脚底 148）四处玩家均完整可见、无遮挡，设计意图成立；y-sort 整体切换放到 M4 关卡美术批，M3 新增敌人另立 z 规则；引入 `y_sort_enabled` 或换渲染方案时淘汰 |
 | 本台账 §3.6 修复纪律 + §9 寿命表 | 护栏 / 压缩 | 防「改 A 忘同步 B」与台账膨胀 | 永久 | 纪律条目超 10 条时合并同类 |
 | `docs/history/handoff_retired_2026-11-16.md` + 交接稿退役策略 | 压缩（本批） | 把「交付即过期」的开工交接稿移出活文档面（12 篇 / 2209 行），只留批次 / 行数 / 去向；原文用 `git show <退役前提交>:<原路径>` 取回 | 永久 | 新交接稿交付后同批登记并退役；索引只写去向，不复制会过期的数字口径 |
 | `docs/derived_bugs.md` | 压缩（本批） | 修复期派生 / 暴露 / 误判 BUG 总账：阶段 + 事实 + 根因 + 预防 + 密度 | 永久（只追加） | 新批次按 §0 一览加一行；历史阶段小节不改；台账 §2.1 仍是状态权威 |

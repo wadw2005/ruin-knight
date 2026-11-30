@@ -73,9 +73,11 @@ DEFAULT_BASELINE = Path("tests/golden/scene_metrics.json")
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # docs/fix_strategy.md §4 第 4 条：受监视路径 = 改动它就可能改变场景日志的来源。
-# docs/ 与 tests/golden/ 永不改变日志；tools/ 下只有 .gd 会被场景 preload。
+# docs/、tests/golden/、tests/gut/ 永不改变日志：前两者是文档与基线本身，tests/gut/ 是 GUT
+# 用例（不被场景 preload、只跑单元测试；不算它会让每加一个用例都得全量重采 19 场景）。
+# tools/ 下只有 .gd 会被场景 preload；tests/ 其余文件仍受监视（测试脚本本身可能 print 指标）。
 WATCHED_PREFIXES = ("scripts/", "scenes/", "data/", "tests/", "autoload/", "assets/")
-UNWATCHED_PREFIXES = ("tests/golden/", "docs/")
+UNWATCHED_PREFIXES = ("tests/golden/", "docs/", "tests/gut/")
 WATCHED_FILES = ("project.godot",)
 # Godot 从不加载的扩展名：这类文件改动不可能改变场景日志（assets/ 下的 README.md、目录占位 .gitkeep、
 # 手工 .txt、门禁 .py）。漏掉这一条会让一次纯文档改动把整批逼进重采。
@@ -846,6 +848,30 @@ def run_self_test() -> int:
         not problems and code == EXIT_OK,
         f"problems={problems} exit={code}",
     )
+
+    # BUG-116：tests/gut/ 下的 GUT 用例不参与 golden 采集；tests/ 其他文件仍受监视。
+    gut_case = repo / "tests" / "gut" / "probe_selftest.gd"
+    gut_case.parent.mkdir(parents=True, exist_ok=True)
+    gut_case.write_text("extends GutTest\n", encoding="utf-8")
+    problems = source_problems(payload(c8), repo)
+    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    check(
+        "worktree_gut_case_ok",
+        not problems and code == EXIT_OK,
+        f"problems={problems} exit={code}",
+    )
+    gut_case.unlink()
+
+    other_case = repo / "tests" / "other_tmp.gd"
+    other_case.write_text("extends GutTest\n", encoding="utf-8")
+    problems = source_problems(payload(c8), repo)
+    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    check(
+        "worktree_tests_other_stale",
+        bool(problems) and code == EXIT_ARGS,
+        f"problems={problems} exit={code}",
+    )
+    other_case.unlink()
 
     failed = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:

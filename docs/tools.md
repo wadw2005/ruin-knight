@@ -25,11 +25,11 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 ## 2. 脚本清单
 
-共 **37** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 12**（§2.1：其中 **9 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI 第 3 步、`compare_golden.py` 需先按 §2.4 采集日志再比对，两者的 `--self-test` 在 CI 第 4/5 步）、**工作流 9**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 9 个自动检查）。
+共 **41** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 16**（§2.1：其中 **9 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI 第 3 步、`compare_golden.py` 需先按 §2.4 采集日志再比对，两者的 `--self-test` 在 CI 第 4/5 步；批 2 起另 4 个流程门禁——`check_open_items.py`、`batch_exit_check.py`、`check_gate_coverage.py`、`m3_entry_check.py` 按批出口/M3 准入手跑）、**工作流 9**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 9 个自动检查）。
 
 **登记规矩（由 `check_doc_refs.py` 强制）**：`tools/` 下每个脚本都必须在本文件登记；门禁类脚本（`check_*.py` / `run_checks.py` / `compare_golden.py`）还必须在 `docs/bugs.md` §9 写明**用在哪一批、寿命多久**（`永久` / `阶段:<组>` / `临时:<删除条件>`）。到期不复查或寿命已尽仍跑，按新 BUG 登记。
 
-### 2.1 门禁与护栏（12 个：run_checks 自动 9 + 入口 1 + 护栏 2）
+### 2.1 门禁与护栏（16 个：run_checks 自动 9 + 入口 1 + 护栏 2 + 流程 4）
 
 | 脚本 | 检查什么 | 失败退出码 | 对应规则 |
 |---|---|---|---|
@@ -45,6 +45,10 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总，末尾再跑 `runtime_probes`（5 个探针 + 5 个回归场景，需 Godot；找不到时 SKIP 并计入「未验证」）；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」；`--require-godot` 在缺引擎时把 `runtime_probes` 判 FAIL、`--skip-runtime` 显式跳过（CI 用），两开关互斥；`--require-verified` 强制每条「未验证」行命中 `docs/bugs.md` 的登记清单（未登记 exit 1，V-11）；`user://` 不可写记 `BLOCKED reason=user_write_denied`（BUG-102 / 108） | 1=FAIL / 2=ENV | 本文件 |
 | `tools/check_doc_refs.py` | **文档引用自检**：docs/ 里出现的 `tools/*.py` 必须存在；同一命令片段里的 `--flag` 必须是该脚本真实认得的参数（argparse 与 `"in sys.argv"` 两种写法都认）；反引号里的仓库路径必须存在；表格列数与表头一致、单元格内反引号成对（裸竖线会被当列分隔符）；`tools/` 脚本反向登记齐全；门禁脚本必须在 `docs/bugs.md` §9 登记寿命；**正文草稿标记**（判据 8，2026-11-28 增）——`docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL，fenced 块与反引号 span 内不计；**豁免反向判据**（BUG-095）——每条 `doc_refs_allow.txt` 豁免当轮必须命中，否则指名红（`allow` 有、`used_allow` 无 → exit 1）；`--self-test` 5 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 过期豁免必红 / 真实仓零红）。豁免逐行登记在 `tools/doc_refs_allow.txt`（历史稿按裁定不改，但必须留痕） | 1（2=空集） | 本文件 §2 / §2.4 |
 | `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 539 个指标；2026-11-29 修复轮重采 529→539，`f77d662`，采集 HEAD `a07ad9b`）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，**受监视路径**（会改变日志的来源：`scripts/` `scenes/` `data/` `tests/` `autoload/` `assets/`、`project.godot`、`tools/**/*.gd`；`docs/`、`tests/golden/`、`tests/gut/`、`tools/**/*.py`、Godot 不加载的扩展名（`.md` `.txt` `.py` `.gitkeep`）不算；`.uid` 反而算（`tests/gut/` 下的 `.uid` 随目录豁免）——`scenes/` 与 `data/` 里有 `uid://` 引用，改旁文件会改解析）、**当前工作树**（BUG-114）有受监视未提交改动即打 `[stale]` exit 2（fail-closed，`--allow-stale` 只供排查，输出首行带 `UNRELIABLE_RESULT`）；基线 `captured_commit` 须为 HEAD 祖先，`captured_commit..HEAD` 的受监视改动打印 `[change-scope] N files` 后**照常比对**（33 §7.5 ②）；新增指标 / 新场景**默认判红**：不注成因逐条 `[FAIL]` exit 1，`--allow-new <scene>\|<metric>=<cause>` 与 `--allow-new-scene <scene>=<cause>` 逐条成因才放行（未命中 / 多给 / 未列全 exit 2）；`--write` 重建基线（受监视路径脏时拒写；消失的稳定指标必须 `--accept-disappeared <key>=<cause>`、值变更 `--accept-changed <scene>\|<metric>=<cause>`、新增 `--accept-new <scene>\|<metric>=<cause>` 给出成因，否则 exit 2；同名指标跨场景时用 `<scene>\|<key>=<cause>` 场景限定键，旧写法仅在单场景可用，BUG-110）；无字符串判别键的合法指标由 `ALLOWED_UNTAGGED` 登记；`--write` 的 `captured_dirty` 不计基线自身（BUG-111）；`--self-test` 26 例（含 `captured_commit` 非祖先 / 缺字段 / `.uid` / 撞车 / 消失成因 / 场景限定 / 旧写法单场景 / 二次 write / 脏工作树 / 只脏 docs 不算 / change-scope 进比对 / 新增默认红 / 值变更成因）；默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除；日志 manifest 须为 v2 盖章格式（`tools/stamp_logs.py`） | 1（2=缺日志/缺基线/基线过期/provenance 不符） | 本文件 §2.4 |
+| `tools/check_open_items.py` | 未处置项台账 fail-closed 四判据（状态枚举 / 已转正↔bugs.md 双向引用 / 带入 M3 行 risk 非空 / 待分诊≤10 且无 P0/P1）＋ U 项按 opened_at/deadline 判 7 天超期标红上报不自动降级＋ CAND 对账（基准=tracked 台账附件，不依赖 out/）＋ gate_trust 证伪日期 >30 天 [stale-trust] ＋ excused 段上限 5 条且批准人 Captain | 1（2=结构错误） | 33 §7.4 / 21 S-02 |
+| `tools/batch_exit_check.py` | 批出口 S-03 六判据（体积 / bugs.md hunk 区间 / 旧串闭包派生核对 / golden / 报告 token / 路径范围）＋ ②③ 误报率标定（>10% 或例外>3 停批）＋ `--exit` M3-F 三绿 | 1（2=参数） | 33 §7.4 / 21 S-03 |
+| `tools/check_gate_coverage.py` | 覆盖矩阵每格非空、判据 id 必须真实存在、M3 行 NOT-COVERED 必须有已裁定阶段 | 1（2=结构错误） | 21 S-04 |
+| `tools/m3_entry_check.py` | M3 准入八判据聚合器（子脚本 exit code 即裁定，自身不二次判定；当前 HEAD 诚实红不得虚绿） | 1（2=环境） | 33 §3.8 |
 
 **没有 `--fast`**（2026-11-15 删除）：它跳过 `check_art_metrics.py`，导致 CI 里附录 B 阈值从未被执行。现在 CI 与本地同一口径，全量跑。为兼容历史文档里的旧命令，参数仍被识别，但只打印「已删除，请全量运行」并以 `2` 退出（`EXIT_ARGS`），不会静默跳过任何检查。
 
@@ -195,10 +199,10 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 4. `actions/cache@v4`：缓存 runner 工具目录下的 `godot-4.7.2-linux-x86_64`，key 为「版本 + sha256」，下载内容一变就换 key
 5. 安装 Godot：下载 zip（`curl -fsSL --retry 3`）→ `sha256sum -c` 复核 → 解压为缓存目录里的 `godot` 并 `chmod +x` → 写入 `$GITHUB_PATH` → 回显 `godot --version` 实际值，再断言匹配 `^(Godot Engine )?v?4\.7\.2\.stable(\.|$)`（官方 linux 构建输出形如 `4.7.2.stable.official.ed1daf0fb`，**没有** `Godot Engine v` 横幅；版本漂移即红）。sha256 取自 GitHub Releases API 的 asset digest，CI 每次下载后都重新复核
 6. `godot --headless --path . --import`：新克隆没有 `.godot/`，必须先重建全局类缓存；漏掉这步时 `addons/gut` 的 `class_name` 解析失败，GUT 会以 0 退出（假绿，0 用例）
-7. `python tools/run_checks.py --require-godot --quiet`：运行时探针必跑，缺引擎即 FAIL（BUG-102 收口，不再出现「跳过 1 项」）
-8. GUT headless：`godot --headless --path . scenes/tests/gut_runner.tscn`（本地/CI 同入口，F3）；除退出码外断言日志含 `[gut] pass=[1-9]` 与 `[gut] fail=0`（`gut_cmdln` 直跑在类名未导入时会 push_error 后 exit 0 假绿，只看退出码不足以证明有测试通过，t15 F-16）
+7. `python tools/run_checks.py --require-godot --require-verified --quiet`：运行时探针必跑，缺引擎即 FAIL（BUG-102 收口，不再出现「跳过 1 项」）
+8. GUT headless：`godot --headless --path . scenes/tests/gut_runner.tscn`（本地/CI 同入口，F3）；除退出码外断言日志含 `[gut] pass=[1-9] fail=0` 单一计数断言（`gut_cmdln` 直跑在类名未导入时会 push_error 后 exit 0 假绿，只看退出码不足以证明有测试通过，t15 F-16）
 9. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
-10. 门禁脚本自检 step（2026-11-29 起全量）：`python tools/check_doc_refs.py --self-test`（5 例）、`python tools/compare_golden.py --self-test`（26 例）、`python tools/check_data_contract.py --self-test`（7 例）、`python tools/check_art_metrics.py --self-test`（7 例）、`python tools/run_checks.py --self-test`（8 例）、`python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
+10. 门禁脚本自检 step（2026-11-29 起全量）：`python tools/check_doc_refs.py --self-test`（5 例）、`python tools/compare_golden.py --self-test`（26 例）、`python tools/check_data_contract.py --self-test`（7 例）、`python tools/check_art_metrics.py --self-test`（7 例）、`python tools/run_checks.py --self-test`（9 例）、`python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
 
 > 真实 Actions 已于 2026-11-30 验证：首跑 run [`46419978401`](https://github.com/wadw2005/ruin-knight/actions/runs/46419978401)（`30239f5`）因第 5 步旧前缀断言误红；`fed66af` 改为可选前缀后，run [`46422790091`](https://github.com/wadw2005/ruin-knight/actions/runs/46422790091) 的 10 个 run step 全 success（日志下载需认证，结论取自 Actions API）。
 

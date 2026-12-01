@@ -30,7 +30,7 @@
 - audit_link：裁定/登记出处（tracked 文档的章节/条目锚，如「bugs.md Q4=A 裁定行」「ledger §3 CAND-1-01 行」；禁写行号，行号锚随行漂移）；out/ 路径仅为出处索引。
 - risk：风险或残留义务一句话。
 
-已转正为 BUG 编号的项须与 docs/bugs.md BUG 行双向引用（批 2 机器校验，MF-04）。
+已转正为 BUG 编号的项须与 docs/bugs.md BUG 行双向引用（批 2 机器校验，MF-04）：closed 行的 batch 列写 `BUG-NNN`，bugs.md 该 BUG 行写「转自:<ID>」；反向——bugs.md 每条「转自:<ID>」必须指向本表 closed 行。
 
 ## 3. excused 段（MF-04 excused_paths）
 

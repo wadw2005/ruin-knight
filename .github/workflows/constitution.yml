@@ -59,16 +59,15 @@ jobs:
       - name: 机械自检（宪法 + 命名 + 导入 + 调色板 + art_source + 附录 A + 初值度量 + 运行时探针）
         # CI 现在装 Godot，运行时探针用 --require-godot 真跑（缺引擎即 FAIL），不再用 --skip-runtime；
         # 静态检查仍全量跑，不跳 art_metrics：CI 与本地同一套判据（BUG-102）。
-        run: python tools/run_checks.py --require-godot --quiet
-      - name: GUT 单元测试（headless；gut_runner 场景入口 + [gut] 计数双断言）
+        run: python tools/run_checks.py --require-godot --require-verified --quiet
+      - name: GUT 单元测试（headless；gut_runner 场景入口 + [gut] 单一计数断言）
         # 本地/CI 入口统一为 gut_runner.tscn（F3）：gut_cmdln 直跑在 GUT 类名未导入时 push_error 后
         # quit(0)（假绿），runner 的退出码 = 失败数（pass=0 也判非 0）；因此除退出码外断言日志含
-        # `[gut] pass=[1-9]`（确有测试通过）与 `[gut] fail=0`（无失败）。--import 步骤已保证类缓存。
+        # `[gut] pass=[1-9] fail=0`（确有测试通过且无失败：单条断言同时拦 pass=0 假绿与 fail>0）。--import 步骤已保证类缓存。
         run: |
           set -o pipefail
           godot --headless --path . scenes/tests/gut_runner.tscn 2>&1 | tee /tmp/gut.log
-          grep -Eq '\[gut\] pass=[1-9]' /tmp/gut.log
-          grep -Eq '\[gut\] fail=0' /tmp/gut.log
+          grep -Eq '\[gut\] pass=[1-9] fail=0' /tmp/gut.log
       - name: 文档引用自检（docs 里的脚本 / 参数 / 路径是否仍然成立）
         # 单独一步：run_checks 是 8 项静态检查 + runtime_probes（脚本输出 9 行）；check_doc_refs 不计入项数。
         # 拦的是「改代码忘了同步文档」这类尾巴（删掉的 --flag 仍写在文档里、证据图指旧目录）。

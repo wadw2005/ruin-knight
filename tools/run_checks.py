@@ -199,7 +199,7 @@ def run_runtime_probes(require_godot: bool = False) -> tuple[str, int, str]:
 
 def run_self_test() -> int:
     """BUG-102/108 故障注入 + V-11 登记解析：user:// 拦截归 BLOCKED、缺 Godot 判 FAIL、
-    未登记 BLOCKED 行判未登记。"""
+    未登记 BLOCKED 行判未登记、M100 前缀碰撞判未登记（S-12 P2b）。"""
     results: list[tuple[str, bool, str]] = []
 
     def check(name: str, ok: bool, detail: str) -> None:
@@ -249,6 +249,18 @@ def run_self_test() -> int:
         == ["未验证: zz_fake（未登记 BLOCKED）"],
         "未登记行必须判出",
     )
+    check(
+        "require_verified_m100_prefix_detected",
+        unregistered_lines(
+            [
+                "未验证 1 条：M10（BLOCKED：本环境无法判定，退出码不受影响，但必须登记 docs/bugs.md）",
+                "未验证 1 条：M100（BLOCKED：本环境无法判定，退出码不受影响，但必须登记 docs/bugs.md）",
+            ],
+            ["M10"],
+        )
+        == ["未验证 1 条：M100（BLOCKED：本环境无法判定，退出码不受影响，但必须登记 docs/bugs.md）"],
+        "登记 {M10} 时「M100…」必须判未登记（S-12 P2b 前缀碰撞）",
+    )
     for name, ok, detail in results:
         print(f"[self-test] case={name} ok={'true' if ok else 'false'} detail={detail}")
     failed = [name for name, ok, _ in results if not ok]
@@ -287,8 +299,13 @@ def registered_unverified_tokens(root: Path = ROOT) -> list[str]:
 
 
 def unregistered_lines(unverified: list[str], tokens: list[str]) -> list[str]:
-    """「未验证」行里未命中任一登记令牌的（V-11：未登记即不得宣称验证通过）。"""
-    return [line for line in unverified if not any(token in line for token in tokens)]
+    """「未验证」行里未命中任一登记令牌的（V-11：未登记即不得宣称验证通过）。
+
+    S-12 P2b：登记令牌按边界匹配 (?<![A-Z0-9])token(?![A-Z0-9])，不再子串命中——
+    登记 M10 时「未验证 1 条：M100…」必须判未登记（令牌前缀碰撞假绿）。
+    """
+    patterns = [re.compile(r"(?<![A-Z0-9])" + re.escape(token) + r"(?![A-Z0-9])") for token in tokens]
+    return [line for line in unverified if not any(pat.search(line) for pat in patterns)]
 
 
 def build_parser() -> argparse.ArgumentParser:

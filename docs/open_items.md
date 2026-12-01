@@ -1,0 +1,77 @@
+# open_items.md — 未处置项单账（唯一入口）
+
+> 本文件是未处置项（未决问题、残留义务、后做登记）的唯一入口（P-02 落地，MF-01，out/team-m1m2-review/33_master_fix_plan_v2.md §7.1）。
+> 批 0 首版（2026-12-01）：收录 2026-12-01 六问裁定（A0–A6）后的全部未处置项、带入 M3 行与后做登记行。
+> 对账基准＝tracked 台账附件（docs/supervision_ledger.md §5 的 11 号清单）；候选台账唯一落点＝docs/supervision_ledger.md §5，不依赖 out/ 未入库证据。
+
+## 1. 五状态枚举
+
+| 状态 | 含义 |
+|---|---|
+| open | 已登记、未开工 |
+| in_progress | 进行中 |
+| blocked | 被外部条件阻塞（如等 RK-033 收口） |
+| wontfix | 裁定不修 |
+| closed | 已关闭（含已裁定、已闭合、记录不动作） |
+
+已裁定项的历史裁定见 docs/supervision_ledger.md §3；候选处置见 docs/supervision_ledger.md §5。
+
+## 2. batch 行字段
+
+| ID | 状态 | batch | owner | opened_at | deadline | audit_link | risk |
+|---|---|---|---|---|---|---|---|
+
+字段说明：
+- ID：唯一编号；U-xx 为用户裁定项，其余沿用 33 终版方案条目号（out/team-m1m2-review/33_master_fix_plan_v2.md）。
+- 状态：仅允许 §1 五状态之一。
+- batch：所属批次（批 0–5 或里程碑 M3–M6）；「无」表示未排批。
+- owner：责任人角色（repair-tech=技术轨、impl-docs=文档轨、impl-process=进程轨、Captain=监管窗口；用户=需用户动作）。
+- opened_at / deadline：U 行（U-01/U-02/U-03）与带入 M3 行必填（F-13）；其他行尽量填，未定写「未定」。
+- audit_link：裁定/登记出处（tracked 文档的章节/条目锚，如「bugs.md Q4=A 裁定行」「ledger §3 CAND-1-01 行」；禁写行号，行号锚随行漂移）；out/ 路径仅为出处索引。
+- risk：风险或残留义务一句话。
+
+已转正为 BUG 编号的项须与 docs/bugs.md BUG 行双向引用（批 2 机器校验，MF-04）。
+
+## 3. excused 段（MF-04 excused_paths）
+
+批次准入清单之外、经 Captain 批准的例外路径，逐行登记：路径＋理由＋批准人（Captain）。上限 5 条；超上限或未复核＝越界（S-12 逐条复核，首次=批 1.5）。
+
+| 路径 | 理由 | 批准人 |
+|---|---|---|
+
+当前 0 条。
+
+## 4. 未处置项表
+
+本表即 tracked 记录；audit_link 中的 out/ 路径仅为出处索引，对账以本表与 docs/supervision_ledger.md 为基准。
+
+| ID | 状态 | batch | owner | opened_at | deadline | audit_link | risk |
+|---|---|---|---|---|---|---|---|
+| U-01 | blocked | 无（随 RK-033，RK-022 二期） | repair-tech | 2026-12-01 | RK-033 收口时点（具体日期随 RK-033 计划落地） | ledger §3 U-01 裁定行；bugs.md M10 行、Q4=A 行裁定尾注 | M10（G-06 苔鸦 telegraph 首帧多停 1 tick）不阻塞 M3；M3 出口前复核一次；保持 BLOCKED 登记 |
+| U-02 | open | M3（出口） | 用户＋Captain | 2026-12-01 | M3 出口前 | ledger §3 U-02 裁定行 | 试玩签收一次：记录日期、版本、HEAD、试玩内容、结论、签字人；缺则 M3 退出标准不成立 |
+| U-03 | open | M6（计划） | impl-process | 2026-12-01 | M6 计划落地前 | ledger §3 U-03 裁定行 | M3 无导出需求已裁定（A4）；残留义务＝export 落地排 M6 前、平台清单在 M6 计划写死（见 C6 行） |
+| A1 | open | M3 | repair-tech＋impl-docs | 2026-12-01 | M3 出口前 | ledger §3 A1 裁定行 | 方案甲最小敌人桩 5 子项（无 AI 状态机）；数值全部来自 data/enemies/mossguard_stats.tres（max_hp=40、sweep_damage=18、sweep_windup=0.55、shockwave_damage=20、stone_damage=12、hurtbox、parryable）；脚本禁硬编码；覆盖 G-01；M4 苔甲卫 AI 复用同一 .tres |
+| 480/539 | open | 批 1/批 5 | repair-tech＋用户 | 2026-12-01 | 批 5 出口前 | ledger §3 480/539 裁定行 | 双口径：CI 基线 480 键（批 1 落地）、本地 539、art_full 59 只本地窗口采集、差异清单入档；批 5 完成 golden-lite 与 480 键相等 |
+| CAND-1-01 | open | 批 0/M3（收口）/M6 | impl-process＋Captain | 2026-12-01 | M6 导出前 | ledger §3 CAND-1-01 裁定行、§5 CAND-1-01 行 | A6 接受风险＋C3 登记义务＋V-05 豁免注释；S1：M3 内新增桥命令必须登记（批 0 基线清单、M3 收口断言）；监听非 127.0.0.1 或导出含桥即回滚；裁定已闭合（ledger §5 CAND-1-01 行＝已闭合）；本行跟踪残留义务（C3 登记义务至 M6 导出前） |
+| V-02 | open | 批 5 | repair-tech＋用户 | 2026-12-01 | 批 5 出口前 | 33 §6.3（可带入 M3） | CI golden-lite＋CI 基线 480 键（含登记）；判据＝CI golden step success＋480 键与本地逐键相等（用户授权 workflow）；口径见 480/539 行；用户拒绝 480/539 时：V-02 降级＝本地 stamp＋人工签收（33 §6.4 第 5 条） |
+| V-04 | open | 批 5 | repair-tech | 2026-12-01 | 批 5 出口前 | 33 §6.3 | 补指标：golden 每场景至少 2 个 test 类指标＋compare 0 diff |
+| V-06 | open | 批 5 | repair-tech | 2026-12-01 | 批 5 出口前 | 33 §6.3 | N1 映射：GUT 至少 10 例（pass≥10、fail=0）＋CI 断言收紧（RK-030 本身） |
+| H-06 | open | 批 5（M3 头 3 天） | repair-tech | 2026-12-01 | M3 出口前 | 33 §10.2 H-06 行 | 60FPS 窗口实测＝M3 出口判据（不在窗口关闭签字集）：fps_min≥56 且 fps_avg≥59.5；样本数、帧数、采集 HEAD 一并记录；未完成按已登记缺项带入 M3 收口清单（用户批准） |
+| S2 | open | 批 0/M3（收口） | impl-docs＋用户 | 2026-12-01 | M3 收口（B7） | 33 §5.7 S2 行 | M3 玩法提交会把 golden 打 stale：B7 四条（期间容忍 stale、--allow-stale 只许排查、收口重采授权点、重采后 new_metrics=0 复跑）；批 0 把策略写进 M3 计划 |
+| G-03 | open | M3/M4 之后 | repair-tech | 2026-12-01 | M3 出口前（范围声明） | 33 §6.3；bugs.md G-03 行 | FPS 范围声明＝M3 计划内容；全关卡 FPS 补测＝M4 之后 |
+| N2 | open | M3 | repair-tech | 2026-12-01 | M3 出口前 | 33 §5.7 N 映射行 | RK-024/RK-026/RK-028 战斗项（M3 工作本身，随 M3 计划） |
+| G-08b | open | 批 5（裁定书）/M4（落地） | repair-tech | 2026-12-01 | M4 开工前 | 33 §6.4 G-08b 行、§5.7 N7 映射行、§9.2 A9 行 | feel_test.gd 布局/表现常量数据化落地（N7）；本窗口只出归属裁定书（t10 附录，Captain＋用户签字），不阻塞 M3 |
+| D-14 | open | 批 5 | impl-docs | 2026-12-01 | M4 开工前 | 33 §6.4、§9.1 批 5 行 | HUD 配方移植 |
+| C6 | open | M6 | impl-process | 2026-12-01 | M6 计划落地前 | 33 §6.4；ledger §3 U-03 裁定行 | export 落地（U-03 残留义务的落点）；导出包必须排除桥 |
+| G-02 | open | M4/M5 | repair-tech | 2026-12-01 | M4/M5 计划落地前 | 33 §6.4；bugs.md G-02 行 | L2 可玩性（M3 验收不得含） |
+| G-05 | open | M5 | repair-tech | 2026-12-01 | M5 计划落地前 | 33 §6.4；bugs.md G-05 行 | 音频（M3 验收不得含音效） |
+| D-11 | open | 批 3（提案） | repair-tech | 2026-12-01 | 未定（WARN 三轮误报清零后由监管窗口决定） | 33 §6.4、§9.1 批 3 行 | check_doc_consistency 进 CI 的提案 |
+| V-01 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-01 行 | 新增指标/新场景静默 exit 0 假绿（实锤） |
+| V-03 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-03 行 | 日志无 provenance＋--write 可洗回归（实锤） |
+| V-05 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-05 行 | autoload/ 不进宪法扫描，违规脚本静默漏检 |
+| V-07 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-07 行 | 无场景覆盖完整性检查，新场景漏登记不报缺 |
+| V-11 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-11 行 | SKIP/BLOCKED exit 0，未验证行假绿（绿≠验证过；t15 F-02 口径：未登记 BLOCKED 的未验证行>0 → exit 1） |
+| V-08 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-08 行 | --allow-stale 仅人读标记（low）；UNRELIABLE_RESULT 前缀 grep 红绿对＋CI 禁用 |
+| V-09 | wontfix | 批 3（登记） | 验证轨 | 2026-12-01 | 批 3 出口前 | 33 §5.6 V-09 行、§6.5 V-09 行；tools.md §2.4（批 3 落地） | addons//tests/gut 豁免过宽（medium-low）；第三方 vendored，保持并登记，不做改判 |
+| V-10 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-10 行 | 本地/CI GUT 入口分叉（low）；CI 改 godot --headless gut_runner.tscn＋断言同步 |
+| V-12 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-12 行 | 运行时场景清单硬编码（medium-low）；单向包含断言红绿对 |

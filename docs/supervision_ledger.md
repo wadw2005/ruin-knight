@@ -213,11 +213,18 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 | 日期 | 事项 | 为什么需要裁决 | 状态 |
 |---|---|---|---|
 | 2026-11-27 | CI 是否装 Godot 以真正执行 `runtime_probes`（BUG-102） | 要改 CI 与门禁口径，属红线级 | 已裁决（2026-11-30）：装 Godot 4.7.2 并真跑 `runtime_probes` 与 GUT；落地见 `docs/bugs.md` BUG-102 收口段与 `.github/workflows/constitution.yml`（M3-PREP 批，代码已提交 3604257 / 7855608 / a0d65d0 / fed66af，基线 ccd421b；真实 Actions 首跑已通过：https://github.com/wadw2005/ruin-knight/actions/runs/46422790091） |
-| 2026-11-27 | C 批退回后是否重开卡复验（11 条代码已实修，缺口在台账与口径） | 是否再走一轮验收由用户定 | 待裁决（2026-11-28 整改复验四项已闭合，见 §1 C 行下说明） |
+| 2026-11-27 | C 批退回后是否重开卡复验（11 条代码已实修，缺口在台账与口径） | 是否再走一轮验收由用户定 | 已裁决（2026-11-28 整改复验四项已闭合，见 §1 C 行下说明） |
 | 2026-11-28 | 删除 `assets/sprites/boss/.gitkeep`（BUG-109，旧路径空占位，Boss 实际在 `assets/sprites/enemies/boss/`） | 删除属 `assets/` 写域（`docs/bugs.md` §5 红线），需用户授权才能动 | 已裁决：用户 2026-11-28 回「109删除」，随同日文档提交执行；未动 PNG / `.import` |
 | 2026-11-29 | 其余门禁自检是否接进 CI：`check_constitution.py`、`check_data_contract.py`（7 例）、`check_art_metrics.py`（7 例）、`run_checks.py`（5 例）；另有 3 个生成器工具（`tools/recolor_tiles.py`、`tools/bg_gen/hand_edits.py`、`tools/bg_gen/recover_ctex.py`）也有 `--self-test` 但非门禁 | 改 `.github/workflows/constitution.yml` 属 CI 基础设施；成本低（纯 Python，CI 已装 numpy / Pillow，不依赖 Godot，`run_checks --self-test` 只是自旋 python 子进程），但要用户定范围与顺序 | 已裁决：用户 2026-11-29 回「现在接4个」，四个核心脚本已并入同一 step（见 §1 CI 行）；3 个生成器工具自检仍不进 CI |
 | 2026-11-30 | M3-PREP 的提交与签收顺序：已按「vendor → runner → CI 接入 → 全量重采全部场景 → 断言修正」五步落地 | 新受监视文件提交后 `compare_golden` 仍判 `[stale]`（判据看 `captured_commit..HEAD`），不重采无法签收第三绿；重采含 `art_full_test` 必须窗口跑，且提交权在用户 | 已裁决（2026-12-01）：五步已于 2026-11-30 落地——vendor 3604257 → runner 7855608 → CI 接入 a0d65d0（推送后首跑 30239f5 / run 46419978401 因版本断言误红）→ 基线 ccd421b（captured=a0d65d0）→ 断言修正 fed66af（run 46422790091 success）；当前 PASS: 19 个场景 / 539 个指标 |
 | 2026-11-30 | 已收窄 `compare_golden` 的过期判据：新增 tests/gut/ 用例不再判 stale（原为每次新增都要重采全部场景） | 属放宽门禁判据，必须用户裁决；BUG-116（P3），已裁决改判据：UNWATCHED_PREFIXES 增 tests/gut/，--self-test 21→23；不再按重采处理 | 已裁决（2026-12-01）：采用方案 A——tools/compare_golden.py 的 UNWATCHED_PREFIXES 增 tests/gut/；代码 ec30b3d；--self-test 21→23；不重采（无指标变化） |
+| 2026-12-01 | A0 终版主方案整体签字（`33_master_fix_plan_v2.md`＋`34_decision_and_risk_control.md`） | 执行授权需用户明确批准（34 §1 说明：A0 正式签字在批 0 启动时完成） | 已裁定（2026-12-01）：用户回「批准执行」——批 0 起按终版方案执行；A1–A6 同日生效 |
+| 2026-12-01 | A1 F1 方案甲（最小敌人桩＋data/*.tres 数据驱动） | F1 敌人桩方案 A/B 待用户裁定（00_captain_decisions.md §1.5）；决定 M3 敌人桩形态与数值来源 | 已裁定（2026-12-01）：选甲——M3 做无 AI 最小敌人桩，数值全部来自 data/enemies/mossguard_stats.tres（当前建议路径，M3 首个实现批次交付）（max_hp=40、sweep_damage=18、sweep_windup=0.55、shockwave_damage=20、stone_damage=12、hurtbox 尺寸、parryable）；脚本不得硬编码这些数值；M4 苔甲卫 AI 复用同一 .tres；更正注：（0.31 系与 player-combat Q6 弹反下限混淆，笔误；以 GDD §5.2 mossguard_windup=0.55 为准，2026-12-02 更正） |
+| 2026-12-01 | U-01 M10（G-06 苔鸦 telegraph 首帧多停 1 tick）是否阻塞 M3 | M10 现为 BLOCKED（bugs.md:331），是否纳入 M3 验收范围 | 已裁定（2026-12-01）：采纳默认路径=不阻塞 M3、随 RK-033（RK-022 二期）收口，M10 保持 BLOCKED 登记（与 bugs.md:331 一致）；期限 opened_at=2026-12-01、deadline=RK-033 收口时点（具体日期随 RK-033 计划落地）；M3 出口前复核一次 |
+| 2026-12-01 | U-02 M3 退出标准是否补「用户试玩签收一次」 | 手感不只靠机器指标；签收流程与口径需用户确认 | 已裁定（2026-12-01）：采纳试玩签收——M3 退出标准补「用户试玩签收一次」；期限 opened_at=2026-12-01、deadline=M3 出口前；签收记录写日期、版本、HEAD、试玩内容、结论、签字人 |
+| 2026-12-01 | U-03 M3 是否有导出需求 | M3 是否验导出包影响验收成本与范围 | 已裁定（2026-12-01）：M3 无导出需求，不验导出包；export 落地排到 M6 前（平台清单在 M6 计划写死）；期限 opened_at=2026-12-01、deadline=M6 计划落地前 |
+| 2026-12-01 | 480/539 golden 双口径 | CI 无 GPU，art_full 59 指标无法在 CI 采集，CI 与本地键数不同 | 已裁定（2026-12-01）：接受双口径——CI 基线 480 键（去掉 art_full 59 个需 GPU 指标）、本地保留 539（art_full 59 只本地窗口采集）、差异清单入档；批 1 落地 CI 基线、批 5 完成 golden-lite 与 480 键相等 |
+| 2026-12-01 | CAND-1-01 调试桥四选一 | 桥（autoload `mcp_interaction_server`、9090/eval）去留影响 M3 攻击面与门禁设计 | 已裁定（2026-12-01）：选默认=接受风险＋C3 登记义务＋V-05 豁免注释；导出包必须排除桥；M3 内新增桥命令必须登记；监听非 127.0.0.1 或导出包含桥即触发回滚 |
 
 ---
 
@@ -227,3 +234,25 @@ write-scope 交叉核对只写两种：**通过**（与在飞批次的文件清�
 - 出口任一条命令类不满足：退回，不做「部分签收」。
 - 同一批次连续退回两次：暂停该批次，由监管者重估文件清单与判据，再决定是否拆分。
 - 出现「改判据让它变绿」：立即作废该批，按策略 §4 与 §9 处理。
+
+---
+
+## 5. 候选台账（CAND）
+
+> **11 号 tracked 附件清单（对账基准）**：CAND-1-01、CAND-1-02、CAND-1-03、CAND-1-04、CAND-1-05、CAND-2-01、CAND-2-02、CAND-2-03、CAND-2-04、CAND-3-01、CAND-4-01。
+> 唯一号集合来源为 `out/audit-2026-11-29/70-findings.md`（未入库，新克隆读不到）；对账以本 tracked 清单为基准，不依赖 out/ 文件。
+
+| 候选号 | 一句话 | 状态 | 处置与依据 | 出处 |
+|---|---|---|---|---|
+| CAND-1-01 | `autoload/mcp_interaction_server.gd`（4933 行，197 KB）自首个提交 dd36248 起常驻注册，游戏每次启动监听 127.0.0.1:9090 接受无 token 的 eval 命令，门禁 `check_autoload_registered()` 把它固化为合法项。 | 已闭合 | 四选一→**接受风险**（A6，2026-12-01，见 §3 CAND-1-01 行）：该桥是 godot_* 工具链的 in-game server，删除会使 godot_command/eval/screenshot 全失效；承接 C3 登记义务＋V-05 豁免注释，导出包必须排除桥，新增桥命令必须登记，监听非 127.0.0.1 或导出含桥即回滚。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-1-01 |
+| CAND-1-02 | 台账 §2.2 的「GDD 行号 +10 修正」措辞容易被读成「改过 docs/GDD.md」，c2110d5 对 GDD 行号的修改只落在 data/anim_table.tres 的 note 引用（该提交共触碰 12 个文件，未触碰 docs/GDD.md）。 | 已闭合 | 已记录勘误：`docs/history/bugs-archive-2026-11-28.md` 末尾只增不改追加勘误（Q6=A）。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-1-02 |
+| CAND-1-03 | `tests/movement_test.gd` S01 把 dx=5.25 与 expect_dx=4.50 并排打印且容差 1.0（约 22%），日志易被误读为判据放过 0.75 偏差。 | 已修 | `tests/movement_test.gd:97/118-119` 期望值改离散逐帧积分 `_expected_run_dx(6)`，S01 容差改 0.5（随 a07ad9b）。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-1-03 |
+| CAND-1-04 | 70-findings 曾记 `docs/tools.md` 为唯一带 UTF-8 BOM 的 tracked 文本文件，复扫后判定误报。 | 已闭合 | 撤回（误报）：264 个文本文件逐字节复扫 BOM=0，无改动。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-1-04 |
+| CAND-1-05 | `docs/fix_plan_all_bugs.md` §3 第 8 行「收尾复核」未标 ✅，而收尾实际已由 aeb314e 完成。 | 已修 | 该行标 ✅ 并回填 aeb314e 交付（fix_plan_all_bugs.md §3 收尾复核行，随 a07ad9b）。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-1-05 |
+| CAND-2-01 | `scripts/levels/graybox_level.gd` 对 prop `behavior` 只分支 checkpoint/goal/character，拼错（如 chekpoint）会静默降级为普通装饰且门禁不拦。 | 已修 | `scripts/resources/prop_def.gd:64-69` 增 BEHAVIORS 白名单与 `is_known_behavior()`；`tools/level_data_check.gd` 对未知 behavior 判红（behavior_unknown）。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-2-01 |
+| CAND-2-02 | 历史提交 ebc7cbc（2026-11-27）首行「更新fix文档」违反 AGENTS.md 存档备注规范。 | 记录不动作 | 历史提交不可回溯，按 Q6=A 不回改，只记录不动作。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-2-02 |
+| CAND-2-03 | 2 号检查点激活后重生点 (2176,148) 埋在台阶段实体 Rect2(1840,116,360,32) 内部 32 px，实测 1.4 s 内 34 次「下坠→重生」无限循环。 | 已修 | 新增 `scripts/shared/level_geometry.gd`（can_stand＋resolve_respawn 沿 x 轴 8 px 步长左右交替找可站点，(2176,148)→(2208,148)）＋`tests/respawn_fallback_test.gd` 探针（随 a07ad9b）。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-2-03 |
+| CAND-2-04 | 129 个 §N 引用中 3 处悬空（§12.1/§12.2）指向已退役的 handoff_rk017.md（2026-11-16 退役；退役登记见 docs/history/handoff_retired_2026-11-16.md）。 | 已闭合 | credits.md:243 已追加勘误；原文按 Q6=A 不回改。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-2-04 |
+| CAND-3-01 | 关卡几何数据零语义校验：`graybox_level._config_ok()` 只判正/非零，出生点/重生点/区域/实体无「可站立/在界内/不重叠」判据，任何落点错误都可能软锁而门禁全绿。 | 已修 | `tools/level_data_check.gd` 增几何语义校验（出生点/检查点重生点可站立、fall_limit 在房间下方、段与触发盒在房间内、终点落点可站立；判据来自 `scripts/shared/level_geometry.gd` 与运行时同一份）＋默认扫描 `res://data/levels/` 全部布局、不可加载 .tres 判红（fail-closed）。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-3-01 |
+| CAND-4-01 | `docs/bugs.md` §2.3 B-08 写「实测 38 个 tracked .uid」，当前 HEAD 实测 37 个（95c362e 删 junk.gd.uid）。 | 已修 | bugs.md §2.3 B-08 行改 37 个并注明差额（junk.gd.uid 已随 95c362e 删除）。 | `out/audit-2026-11-29/70-findings.md`（未入库）§CAND-4-01 |
+> **批 0 风险登记首版指针（2026-12-01）**：`out/exec-m1m2-fix/risk_log.md`（未入库，gitignored）＝`out/team-m1m2-review/34_decision_and_risk_control.md` §4 风险表首版 15 行（R-01..R-15；字段 ID/风险/领先指标/触发阈值/Owner/期限/响应与回滚；执行时逐批更新），sha256=b1b382aed89374ce904169ca545e65e79c5e156d23a9147846b7514e9939eabb。

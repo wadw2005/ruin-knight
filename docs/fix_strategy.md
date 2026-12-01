@@ -998,6 +998,12 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 - 是否夹带无关重构或格式化（夹带退回）；
 - 台账回填是否只动本批行。
 
+窗口关闭补充判据（2026-12-01 批 0 增，MF-03；与 33 §10.4 第 1、5 条同口径，P-01/S-10 落地）：
+
+- ⑨ **关闭 = open_items 无 P0/P1 待处置**：docs/open_items.md 无「待分诊」行、无 P0/P1 未关闭行（check_open_items exit 0，对账基准=tracked 台账附件，不依赖 out/）；F1/U-01/U-02/U-03/480-539/CAND-1-01 全部有裁定记录。
+- ⑩ **连续两轮零新发现且至少一轮非作者轨**：两轮审计间隔 ≥1 完整批周期、至少一轮非作者轨，open_items 与缺口矩阵无新增行；新条目 P≥3 带 owner＋期限可带入（准入不阻塞），P≤2 准入顺延。
+- ⑪ **发现速率软指标不作 blocker**：发现速率只作观察指标，不因速率高低直接判定窗口开闭。
+
 ### 13.4 衍生 BUG 上报单（子进程照填，缺字段退回）
 
 | 字段 | 填写要求 |
@@ -1040,6 +1046,7 @@ _check("P4_pit_graybox_is_hole", body_delta == 0, "body_delta=%d" % body_delta)
 | 2026-11-30 | M3 前置批报备：vendored `addons/gut` 整目录入库，行数远超 H3（400 / 600 例外上限） | 新增 §2「H3 的 vendored 例外」（五条 + 验收口径）、§13.2 vendored 报备条、§13.3 行数单独计；§12 第 16 条；台账 §1 记一行写域/行数例外 | 执行窗口 2026-11-30 报备（该批已签收，见 `docs/supervision_ledger.md` §1 的 M3-PREP 行） |
 | 2026-11-30 | M3-PREP CI 首跑 `46419978401` 误红：版本断言按「编辑器横幅」的习惯写法，官方 Linux 构建实际输出 `4.7.2.stable.official.ed1daf0fb` | §4 新增「期望值来源」五条（实跑原样复制 / 文档只作参考 / 硬性要求才绑文档 / 远端断言单列待首跑 / 反向自检）；§3 步 3 加指向；§12 第 17 条 | 用户 2026-11-30 裁定「期望值来源于实际数据，文档只作参考」 |
 | 2026-12-01 | 新增 GUT 用例后 golden 仍判 stale（BUG-116） | `tools/compare_golden.py` 的 `UNWATCHED_PREFIXES` 增 `tests/gut/`；`--self-test` 21→23；不重采 | 红：tests/gut/probe_tmp.gd（临时探针，已删除）→ `[stale]` exit 2；绿：同文件 PASS；负向：tests/other_tmp.gd（临时）仍 exit 2；`compare_golden` 19/539 |
+| 2026-12-01 | 批 0/T0-4 MF-03 | §13.3 尾部增 ⑨⑩⑪ 窗口关闭补充判据 | 33 §7.3/§10.4＋handoff t4 任务书 |
 
 ### 13.7 团队形态与角色登记（2026-11-17 增；用户裁定「一类 BUG 一个修复成员」）
 

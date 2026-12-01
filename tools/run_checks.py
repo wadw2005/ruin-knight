@@ -7,11 +7,13 @@
     python tools/run_checks.py --quiet    # 只输出汇总表
     python tools/run_checks.py --require-godot  # 无 Godot 判 FAIL（有 Godot 的 CI / 开发机）
     python tools/run_checks.py --skip-runtime   # 显式跳过运行时探针（无 Godot 的 CI）
-    python tools/run_checks.py --self-test      # 故障注入：BUG-102/108 的判定分支
+    python tools/run_checks.py --require-verified   # 「未验证」行必须全部已登记 BLOCKED（V-11）
+    python tools/run_checks.py --self-test      # 故障注入：BUG-102/108 判定 + V-11 登记解析
     python tools/run_checks.py --fast     # 已删除：打印说明并 exit 2（给历史命令一个明确提示）
 
 子检查的输出里以「未验证」开头的行会被汇总到表格之前，即使 --quiet 也打印：
-那些是 BLOCKED（本环境无法判定）与人工签核缺口，退出码不受影响，但必须登记 docs/bugs.md。
+那些是 BLOCKED（本环境无法判定）与人工签核缺口，退出码不受影响，但必须登记 docs/bugs.md；
+`--require-verified` 强制每条都命中 bugs.md 的登记清单，未登记即 FAIL（V-11）。
 
 退出码: 0 = 全绿（可能有 BLOCKED/WARN，已计入「未验证」行）;
         1 = 有检查 FAIL;
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +48,8 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
     ("art_source", "check_art_source.py", ("--strict", "--quiet"), False),
     ("appendix_a", "check_appendix_a.py", ("--quiet",), False),
     ("art_metrics", "check_art_metrics.py", ("--quiet",), False),
+    # V-07/V-12（MF-06）：场景覆盖完整性——目录枚举断言，未 tracked 的新场景同样受检。
+    ("coverage", "check_coverage.py", (), False),
 )
 
 UNVERIFIED_PREFIX = "未验证"
@@ -193,7 +198,8 @@ def run_runtime_probes(require_godot: bool = False) -> tuple[str, int, str]:
 
 
 def run_self_test() -> int:
-    """BUG-102/108 故障注入：user:// 拦截归 BLOCKED，--require-godot 缺 Godot 判 FAIL。"""
+    """BUG-102/108 故障注入 + V-11 登记解析：user:// 拦截归 BLOCKED、缺 Godot 判 FAIL、
+    未登记 BLOCKED 行判未登记。"""
     results: list[tuple[str, bool, str]] = []
 
     def check(name: str, ok: bool, detail: str) -> None:
@@ -221,6 +227,28 @@ def run_self_test() -> int:
         )
     finally:
         globals()["find_godot"] = original
+    # V-11：登记清单解析与未登记判定（真实 docs/bugs.md 作夹具，与 doc_refs 真实仓零红同类）。
+    tokens = registered_unverified_tokens()
+    check(
+        "require_verified_registry_parsed",
+        bool(tokens) and "runtime_probes" in tokens and "M10" in tokens,
+        f"tokens={tokens}",
+    )
+    registered_lines = [
+        "未验证: runtime_probes（--skip-runtime：本环境显式跳过运行时探针）",
+        "未验证 1 条：M10（BLOCKED：本环境无法判定，退出码不受影响，但必须登记 docs/bugs.md）",
+    ]
+    check(
+        "require_verified_registered_lines",
+        unregistered_lines(registered_lines, tokens) == [],
+        "已登记行不得判未登记",
+    )
+    check(
+        "require_verified_unregistered_detected",
+        unregistered_lines(registered_lines + ["未验证: zz_fake（未登记 BLOCKED）"], tokens)
+        == ["未验证: zz_fake（未登记 BLOCKED）"],
+        "未登记行必须判出",
+    )
     for name, ok, detail in results:
         print(f"[self-test] case={name} ok={'true' if ok else 'false'} detail={detail}")
     failed = [name for name, ok, _ in results if not ok]
@@ -231,6 +259,36 @@ def run_self_test() -> int:
 def unverified_lines(output: str) -> list[str]:
     """抽出子检查里以「未验证」开头的行（BLOCKED / 人工签核缺口）。"""
     return [line.strip() for line in output.splitlines() if line.strip().startswith(UNVERIFIED_PREFIX)]
+
+
+# V-11（t15 F-02 修订）：--require-verified 时，「未验证」行必须全部命中 docs/bugs.md 的
+# 登记清单，未登记即 FAIL。清单单一来源 = bugs.md「统一自检」表行里「未验证 N 条（…）」
+# 的括号段（现为「M10 BLOCKED、无 Godot 时 `runtime_probes`」）：取反引号标识符与
+# 「大写字母 + 数字」编号（M10 这类；BLOCKED 无数字不会混入）作为登记令牌。
+REGISTRY_ROW_RE = re.compile(r"未验证\s*\d+\s*条\s*（(.+?)）")
+REGISTRY_TOKEN_RE = re.compile(r"`([^`]+)`|([A-Z]+\d+)")
+
+
+def registered_unverified_tokens(root: Path = ROOT) -> list[str]:
+    """从 docs/bugs.md 提取已登记 BLOCKED 令牌；解析不到返回空列表（fail-closed）。"""
+    ledger = root / "docs" / "bugs.md"
+    if not ledger.is_file():
+        return []
+    text = ledger.read_text(encoding="utf-8", errors="replace")
+    match = REGISTRY_ROW_RE.search(text)
+    if not match:
+        return []
+    tokens: list[str] = []
+    for m in REGISTRY_TOKEN_RE.finditer(match.group(1)):
+        token = m.group(1) or m.group(2)
+        if token:
+            tokens.append(token)
+    return tokens
+
+
+def unregistered_lines(unverified: list[str], tokens: list[str]) -> list[str]:
+    """「未验证」行里未命中任一登记令牌的（V-11：未登记即不得宣称验证通过）。"""
+    return [line for line in unverified if not any(token in line for token in tokens)]
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -245,6 +303,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--skip-runtime",
         action="store_true",
         help="显式跳过 runtime_probes；输出「未验证」与「跳过 1 项」，不得写成全量通过",
+    )
+    p.add_argument(
+        "--require-verified",
+        action="store_true",
+        help="「未验证」行必须全部命中 docs/bugs.md 登记的 BLOCKED 清单；未登记即 FAIL（V-11）",
     )
     # 2026-11-15 删除 --fast：它跳过度量（附录 B 阈值），CI 因此从未执行。保留参数只为给
     # 历史文档里的命令一个明确提示，而不是 argparse 的 unrecognized arguments。
@@ -301,7 +364,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # 「未验证」行先于汇总表打印，--quiet 也不省略：绿勾不等于验过。
     if unverified:
-        print(f"未验证汇总（{len(unverified)} 条，已登记 docs/bugs.md，不影响退出码）：")
+        print(f"未验证汇总（{len(unverified)} 条，须登记 docs/bugs.md；--require-verified 强制核对）：")
         for line in unverified:
             print(f"  {line}")
         print()
@@ -312,11 +375,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{name.ljust(width)}  {status}  exit={code}")
     print("=" * (width + 10))
 
+    if args.require_verified:
+        tokens = registered_unverified_tokens()
+        if not tokens:
+            print(
+                "[run_checks] --require-verified：docs/bugs.md 没有可解析的已登记清单（fail-closed）",
+                file=sys.stderr,
+            )
+            return EXIT_ARGS
+        unregistered = unregistered_lines(unverified, tokens)
+        if unregistered:
+            print(f"FAIL: {len(unregistered)} 条「未验证」未登记 BLOCKED（docs/bugs.md）：")
+            for line in unregistered:
+                print(f"  [FAIL] {line}")
+            print("      未登记即不得宣称验证通过（V-11）；登记 docs/bugs.md 后重跑。")
+            return EXIT_FAIL
+
     failed = [name for name, status, _ in rows if status == "FAIL"]
     broken = [name for name, status, _ in rows if status == "ENV"]
     skipped = [name for name, status, _ in rows if status == "SKIP"]
     blocked = [name for name, status, _ in rows if status == "BLOCKED"]
     extra = f"，未验证 {len(unverified)} 条已汇总" if unverified else ""
+    if args.require_verified and unverified:
+        extra += "（均已登记 BLOCKED）"
     if failed:
         print(f"FAIL: {len(failed)} 项未通过（{', '.join(failed)}）")
         return EXIT_FAIL

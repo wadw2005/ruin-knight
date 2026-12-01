@@ -8,32 +8,48 @@
 
 工作方式
 --------
-日志由 godot_* 工具采集（见 docs/tools.md 的采集流程），每个场景一个
+日志由 godot_* 工具采集（见 docs/tools.md §2.4 的五步流程），每个场景一个
 文件，放在 out/logs/<scene>.log，另加 out/logs/_manifest.json 记录退出码。
+**manifest 必须是 v2 盖章格式**（{version:2, collected_commit, collected_at,
+sha256, scenes}，由 tools/stamp_logs.py 盖章）：比对前强制校验 collected_commit
+== HEAD 且 sha256 与全部 .log 内容一致，旧格式 v1 或 stamp 对不上即 [stale]
+fail-closed（33 §7.5 ②；--write 建基线时允许 v1——五步顺序里 --write 先于 stamp）。
 
 本脚本**不启动 Godot**（用 shell 启动 Godot 会被文件沙箱拦掉 user:// 写入，
 见 docs/bugs.md 第 0 节），只解析已有日志：
 
-    py -3.12 tools/compare_golden.py --write        # 用当前 out/logs 建基线
-    py -3.12 tools/compare_golden.py --write --accept-disappeared "<scene>|<key>=<cause>"
-    py -3.12 tools/compare_golden.py               # 与基线比对
+    py -3.12 tools/compare_golden.py --write   # 用当前 out/logs 建基线（值变更/新增逐条 cause）
+    py -3.12 tools/compare_golden.py --write --accept-changed "<scene>|<metric>=<cause>"
+    py -3.12 tools/compare_golden.py               # 与基线比对（manifest 必须已 stamp）
+    py -3.12 tools/compare_golden.py --allow-new "<scene>|<metric>=<cause>"
+    py -3.12 tools/compare_golden.py --allow-new-scene "<scene>=<cause>"
     py -3.12 tools/compare_golden.py --logs <dir> --baseline <file>
-    py -3.12 tools/compare_golden.py --self-test   # 故障注入自检
+    py -3.12 tools/compare_golden.py --self-test   # 故障注入自检（26 例）
 
 基线绑定源版本（docs/fix_strategy.md §4 / §7.1.4）
 ------------------------------------------------
---write 在基线顶层写 captured_commit / captured_dirty / captured_at；采集时
-有「会影响场景日志」的未提交改动则拒绝写入并退出 2。受监视路径 = 可能改变
-日志内容的来源：scripts/ scenes/ data/ tests/ autoload/ assets/、project.godot，
-以及 tools/ 下的 .gd（有场景 preload：graybox_dump / level_data_check /
-build_sprite_frames_runner / sprite_frames_builder）。不计入的两类：docs/ 与
-tests/golden/（只改文档或基线不会改日志，且基线自身入库必然让工作区变脏）、
-tools/ 下的 .py（Python 门禁，Godot 不加载；把它算进来会让「动一次门禁就得
-全量重采 19 场景」，实际后果是有人用 --allow-stale 糊过去，反而丢掉这道判据）。
-比对时若字段缺失、commit 不可解析 / 非 HEAD 祖先、captured_commit..HEAD
-含受监视路径改动，或当前工作树有受监视路径未提交改动，打一行 [stale] 并退出 2
-（fail-closed，BUG-114 补工作树）；--allow-stale 仅供排查历史差异，其输出不得
-作为签收证据。
+--write 在基线顶层写 captured_commit / captured_dirty / captured_at / note，且当旧
+基线存在时记 previous_captured_commit；采集时有「会影响场景日志」的未提交改动则
+拒绝写入并退出 2。受监视路径 = 可能改变日志内容的来源：scripts/ scenes/ data/
+tests/ autoload/ assets/、project.godot，以及 tools/ 下的 .gd（有场景 preload：
+graybox_dump / level_data_check / build_sprite_frames_runner / sprite_frames_builder）。
+不计入的两类：docs/ 与 tests/golden/（只改文档或基线不会改日志，且基线自身入库
+必然让工作区变脏）、tools/ 下的 .py（Python 门禁，Godot 不加载）。
+
+比对时：
+- 基线侧（source_problems）：字段缺失、commit 不可解析 / 非 HEAD 祖先、
+  captured_dirty 含受监视路径、或当前工作树有受监视路径未提交改动（BUG-114）→
+  打 [stale] 并 exit 2（fail-closed）。
+- captured_commit..HEAD 之间的受监视改动**不再判 stale**（33 §7.5 ② R-01：五步
+  顺序里基线先于 stamp 提交是常态），打印 [change-scope] N files 后照常比对——
+  但值差异仍会如实报出。
+- 日志侧（manifest v2）：collected_commit 必须等于 HEAD、sha256 必须能由 .log
+  内容重算，否则 [stale] exit 2；v1 列表（旧格式无 stamp）同样 fail-closed。
+- 新增指标 / 新场景**默认判红**：不注成因直接逐条 [FAIL] exit 1；--allow-new
+  / --allow-new-scene 逐条注明成因才放行，未命中 / 多给 / 未列全一律 exit 2
+  （33 §7.5 ①，杜绝「allow 一条就变绿」的假绿）。
+- --allow-stale 仅供排查历史差异：输出首行带 UNRELIABLE_RESULT 前缀，结果不得
+  作为签收证据。
 
 指标提取规则（自动，不写死清单）
 ------------------------------
@@ -49,14 +65,19 @@ tools/ 下的 .py（Python 门禁，Godot 不加载；把它算进来会让「�
    必须逐条用 --accept-disappeared <scene>|<key>=<cause> 注明成因，否则 exit 2（BUG-106）。
    同一指标键在多个场景消失时必须逐场景写；旧写法 <key>=<cause> 只在单场景消失时
    仍可用，跨场景共用一条成因会被判无效（BUG-110）。
+   值变更与新增同理：--accept-changed / --accept-new 逐条 cause，未列全 exit 2（33 §7.5 ③）。
 
-退出码: 0 = 与基线一致; 1 = 有差异; 2 = 参数或环境错误（缺日志/缺基线/基线过期/
-未登记的 untagged 指标/消失指标未注明成因）。
+退出码: 0 = 与基线一致; 1 = 有差异（含未注明成因的新增指标/新场景）; 2 = 参数或
+环境错误（缺日志/缺基线/基线过期/日志未 stamp 或 provenance 不符/未登记的 untagged
+指标/消失、值变更、新增指标未逐条注明成因）。
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
+import hashlib
+import io
 import json
 import re
 import subprocess
@@ -196,24 +217,120 @@ def scene_from_log(log: Path) -> str:
     return "scenes/" + log.stem.replace("__", "/") + ".tscn"
 
 
-def load_logs(logs: Path) -> tuple[dict[str, dict], list[str]]:
-    """读日志目录下全部场景日志 + _manifest.json。"""
+def compute_logs_sha256(logs: Path) -> str:
+    """全部 .log 的内容哈希（stamp_logs.py 盖章与比对重算共用，口径必须一致）：
+
+    按文件名排序，每个文件贡献 name + \0 + 内容字节 + \0。
+    """
+    hasher = hashlib.sha256()
+    for log in sorted(logs.glob("*.log")):
+        hasher.update(log.name.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(log.read_bytes())
+        hasher.update(b"\0")
+    return hasher.hexdigest()
+
+
+def manifest_scenes(manifest: object) -> list:
+    """v1 是列表、v2 是对象的 scenes 列表；其它返回空。"""
+    if isinstance(manifest, list):
+        return manifest
+    if isinstance(manifest, dict) and isinstance(manifest.get("scenes"), list):
+        return manifest["scenes"]
+    return []
+
+
+def manifest_v2_problems(manifest: dict, logs: Path, root: Path) -> list[str]:
+    """manifest v2 的 provenance 校验（33 §7.5 ②）：字段齐全、collected_commit 可解析
+    且等于 HEAD、sha256 与全部 .log 内容一致。返回的问题都以 [stale] 开头。"""
     problems: list[str] = []
+    if manifest.get("version") != 2:
+        problems.append("[stale] manifest 对象缺 version=2 标记（旧格式，请先跑 tools/stamp_logs.py）")
+        return problems
+    if not isinstance(manifest.get("collected_commit"), str) or not manifest["collected_commit"].strip():
+        problems.append("[stale] manifest v2 缺 collected_commit")
+    if not isinstance(manifest.get("collected_at"), str) or not manifest["collected_at"].strip():
+        problems.append("[stale] manifest v2 缺 collected_at")
+    if not isinstance(manifest.get("sha256"), str) or len(manifest["sha256"]) != 64:
+        problems.append("[stale] manifest v2 缺 sha256（64 位十六进制）")
+    if not isinstance(manifest.get("scenes"), list):
+        problems.append("[stale] manifest v2 缺 scenes 列表")
+    if problems:
+        return problems
+    commit = manifest["collected_commit"]
+    verify = _git(root, "rev-parse", "--verify", f"{commit}^{{commit}}")
+    if verify.returncode != 0:
+        return [f"[stale] 日志 collected_commit 无法解析：{commit}"]
+    head = _git(root, "rev-parse", "HEAD")
+    if head.returncode != 0:
+        return [f"[stale] git rev-parse HEAD 失败：{head.stderr.strip()}"]
+    if commit != head.stdout.strip():
+        return [
+            f"[stale] 日志 collected_commit {commit} ≠ HEAD {head.stdout.strip()}"
+            "（日志采集于别的提交，请重新采集或重新 stamp）"
+        ]
+    got = compute_logs_sha256(logs)
+    if manifest["sha256"].lower() != got:
+        return ["[stale] manifest sha256 与 .log 内容不符（stamp 后日志被改动，请重新 stamp）"]
+    return []
+
+
+def load_logs(
+    logs: Path, root: Path = REPO_ROOT, require_stamp: bool = True
+) -> tuple[dict[str, dict], list[str], list[str]]:
+    """读日志目录下全部场景日志 + _manifest.json。
+
+    返回 (data, stamp_problems, content_problems)：
+    - stamp_problems = provenance 缺口（v1 旧格式、collected_commit≠HEAD、sha256 不符），
+      比对模式 fail-closed，--allow-stale 可降级为 UNRELIABLE_RESULT；
+    - content_problems = 内容不可信（缺 manifest、非法 JSON、无 .log、untagged 未登记），
+      任何模式都 fail-closed。
+    require_stamp=True（比对模式）：manifest 必须是 v2 且 provenance 可校验。
+    require_stamp=False（--write 模式）：允许 v1（33 §7.5 ⑤ 五步顺序：跑场景 → --write
+    重建基线 → 提交基线 → 干净树最后 stamp，--write 时日志尚未盖章）；manifest 已是 v2
+    时仍强制 collected_commit==HEAD 且 sha256 可复算（旧日志不许洗新基线）。
+    """
+    problems: list[str] = []
+    stamp: list[str] = []
     if not logs.is_dir():
-        return {}, [f"日志目录不存在：{logs}"]
+        return {}, [], [f"日志目录不存在：{logs}"]
     manifest_path = logs / "_manifest.json"
     exits: dict[str, int] = {}
-    if manifest_path.is_file():
+    if not manifest_path.is_file():
+        problems.append(f"缺少 {manifest_path}（退出码无从比对）")
+    else:
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
-            return {}, [f"{manifest_path} 不是合法 JSON：{exc}"]
-        for item in manifest:
-            scene = str(item.get("scene", ""))
-            if scene:
-                exits[scene] = int(item.get("exit_code", 0))
-    else:
-        problems.append(f"缺少 {manifest_path}（退出码无从比对）")
+            return {}, [], [f"{manifest_path} 不是合法 JSON：{exc}"]
+        if isinstance(manifest, list):
+            # v1：只有 scene/exit_code/log，无 provenance → provenance 缺口，
+            # 比对模式 fail-closed（--allow-stale 可降级为 UNRELIABLE_RESULT）。
+            if require_stamp:
+                stamp.append(
+                    f"[stale] {manifest_path} 是旧格式（v1 列表），无 provenance 字段；"
+                    "请按 docs/tools.md §2.4 五步顺序采集并跑 tools/stamp_logs.py 补戳"
+                )
+            for item in manifest:
+                scene = str(item.get("scene", ""))
+                if scene:
+                    exits[scene] = int(item.get("exit_code", 0))
+        elif isinstance(manifest, dict):
+            stamp_problems = manifest_v2_problems(manifest, logs, root)
+            for item in manifest_scenes(manifest):
+                scene = str(item.get("scene", ""))
+                if scene:
+                    exits[scene] = int(item.get("exit_code", 0))
+            data: dict[str, dict] = {}
+            for log in sorted(logs.glob("*.log")):
+                scene = scene_from_log(log)
+                stable, variable = parse_scene(log.read_text(encoding="utf-8", errors="replace"))
+                data[scene] = {"exit_code": exits.get(scene, 0), "metrics": stable, "variable": variable}
+            if not data:
+                problems.append(f"{logs} 下没有 .log")
+            return data, stamp_problems, problems + untagged_problems(data)
+        else:
+            return {}, [], [f"{manifest_path} 顶层既不是列表也不是对象"]
     data: dict[str, dict] = {}
     for log in sorted(logs.glob("*.log")):
         scene = scene_from_log(log)
@@ -222,7 +339,7 @@ def load_logs(logs: Path) -> tuple[dict[str, dict], list[str]]:
     if not data:
         problems.append(f"{logs} 下没有 .log")
     problems.extend(untagged_problems(data))
-    return data, problems
+    return data, stamp, problems
 
 
 def validate_complete(logs: Path) -> list[str]:
@@ -235,8 +352,10 @@ def validate_complete(logs: Path) -> list[str]:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return [f"{manifest_path} 不是合法 JSON：{exc}"]
+    if not isinstance(manifest, (list, dict)):
+        return [f"{manifest_path} 顶层既不是列表也不是对象"]
     listed: set[str] = set()
-    for item in manifest:
+    for item in manifest_scenes(manifest):
         scene = str(item.get("scene", ""))
         if scene:
             listed.add(scene)
@@ -334,7 +453,12 @@ def capture_metadata(
 
 
 def source_problems(payload: dict, root: Path = REPO_ROOT) -> list[str]:
-    """按 §4 第 1/4 条检查基线是否绑定到当前源码。"""
+    """按 §4 第 1/4 条检查基线是否绑定到当前源码。
+
+    注意：captured_commit..HEAD 之间的受监视改动**不再**判 stale（33 §7.5 ② R-01：
+    五步顺序里基线先于 stamp 提交是常态），由 change_scope_files 列出并打印
+    [change-scope] 后照常比对。
+    """
     if not isinstance(payload, dict):
         return ["基线顶层不是对象"]
     problems: list[str] = []
@@ -367,13 +491,6 @@ def source_problems(payload: dict, root: Path = REPO_ROOT) -> list[str]:
         return [f"captured_commit {resolved} 不是 HEAD 的祖先"]
     if ancestor.returncode != 0:
         return [f"git merge-base 失败：{ancestor.stderr.strip()}"]
-    diff = _git(root, "diff", "--name-only", f"{resolved}..HEAD")
-    if diff.returncode != 0:
-        return [f"git diff 失败：{diff.stderr.strip()}"]
-    changed = [p.strip() for p in diff.stdout.splitlines() if p.strip()]
-    illegal = [p for p in changed if affects_output(p)]
-    if illegal:
-        return [f"自采集以来有受监视路径改动：{illegal[0]}（共 {len(illegal)} 个）"]
     # BUG-114：历史 diff 干净不代表当前工作树干净。基线采集后未提交的受监视改动
     # 同样会改变日志，必须 fail-closed，否则「工作树改了但仍 PASS」可被签收。
     try:
@@ -386,6 +503,66 @@ def source_problems(payload: dict, root: Path = REPO_ROOT) -> list[str]:
     return []
 
 
+def change_scope_files(payload: dict, root: Path = REPO_ROOT) -> list[str]:
+    """captured_commit..HEAD 之间的受监视路径改动（R-01：不判 stale，只打印
+    [change-scope] 提醒比对结果处于变更范围内）。基线过期时返回空。"""
+    commit = payload.get("captured_commit")
+    if not isinstance(commit, str) or not commit.strip():
+        return []
+    verify = _git(root, "rev-parse", "--verify", f"{commit}^{{commit}}")
+    if verify.returncode != 0:
+        return []
+    resolved = verify.stdout.strip()
+    diff = _git(root, "diff", "--name-only", f"{resolved}..HEAD")
+    if diff.returncode != 0:
+        return []
+    changed = [p.strip() for p in diff.stdout.splitlines() if p.strip()]
+    return sorted(p for p in changed if affects_output(p))
+
+
+def parse_accept_items(
+    values: list[str],
+    targets: dict[tuple[str, str], None],
+    label: str,
+    allow_bare_scene: bool = False,
+) -> tuple[dict[tuple[str, str], str], list[str]]:
+    """逐条解析 '<scene>|<metric>=<cause>'（场景条目是 '<scene>=<cause>'）。
+
+    targets 键是 (scene, metric) 二元组，场景条目记 (scene, "")。
+    指标键本身可能含 '='，故逐个 '=' 位置尝试切分；左边必须精确命中 targets，
+    重复 / 未命中 / 右侧空 → problem（33 §7.5 ①③：半 cause 与多给一律 exit 2）。
+    """
+    accepts: dict[tuple[str, str], str] = {}
+    problems: list[str] = []
+    for raw in values:
+        matched: tuple[str, str] | None = None
+        for index, char in enumerate(raw):
+            if char != "=":
+                continue
+            key, cause = raw[:index], raw[index + 1:]
+            cause = cause.strip()
+            if not cause:
+                continue
+            scene, sep, metric = key.partition("|")
+            if sep and (scene, metric) in targets:
+                matched = (scene, metric)
+                break
+            if allow_bare_scene and (key, "") in targets:
+                matched = (key, "")
+                break
+        if matched is None:
+            problems.append(
+                f"{label} 无效：{raw}"
+                f"（`=` 左边必须是本次确实出现的新增/变更项，右边写非空成因）"
+            )
+            continue
+        if matched in accepts:
+            problems.append(f"{label} 重复：{matched[0]} | {matched[1] or '(场景)'}")
+            continue
+        accepts[matched] = cause
+    return accepts, problems
+
+
 def compare_payload(
     payload: dict,
     data: dict[str, dict],
@@ -393,21 +570,30 @@ def compare_payload(
     allow_stale: bool,
     quiet: bool = False,
     as_json: bool = False,
+    allow_new_raw: list[str] | None = None,
+    allow_new_scene_raw: list[str] | None = None,
+    stamp_problems: list[str] | None = None,
 ) -> int:
+    allow_new_raw = allow_new_raw or []
+    allow_new_scene_raw = allow_new_scene_raw or []
     stale = source_problems(payload, root)
-    if stale:
+    if stale and not allow_stale:
         print(f"[stale] {' ; '.join(stale)}", file=sys.stderr)
-        if not allow_stale:
-            print("[stale] fail-closed：基线未绑定当前源码；--allow-stale 仅供排查，结果不得用于签收", file=sys.stderr)
-            return EXIT_ARGS
-        print("[stale] --allow-stale 已启用：结果不得用于签收", file=sys.stderr)
+        print("[stale] fail-closed：基线未绑定当前源码；--allow-stale 仅供排查，结果不得用于签收", file=sys.stderr)
+        return EXIT_ARGS
+    unreliable = bool(stale) or bool(stamp_problems)
+    if unreliable and allow_stale and not as_json:
+        reasons = ([f"[stale] {' ; '.join(stale)}"] if stale else []) + list(stamp_problems or [])
+        print(f"UNRELIABLE_RESULT {' ; '.join(reasons)}（--allow-stale 已启用：结果不得用于签收）")
+
     base = payload.get("scenes")
     if not isinstance(base, dict) or not base:
         print("[compare_golden] 基线 scenes 缺失或为空", file=sys.stderr)
         return EXIT_ARGS
 
     diffs: list[str] = []
-    new_metrics = 0
+    new_metrics: dict[tuple[str, str], str] = {}
+    new_scenes: list[str] = []
     checked = 0
     for scene, binfo in base.items():
         if scene not in data:
@@ -424,17 +610,96 @@ def compare_payload(
             got = cur["metrics"][metric]
             if got != want:
                 diffs.append(f"{scene}: {metric} {want} -> {got}")
-        for metric in cur["metrics"]:
+        for metric, got in cur["metrics"].items():
             if metric not in binfo["metrics"]:
-                new_metrics += 1
+                new_metrics[(scene, metric)] = got
     for scene in data:
         if scene not in base:
-            new_metrics += 1
+            new_scenes.append(scene)
+
+    # 33 §7.5 ①：新增指标/新场景默认判红；--allow-new / --allow-new-scene 逐条 cause，
+    # 未命中 / 多给 / 未列全 → exit 2；全覆盖才放行，exit 只由 diffs 决定。
+    allow_given = bool(allow_new_raw) or bool(allow_new_scene_raw)
+    new_accepts, new_problems = parse_accept_items(
+        allow_new_raw, {key: None for key in new_metrics}, "--allow-new"
+    )
+    scene_accepts, scene_problems = parse_accept_items(
+        allow_new_scene_raw, {(scene, ""): None for scene in new_scenes}, "--allow-new-scene", allow_bare_scene=True
+    )
+    if new_problems or scene_problems:
+        for problem in new_problems + scene_problems:
+            print(problem, file=sys.stderr)
+        return EXIT_ARGS
+    uncovered_metrics = sorted(set(new_metrics) - set(new_accepts))
+    uncovered_scenes = sorted(set(new_scenes) - {s for (s, _) in scene_accepts})
+    if allow_given and (uncovered_metrics or uncovered_scenes):
+        if uncovered_metrics:
+            scene, metric = uncovered_metrics[0]
+            print(
+                f"--allow-new 未列全：{len(uncovered_metrics)} 个新增指标没有成因（示例 {scene} | {metric}）",
+                file=sys.stderr,
+            )
+        if uncovered_scenes:
+            print(
+                f"--allow-new-scene 未列全：{len(uncovered_scenes)} 个新场景没有成因（示例 {uncovered_scenes[0]}）",
+                file=sys.stderr,
+            )
+        return EXIT_ARGS
+
+    change_scope = change_scope_files(payload, root)
+    if change_scope and not as_json:
+        shown = ", ".join(change_scope[:8])
+        more = f" 等 {len(change_scope)} 个" if len(change_scope) > 8 else ""
+        print(f"[change-scope] {len(change_scope)} files：{shown}{more}")
+
+    new_fails = [
+        f"{scene}: 新增指标 {metric}（基线没有，值 {value}）"
+        for (scene, metric), value in sorted(new_metrics.items())
+    ]
+    new_fails += [f"{scene}: 新场景（基线没有）" for scene in sorted(new_scenes)]
+    if not allow_given and new_fails:
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "checked": checked,
+                        "diffs": diffs,
+                        "new_metrics": len(new_metrics),
+                        "new_scenes": len(new_scenes),
+                        "stale": stale,
+                        "change_scope": change_scope,
+                        "unreliable_result": unreliable,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            for line in new_fails:
+                print(f"[FAIL] {line}")
+            for d in diffs:
+                print(f"[FAIL] {d}")
+            print(f"FAIL: {len(diffs)} 处差异 + {len(new_fails)} 个未登记新增项（比对 {checked} 个指标）")
+        return EXIT_DIFF
+
+    if allow_given:
+        for (scene, metric), cause in sorted(new_accepts.items()):
+            print(f"[allow-new] {scene} :: {metric} cause={cause}")
+        for (scene, _), cause in sorted(scene_accepts.items()):
+            print(f"[allow-new-scene] {scene} cause={cause}")
 
     if as_json:
         print(
             json.dumps(
-                {"checked": checked, "diffs": diffs, "new_metrics": new_metrics, "stale": stale},
+                {
+                    "checked": checked,
+                    "diffs": diffs,
+                    "new_metrics": len(new_metrics),
+                    "new_scenes": len(new_scenes),
+                    "stale": stale,
+                    "change_scope": change_scope,
+                    "unreliable_result": unreliable,
+                },
                 ensure_ascii=False,
                 indent=2,
             )
@@ -444,7 +709,10 @@ def compare_payload(
             print(f"[FAIL] {d}")
         print(f"FAIL: {len(diffs)} 处差异（比对 {checked} 个指标）")
     elif not quiet:
-        print(f"PASS: {len(base)} 个场景 / {checked} 个指标与基线一致（新增指标 {new_metrics} 个，未纳入基线）")
+        extra = ""
+        if allow_given:
+            extra = f"；新增指标 {len(new_metrics)} 个、新场景 {len(new_scenes)} 个（已注明成因）"
+        print(f"PASS: {len(base)} 个场景 / {checked} 个指标与基线一致{extra}")
     else:
         print(f"PASS: golden {checked}")
     return EXIT_DIFF if diffs else EXIT_OK
@@ -471,6 +739,43 @@ def disappeared_by_scene(old: dict, data: dict[str, dict]) -> dict[str, list[str
 def disappeared_metrics(old: dict, data: dict[str, dict]) -> list[str]:
     """跨场景并集（自检/判重用；--write 覆盖判定走 disappeared_by_scene）。"""
     return sorted({metric for metrics in disappeared_by_scene(old, data).values() for metric in metrics})
+
+
+def changed_in_write(old: dict, data: dict[str, dict]) -> dict[tuple[str, str], tuple[str, str]]:
+    """旧基线里已有、本次值不同的稳定指标（exit_code 变化记伪键 (scene, 'exit_code')）。"""
+    scenes = old.get("scenes") if isinstance(old, dict) else None
+    if not isinstance(scenes, dict):
+        return {}
+    changed: dict[tuple[str, str], tuple[str, str]] = {}
+    for scene, binfo in scenes.items():
+        cur = data.get(scene)
+        if cur is None:
+            continue
+        if cur["exit_code"] != binfo.get("exit_code", 0):
+            changed[(scene, "exit_code")] = (str(binfo.get("exit_code", 0)), str(cur["exit_code"]))
+        for metric, old_value in (binfo.get("metrics") or {}).items():
+            new_value = cur["metrics"].get(metric)
+            if new_value is not None and new_value != old_value:
+                changed[(scene, metric)] = (old_value, new_value)
+    return changed
+
+
+def new_in_write(old: dict, data: dict[str, dict]) -> tuple[dict[tuple[str, str], str], set[str]]:
+    """(新增指标 {(scene, metric): value}, 新场景集合)。"""
+    scenes = old.get("scenes") if isinstance(old, dict) else None
+    if not isinstance(scenes, dict):
+        scenes = {}
+    new_metrics: dict[tuple[str, str], str] = {}
+    for scene, binfo in scenes.items():
+        cur = data.get(scene)
+        if cur is None:
+            continue
+        old_metrics = binfo.get("metrics") or {}
+        for metric, value in cur["metrics"].items():
+            if metric not in old_metrics:
+                new_metrics[(scene, metric)] = value
+    new_scenes = {scene for scene in data if scene not in scenes}
+    return new_metrics, new_scenes
 
 
 def parse_accept_disappeared(
@@ -515,7 +820,7 @@ def parse_accept_disappeared(
                 problems.append(
                     f"--accept-disappeared 无效：{raw}"
                     f"（指标 {ambiguous} 在 {len(scenes_of[ambiguous])} 个场景消失，"
-                    "必须逐场景写成 '<scene>|<key>=<cause>')"
+                    "必须逐场景写成 '<scene>|<key>=<cause>'）"
                 )
             else:
                 problems.append(
@@ -533,18 +838,25 @@ def parse_accept_disappeared(
 def write_baseline(
     logs: Path,
     baseline: Path,
-    accept_raw: list[str],
+    accept_disappeared_raw: list[str],
+    accept_changed_raw: list[str] | None = None,
+    accept_new_raw: list[str] | None = None,
     root: Path = REPO_ROOT,
 ) -> int:
-    """--write：日志完整 + 来源干净 + 消失指标逐条注明成因，才写基线（BUG-106）。"""
+    """--write：日志完整 + 来源干净 + 消失/值变更/新增逐条注明成因，才写基线。
+
+    33 §7.5 ③：changed/disappeared/new 三清单任一未列全 exit 2；新基线记
+    previous_captured_commit。旧基线里消失的指标用 --accept-disappeared（BUG-106/110），
+    值变更用 --accept-changed（含 exit_code 伪键），新增指标/新场景用 --accept-new。
+    """
     problems = validate_complete(logs)
     if problems:
         for problem in problems:
             print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
         return EXIT_ARGS
-    data, problems = load_logs(logs)
-    if problems:
-        for problem in problems:
+    data, stamp_problems, content_problems = load_logs(logs, root, require_stamp=False)
+    if stamp_problems or content_problems:
+        for problem in stamp_problems + content_problems:
             print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
         return EXIT_ARGS
     old: dict = {}
@@ -554,36 +866,86 @@ def write_baseline(
         except json.JSONDecodeError as exc:
             print(f"[compare_golden] 拒绝写基线：旧基线不是合法 JSON：{exc}", file=sys.stderr)
             return EXIT_ARGS
+    if not isinstance(old, dict):
+        old = {}
+
     gone = disappeared_by_scene(old, data)
-    accepts, problems = parse_accept_disappeared(accept_raw, {scene: set(metrics) for scene, metrics in gone.items()})
-    if problems:
-        for problem in problems:
-            print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
+    gone_accepts, gone_problems = parse_accept_disappeared(
+        accept_disappeared_raw or [], {scene: set(metrics) for scene, metrics in gone.items()}
+    )
+    changed = changed_in_write(old, data)
+    changed_accepts, changed_problems = parse_accept_items(
+        accept_changed_raw or [], {key: None for key in changed}, "--accept-changed"
+    )
+    new_metrics, new_scenes = new_in_write(old, data)
+    new_accepts, new_problems = parse_accept_items(
+        accept_new_raw or [],
+        {key: None for key in new_metrics} | {(scene, ""): None for scene in new_scenes},
+        "--accept-new",
+        allow_bare_scene=True,
+    )
+    for problem in gone_problems + changed_problems + new_problems:
+        print(f"[compare_golden] 拒绝写基线：{problem}", file=sys.stderr)
+    if gone_problems or changed_problems or new_problems:
         return EXIT_ARGS
-    missing = sorted(
+
+    missing_gone = sorted(
         (scene, metric)
         for scene, metrics in gone.items()
         for metric in metrics
-        if (scene, metric) not in accepts
+        if (scene, metric) not in gone_accepts
     )
-    if missing:
+    if missing_gone:
         print(
-            f"[compare_golden] 拒绝写基线：{len(missing)} 个稳定指标消失且未注明成因"
+            f"[compare_golden] 拒绝写基线：{len(missing_gone)} 个稳定指标消失且未注明成因"
             "（停损线 5 个：先查是否有行标识撞车）",
             file=sys.stderr,
         )
-        for scene, metric in missing[:10]:
+        for scene, metric in missing_gone[:10]:
             print(f"[compare_golden]   消失 {scene} :: {metric}", file=sys.stderr)
-        if len(missing) > 10:
-            print(f"[compare_golden]   ……另有 {len(missing) - 10} 个", file=sys.stderr)
+        if len(missing_gone) > 10:
+            print(f"[compare_golden]   ……另有 {len(missing_gone) - 10} 个", file=sys.stderr)
         return EXIT_ARGS
-    for scene, metric in sorted(accepts):
-        print(f"[write] accept-disappeared {scene} :: {metric} cause={accepts[scene, metric]}")
+    missing_changed = sorted(set(changed) - set(changed_accepts))
+    if missing_changed:
+        print(
+            f"[compare_golden] 拒绝写基线：{len(missing_changed)} 个稳定指标值变更且未注明成因"
+            "（--accept-changed <scene>|<metric>=<cause>；exit_code 用 '<scene>|exit_code=<cause>'）",
+            file=sys.stderr,
+        )
+        for scene, metric in missing_changed[:10]:
+            print(f"[compare_golden]   变更 {scene} :: {metric}", file=sys.stderr)
+        if len(missing_changed) > 10:
+            print(f"[compare_golden]   ……另有 {len(missing_changed) - 10} 个", file=sys.stderr)
+        return EXIT_ARGS
+    missing_new = sorted(set(new_metrics) - set(new_accepts))
+    missing_new_scenes = sorted(set(new_scenes) - {s for (s, _) in new_accepts})
+    if missing_new or missing_new_scenes:
+        count = len(missing_new) + len(missing_new_scenes)
+        print(
+            f"[compare_golden] 拒绝写基线：{count} 个新增指标/新场景未注明成因"
+            "（--accept-new <scene>|<metric>=<cause>，新场景 '<scene>=<cause>'）",
+            file=sys.stderr,
+        )
+        for scene, metric in missing_new[:10]:
+            print(f"[compare_golden]   新增 {scene} :: {metric}", file=sys.stderr)
+        for scene in missing_new_scenes[:10]:
+            print(f"[compare_golden]   新场景 {scene}", file=sys.stderr)
+        return EXIT_ARGS
+
+    for scene, metric in sorted(gone_accepts):
+        print(f"[write] accept-disappeared {scene} :: {metric} cause={gone_accepts[scene, metric]}")
+    for scene, metric in sorted(changed_accepts):
+        print(f"[write] accept-changed {scene} :: {metric} cause={changed_accepts[scene, metric]}")
+    for scene, metric in sorted(new_accepts):
+        label = "新场景" if metric == "" else "新增指标"
+        print(f"[write] accept-new {label} {scene} :: {metric} cause={new_accepts[scene, metric]}")
+
     meta, problems = capture_metadata(root, baseline)
     if meta is None:
         print(f"[compare_golden] 拒绝写基线：{problems[0]}", file=sys.stderr)
         return EXIT_ARGS
-    payload = {
+    payload: dict = {
         **meta,
         "note": "由 tools/compare_golden.py --write 生成；带 captured_commit 供新鲜度判定",
         "scenes": {
@@ -591,22 +953,26 @@ def write_baseline(
             for scene, info in data.items()
         },
     }
+    if old.get("captured_commit"):
+        payload["previous_captured_commit"] = old["captured_commit"]
     baseline.parent.mkdir(parents=True, exist_ok=True)
     baseline.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     total = sum(len(info["metrics"]) for info in data.values())
+    prev = f" previous_captured_commit={payload['previous_captured_commit']}" if "previous_captured_commit" in payload else ""
     print(
         f"已写入基线 {baseline}：{len(data)} 个场景 / {total} 个稳定指标；"
-        f"消失 {len(gone)} 条（均有成因）；"
-        f"captured_commit={meta['captured_commit']} captured_dirty={len(meta['captured_dirty'])} 项"
+        f"消失 {len(gone_accepts)} 条、变更 {len(changed_accepts)} 条、新增 {len(new_accepts)} 条（均有成因）；"
+        f"captured_commit={meta['captured_commit']} captured_dirty={len(meta['captured_dirty'])} 项{prev}"
     )
     return EXIT_OK
 
 
 def run_self_test() -> int:
-    """故障注入：三条过期/缺字段路径必须 exit 2，来源脏时 --write 必须拒绝。"""
+    """故障注入：基线过期/缺字段/日志 provenance 不符必须 exit 2，值变更/新增指标无成因
+    必须被拦（33 §7.5），来源脏时 --write 必须拒绝。共 26 例。"""
     tmp = Path(tempfile.mkdtemp(prefix="golden_selftest_"))
     repo = tmp / "repo"
     repo.mkdir(parents=True)
@@ -657,30 +1023,42 @@ def run_self_test() -> int:
     def check(name: str, ok: bool, detail: str) -> None:
         results.append((name, ok, detail))
 
+    def captured_compare(*args, **kwargs) -> tuple[int, str]:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = compare_payload(*args, **kwargs)
+        return code, buf.getvalue()
+
     good = payload(c2)
     problems = source_problems(good, repo)
-    code = compare_payload(good, data, repo, allow_stale=False, quiet=True)
-    check("fresh_docs_diff", not problems and code == EXIT_OK, f"problems={problems} exit={code}")
+    code, out = captured_compare(good, data, repo, allow_stale=False, quiet=True)
+    check(
+        "fresh_docs_diff",
+        not problems and code == EXIT_OK and change_scope_files(good, repo) == [],
+        f"problems={problems} exit={code} change_scope={change_scope_files(good, repo)}",
+    )
 
-    stale = payload(c1)
+    # 非 HEAD 祖先的提交（孤儿提交）必须判 stale；受监视的历史 diff 不再判 stale（R-01 单测见末）。
+    orphan = git("commit-tree", "HEAD^{tree}", "-m", "orphan selftest").stdout.strip()
+    stale = payload(orphan)
     problems = source_problems(stale, repo)
-    code = compare_payload(stale, data, repo, allow_stale=False, quiet=True)
-    check("stale_prev_commit", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
+    code, out = captured_compare(stale, data, repo, allow_stale=False, quiet=True)
+    check("non_ancestor_commit", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
 
     missing = payload(c2)
     del missing["captured_commit"]
     problems = source_problems(missing, repo)
-    code = compare_payload(missing, data, repo, allow_stale=False, quiet=True)
+    code, out = captured_compare(missing, data, repo, allow_stale=False, quiet=True)
     check("missing_field", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
 
     nonexistent = payload("0" * 40)
     problems = source_problems(nonexistent, repo)
-    code = compare_payload(nonexistent, data, repo, allow_stale=False, quiet=True)
+    code, out = captured_compare(nonexistent, data, repo, allow_stale=False, quiet=True)
     check("nonexistent_commit", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
 
     bad_dirty = payload(c2, ["scripts/game.gd"])
     problems = source_problems(bad_dirty, repo)
-    code = compare_payload(bad_dirty, data, repo, allow_stale=False, quiet=True)
+    code, out = captured_compare(bad_dirty, data, repo, allow_stale=False, quiet=True)
     check("dirty_outside_allowlist", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
 
     (repo / "scripts" / "dirty.gd").write_text("var dirty := true\n", encoding="utf-8")
@@ -699,16 +1077,24 @@ def run_self_test() -> int:
     git("commit", "-q", "-m", "c4 tools py")
     c4 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c3), repo)
-    code = compare_payload(payload(c3), data, repo, allow_stale=False, quiet=True)
-    check("gate_py_not_watched", not problems and code == EXIT_OK, f"problems={problems} exit={code}")
+    code, out = captured_compare(payload(c3), data, repo, allow_stale=False, quiet=True)
+    check(
+        "gate_py_not_watched",
+        not problems and code == EXIT_OK and change_scope_files(payload(c3), repo) == [],
+        f"problems={problems} exit={code} change_scope={change_scope_files(payload(c3), repo)}",
+    )
 
     (repo / "tools" / "tool_scene.gd").write_text("extends Node\n", encoding="utf-8")
     git("add", "-A")
     git("commit", "-q", "-m", "c5 tools gd")
     c5 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c4), repo)
-    code = compare_payload(payload(c4), data, repo, allow_stale=False, quiet=True)
-    check("tool_gd_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
+    code, out = captured_compare(payload(c4), data, repo, allow_stale=False, quiet=True)
+    check(
+        "tool_gd_watched_change_scope",
+        not problems and code == EXIT_OK and change_scope_files(payload(c4), repo) == ["tools/tool_scene.gd"],
+        f"problems={problems} exit={code} change_scope={change_scope_files(payload(c4), repo)}",
+    )
 
     (repo / "docs" / "note.md").write_text("v3\n", encoding="utf-8")
     meta, problems = capture_metadata(repo)
@@ -723,25 +1109,37 @@ def run_self_test() -> int:
     git("commit", "-q", "-m", "c6 assets docs only")
     c6 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c5), repo)
-    code = compare_payload(payload(c5), data, repo, allow_stale=False, quiet=True)
-    check("asset_readme_not_watched", not problems and code == EXIT_OK, f"problems={problems} exit={code}")
+    code, out = captured_compare(payload(c5), data, repo, allow_stale=False, quiet=True)
+    check(
+        "asset_readme_not_watched",
+        not problems and code == EXIT_OK and change_scope_files(payload(c5), repo) == [],
+        f"problems={problems} exit={code} change_scope={change_scope_files(payload(c5), repo)}",
+    )
 
     (repo / "assets" / "sprites" / "hero.png").write_bytes(b"\x89PNG\r\n\x1a\n")
     git("add", "-A")
     git("commit", "-q", "-m", "c7 assets png")
     c7 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c6), repo)
-    code = compare_payload(payload(c6), data, repo, allow_stale=False, quiet=True)
-    check("asset_png_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
+    code, out = captured_compare(payload(c6), data, repo, allow_stale=False, quiet=True)
+    check(
+        "asset_png_watched_change_scope",
+        not problems and code == EXIT_OK and change_scope_files(payload(c6), repo) == ["assets/sprites/hero.png"],
+        f"problems={problems} exit={code} change_scope={change_scope_files(payload(c6), repo)}",
+    )
 
-    # .uid 是 UID 旁文件：场景/资源用 uid:// 引用，单独改它也可能改变解析 → 必须判过期。
+    # .uid 是 UID 旁文件：场景/资源用 uid:// 引用，单独改它也可能改变解析 → 仍是受监视路径。
     (repo / "assets" / "sprites" / "hero.png.uid").write_text("uid://selftestuid\n", encoding="utf-8")
     git("add", "-A")
     git("commit", "-q", "-m", "c8 assets uid")
     c8 = git("rev-parse", "HEAD").stdout.strip()
     problems = source_problems(payload(c7), repo)
-    code = compare_payload(payload(c7), data, repo, allow_stale=False, quiet=True)
-    check("asset_uid_watched", bool(problems) and code == EXIT_ARGS, f"problems={problems} exit={code}")
+    code, out = captured_compare(payload(c7), data, repo, allow_stale=False, quiet=True)
+    check(
+        "asset_uid_watched_change_scope",
+        not problems and code == EXIT_OK and change_scope_files(payload(c7), repo) == ["assets/sprites/hero.png.uid"],
+        f"problems={problems} exit={code} change_scope={change_scope_files(payload(c7), repo)}",
+    )
 
     # BUG-106：撞车会把稳定指标降级为「变量」；--write 必须把它当作消失指标拦截。
     collided_text = "### stdout\n[level] foo x=1\n[level] bar x=2\n### stderr\n"
@@ -784,9 +1182,9 @@ def run_self_test() -> int:
         "level|-|x": "1",
     }
     gone_base.write_text(json.dumps(old_payload), encoding="utf-8")
-    refused = write_baseline(gone_logs, gone_base, [], root=repo)
+    refused = write_baseline(gone_logs, gone_base, [], [], [], root=repo)
     accepted = write_baseline(
-        gone_logs, gone_base, ["level|-|x=自检：该行已迁到带判别键的新格式"], root=repo
+        gone_logs, gone_base, ["level|-|x=自检：该行已迁到带判别键的新格式"], [], [], root=repo
     )
     rebuilt = json.loads(gone_base.read_text(encoding="utf-8"))
     gone_now = "level|-|x" not in rebuilt["scenes"]["scenes/tests/x.tscn"]["metrics"]
@@ -819,8 +1217,10 @@ def run_self_test() -> int:
     # BUG-111：第二次 --write 时基线自身不能进 captured_dirty。
     baseline2 = repo / "tests" / "golden" / "scene_metrics.json"
     baseline2.parent.mkdir(parents=True)
-    first = write_baseline(gone_logs, baseline2, [], root=repo)
-    second = write_baseline(gone_logs, baseline2, [], root=repo)
+    first = write_baseline(
+        gone_logs, baseline2, [], [], ["scenes/tests/x.tscn=自检：初始基线"], root=repo
+    )
+    second = write_baseline(gone_logs, baseline2, [], [], [], root=repo)
     second_payload = json.loads(baseline2.read_text(encoding="utf-8"))
     check(
         "second_write_ignores_baseline",
@@ -834,7 +1234,7 @@ def run_self_test() -> int:
     dirty_wt = repo / "scripts" / "worktree_dirty.gd"
     dirty_wt.write_text("var dirty := true\n", encoding="utf-8")
     problems = source_problems(payload(c8), repo)
-    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    code, out = captured_compare(payload(c8), data, repo, allow_stale=False, quiet=True)
     check(
         "worktree_watched_dirty_stale",
         bool(problems) and code == EXIT_ARGS,
@@ -842,7 +1242,7 @@ def run_self_test() -> int:
     )
     dirty_wt.unlink()
     problems = source_problems(payload(c8), repo)
-    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    code, out = captured_compare(payload(c8), data, repo, allow_stale=False, quiet=True)
     check(
         "worktree_docs_only_ok",
         not problems and code == EXIT_OK,
@@ -854,7 +1254,7 @@ def run_self_test() -> int:
     gut_case.parent.mkdir(parents=True, exist_ok=True)
     gut_case.write_text("extends GutTest\n", encoding="utf-8")
     problems = source_problems(payload(c8), repo)
-    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    code, out = captured_compare(payload(c8), data, repo, allow_stale=False, quiet=True)
     check(
         "worktree_gut_case_ok",
         not problems and code == EXIT_OK,
@@ -865,13 +1265,104 @@ def run_self_test() -> int:
     other_case = repo / "tests" / "other_tmp.gd"
     other_case.write_text("extends GutTest\n", encoding="utf-8")
     problems = source_problems(payload(c8), repo)
-    code = compare_payload(payload(c8), data, repo, allow_stale=False, quiet=True)
+    code, out = captured_compare(payload(c8), data, repo, allow_stale=False, quiet=True)
     check(
         "worktree_tests_other_stale",
         bool(problems) and code == EXIT_ARGS,
         f"problems={problems} exit={code}",
     )
     other_case.unlink()
+
+    # R-01 回归（33 §7.5 ② / 34 R-01）：基线采于 C、日志 stamp 于 D、C 是 D 的祖先且
+    # C..D 有受监视改动 → 必须**进比对**报值差异（exit 1），不得判 stale（exit 2）。
+    (repo / "scripts" / "r01.gd").write_text("var r01 := 1\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "c9 r01 watched change")
+    head_d = git("rev-parse", "HEAD").stdout.strip()
+    r01_logs = tmp / "r01_logs"
+    r01_logs.mkdir()
+    (r01_logs / "tests__x.log").write_text(
+        "### stdout\n[test] name=S01 value=2\n### stderr\n", encoding="utf-8"
+    )
+    r01_sha = compute_logs_sha256(r01_logs)
+    r01_manifest = {
+        "version": 2,
+        "collected_commit": head_d,
+        "collected_at": "2026-11-27T00:00:00+08:00",
+        "sha256": r01_sha,
+        "scenes": manifest,
+    }
+    (r01_logs / "_manifest.json").write_text(json.dumps(r01_manifest), encoding="utf-8")
+    data2, stamp_problems, content_problems = load_logs(r01_logs, repo, require_stamp=True)
+    r01_base = payload(c8)
+    r01_base["scenes"]["scenes/tests/x.tscn"]["metrics"] = {"test|name=S01|value": "1"}
+    code, out = captured_compare(r01_base, data2, repo, allow_stale=False, quiet=True)
+    check(
+        "r01_change_scope_proceeds",
+        not stamp_problems
+        and not content_problems
+        and code == EXIT_DIFF
+        and "[change-scope] 1 files" in out
+        and "[FAIL]" in out,
+        f"stamp={stamp_problems} content={content_problems} exit={code} out={out.strip()!r}",
+    )
+
+    # 33 §7.5 ①：新增指标默认判红（[FAIL] exit 1）；--allow-new 半 cause exit 2；全 cause 才放行。
+    data_extra = {
+        "scenes/tests/x.tscn": {
+            "exit_code": 0,
+            "metrics": {"test|value=1|value": "1", "probe|a=b|one": "7", "probe|a=b|two": "8"},
+            "variable": {},
+        }
+    }
+    code, out = captured_compare(payload(c8), data_extra, repo, allow_stale=False, quiet=True)
+    code_half, out_half = captured_compare(
+        payload(c8), data_extra, repo, allow_stale=False, quiet=True,
+        allow_new_raw=["scenes/tests/x.tscn|probe|a=b|one=红绿新增"],
+    )
+    code_full, out_full = captured_compare(
+        payload(c8), data_extra, repo, allow_stale=False, quiet=True,
+        allow_new_raw=[
+            "scenes/tests/x.tscn|probe|a=b|one=红绿新增",
+            "scenes/tests/x.tscn|probe|a=b|two=红绿新增",
+        ],
+    )
+    check(
+        "unknown_metrics_red_default",
+        code == EXIT_DIFF
+        and "[FAIL]" in out
+        and "新增指标" in out
+        and code_half == EXIT_ARGS
+        and code_full == EXIT_OK
+        and "[allow-new]" in out_full,
+        f"no_allow={code} half={code_half} full={code_full} out={out.strip()!r}",
+    )
+
+    # 33 §7.5 ③：值变更无 cause 拒写 exit 2；给 --accept-changed 后写入并记
+    # previous_captured_commit；再比对 0 diff exit 0。
+    logs2 = tmp / "logs2"
+    logs2.mkdir()
+    (logs2 / "tests__x.log").write_text(
+        "### stdout\n[test] name=S01 value=2\n### stderr\n", encoding="utf-8"
+    )
+    (logs2 / "_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    refused = write_baseline(logs2, baseline2, [], [], [], root=repo)
+    accepted = write_baseline(
+        logs2, baseline2, [], ["scenes/tests/x.tscn|test|name=S01|value=自检：值变更"], [], root=repo
+    )
+    rebuilt2 = json.loads(baseline2.read_text(encoding="utf-8"))
+    data2p, _, _ = load_logs(logs2, repo, require_stamp=False)
+    code, out = captured_compare(rebuilt2, data2p, repo, allow_stale=False, quiet=True)
+    check(
+        "write_requires_changed_cause",
+        refused == EXIT_ARGS
+        and accepted == EXIT_OK
+        and rebuilt2["scenes"]["scenes/tests/x.tscn"]["metrics"].get("test|name=S01|value") == "2"
+        and rebuilt2.get("previous_captured_commit") == c8
+        and code == EXIT_OK,
+        f"refused={refused} accepted={accepted} prev={rebuilt2.get('previous_captured_commit')} "
+        f"value={rebuilt2['scenes']['scenes/tests/x.tscn']['metrics'].get('test|name=S01|value')} recompare={code}",
+    )
 
     failed = [name for name, ok, _ in results if not ok]
     for name, ok, detail in results:
@@ -896,6 +1387,34 @@ def main() -> int:
         metavar="SCENE|KEY=CAUSE",
         help="--write 时逐条注明消失的稳定指标成因（可重复，如 'scenes/x.tscn|level|-|x=行已加判别键'）",
     )
+    parser.add_argument(
+        "--accept-changed",
+        action="append",
+        default=[],
+        metavar="SCENE|METRIC=CAUSE",
+        help="--write 时逐条注明值变更的稳定指标成因（可重复；exit_code 用 '<scene>|exit_code=<cause>'）",
+    )
+    parser.add_argument(
+        "--accept-new",
+        action="append",
+        default=[],
+        metavar="SCENE|METRIC=CAUSE",
+        help="--write 时逐条注明新增指标/新场景成因（可重复；新场景写 '<scene>=<cause>'）",
+    )
+    parser.add_argument(
+        "--allow-new",
+        action="append",
+        default=[],
+        metavar="SCENE|METRIC=CAUSE",
+        help="比对时逐条注明新增稳定指标成因（可重复）；未命中/多给/未列全 exit 2",
+    )
+    parser.add_argument(
+        "--allow-new-scene",
+        action="append",
+        default=[],
+        metavar="SCENE=CAUSE",
+        help="比对时逐条注明新场景成因（可重复）；未命中/多给/未列全 exit 2",
+    )
     parser.add_argument("--allow-stale", action="store_true", help="基线过期时仍比对（仅供排查，结果不得签收）")
     parser.add_argument("--self-test", action="store_true", help="故障注入自检（不读真仓）")
     parser.add_argument("--quiet", action="store_true", help="只打印结论")
@@ -906,16 +1425,28 @@ def main() -> int:
         return run_self_test()
 
     if args.write:
-        return write_baseline(args.logs, args.baseline, args.accept_disappeared, REPO_ROOT)
+        if args.allow_new or args.allow_new_scene:
+            print("[compare_golden] --allow-new / --allow-new-scene 只能与比对同用（--write 用 --accept-new）", file=sys.stderr)
+            return EXIT_ARGS
+        return write_baseline(
+            args.logs, args.baseline,
+            args.accept_disappeared, args.accept_changed, args.accept_new,
+            REPO_ROOT,
+        )
 
-    if args.accept_disappeared:
-        print("[compare_golden] --accept-disappeared 只能与 --write 同用", file=sys.stderr)
+    if args.accept_disappeared or args.accept_changed or args.accept_new:
+        print("[compare_golden] --accept-disappeared / --accept-changed / --accept-new 只能与 --write 同用", file=sys.stderr)
         return EXIT_ARGS
 
-    data, problems = load_logs(args.logs)
-    if problems:
-        for p in problems:
+    data, stamp_problems, content_problems = load_logs(args.logs, REPO_ROOT, require_stamp=True)
+    if content_problems:
+        for p in content_problems:
             print(f"[compare_golden] {p}", file=sys.stderr)
+        return EXIT_ARGS
+    if stamp_problems and not args.allow_stale:
+        for p in stamp_problems:
+            print(p, file=sys.stderr)
+        print("[stale] fail-closed：日志 provenance 未通过；--allow-stale 仅供排查，结果不得用于签收", file=sys.stderr)
         return EXIT_ARGS
 
     if not args.baseline.is_file():
@@ -926,7 +1457,10 @@ def main() -> int:
     except json.JSONDecodeError as exc:
         print(f"[compare_golden] 基线不是合法 JSON：{exc}", file=sys.stderr)
         return EXIT_ARGS
-    return compare_payload(payload, data, REPO_ROOT, args.allow_stale, args.quiet, args.json)
+    return compare_payload(
+        payload, data, REPO_ROOT, args.allow_stale, args.quiet, args.json,
+        args.allow_new, args.allow_new_scene, stamp_problems,
+    )
 
 
 if __name__ == "__main__":

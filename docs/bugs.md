@@ -27,7 +27,7 @@
 
 | 项目 | 当前值（2026-11-28 全仓审计复跑） | 复跑命令 |
 |---|---|---|
-| 统一自检 | 9 行 = 8 项 PASS + `runtime_probes` SKIP（C 组接入；B 组起含 `data_contract`），**未验证 2 条（M10 BLOCKED、无 Godot 时 `runtime_probes`）**，exit 0 | `py -3.12 tools/run_checks.py` |
+| 统一自检 | 10 行 = 9 项 PASS + `runtime_probes` SKIP（C 组接入；B 组起含 `data_contract`；批 1 起含 `coverage`），**未验证 2 条（M10 BLOCKED、无 Godot 时 `runtime_probes`）**，exit 0 | `py -3.12 tools/run_checks.py` |
 | 素材规模 | 126 PNG / 126 `.import` | `py -3.12 tools/check_imports.py` |
 | 调色板 | bad=0，52 张免描边 | `py -3.12 tools/check_palette.py --strict --quiet` |
 | 附录 A | 126 张 0「否」；Q12 126/126；**人工 204 处已签收**（`tools/human_signoff.txt`） | `py -3.12 tools/check_appendix_a.py --quiet` |
@@ -443,7 +443,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 
 | 机制 | 引入阶段 | 用途 | 寿命 | 复查 / 淘汰条件 |
 |---|---|---|---|---|
-| `tools/run_checks.py` | A 组 | 统一自检入口（8 项静态 + `runtime_probes`，B 组起含 `data_contract`）+ 三态 + 汇总首行「未验证 N 条」 | 永久 | `CHECKS` 项数上限 10（运行时探针是独立的第 9 步，不占该名额），超了先合并再新增 |
+| `tools/run_checks.py` | A 组 | 统一自检入口（9 项静态 + `runtime_probes`，B 组起含 `data_contract`，批 1 起含 `coverage`）+ 三态 + 汇总首行「未验证 N 条」 | 永久 | `CHECKS` 项数上限 10（运行时探针是独立的第 10 步，不占该名额），超了先合并再新增；`tools/check_coverage.py`（批 1，永久：目录枚举断言 scenes 场景 ∈ golden∪runtime∪白名单）、`tools/stamp_logs.py`（批 1，永久：out/logs manifest v2 盖章，compare_golden provenance 前置） |
 | `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 5 个探针场景（`respawn_fallback_test` + `c1` / `c2a` / `c2b` / `c2c_probe`）+ 5 个回归场景（`movement` / `jump_height` / `l1_traversal` / `data_contract_runtime` / `level_data_check`）；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 已装 Godot 4.7.2 并跑 `--require-godot`（2026-11-30，BUG-102 收口；装前先 `--import` 重建类缓存）；未装引擎的本地环境用 `--skip-runtime` 显式跳过并打印「跳过 1 项」 |
 | `tests/gut_runner.gd` + `scenes/tests/gut_runner.tscn` | M3-PREP | 本机 headless 跑 `addons/gut` 用例：加载 `res://addons/gut/gut.gd`、`add_directory("res://tests/gut")`，退出码 = 失败数（pass=0 也判非 0），输出 `[gut] pass=N fail=M` | 永久 | GUT 升级时先跑本 runner 验接口（`end_run` 信号 + `get_pass_count`/`get_fail_count`）；GUT 停用或换测试框架时删除 |
 | CI 的 Godot 安装 step（`.github/workflows/constitution.yml`） | M3-PREP | CI 真跑 `runtime_probes` 与 GUT：写死版本/URL/sha256 + 缓存 + `--import` + 版本串断言（回显实际值后按正则匹配 `4.7.2.stable`，允许可选的 `Godot Engine v` 前缀；官方 linux 无该横幅） | 永久 | 引擎 minor 变更时同步 `GODOT_VERSION`、`GODOT_ZIP_URL`、`GODOT_ZIP_SHA256` 三处并重采 sha256；GUT 类缓存机制变化时复查 `--import` step |

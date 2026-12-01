@@ -63,7 +63,7 @@ func _ready() -> void:
 	if err != OK:
 		push_error("McpInteractionServer: Failed to listen on port %d, error: %d" % [_port, err])
 		return
-	print("McpInteractionServer: Listening on 127.0.0.1:%d" % _port)
+	print_debug("McpInteractionServer: Listening on 127.0.0.1:%d" % _port)
 
 
 func _process(_delta: float) -> void:
@@ -87,7 +87,7 @@ func _process(_delta: float) -> void:
 				_client.disconnect_from_host()
 			_client = new_client
 			_buffer = ""
-			print("McpInteractionServer: Client connected")
+			print_debug("McpInteractionServer: Client connected")
 
 	# Read data from client
 	if _client == null:
@@ -96,7 +96,7 @@ func _process(_delta: float) -> void:
 	_client.poll()
 	var status: int = _client.get_status()
 	if status == StreamPeerTCP.STATUS_ERROR or status == StreamPeerTCP.STATUS_NONE:
-		print("McpInteractionServer: Client disconnected")
+		print_debug("McpInteractionServer: Client disconnected")
 		_client = null
 		_buffer = ""
 		_busy = false
@@ -605,7 +605,7 @@ func _cmd_eval(params: Dictionary) -> void:
 	var script_source: String = """extends Node
 
 func execute():
-	var __result = null
+	var __result: Variant = null
 	__result = await _run()
 	return __result
 
@@ -2888,7 +2888,7 @@ func _cmd_multiplayer(params: Dictionary) -> void:
 			multiplayer.multiplayer_peer = null
 			_send_response({"success": true, "action": "disconnect"})
 		"status":
-			var peer = multiplayer.multiplayer_peer
+			var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 			if peer == null:
 				_send_response({"success": true, "connected": false})
 				return
@@ -3088,7 +3088,7 @@ func _cmd_script(params: Dictionary) -> void:
 	var action: String = params.get("action", "get_source")
 	match action:
 		"get_source":
-			var s = node.get_script()
+			var s: Variant = node.get_script()
 			if s == null:
 				_send_response({"success": true, "has_script": false})
 				return
@@ -3280,7 +3280,7 @@ func _cmd_multimesh(params: Dictionary) -> void:
 			if node == null or not node is MultiMeshInstance3D:
 				_send_response({"error": "MultiMeshInstance3D not found: %s" % node_path})
 				return
-			var mm = (node as MultiMeshInstance3D).multimesh
+			var mm: MultiMesh = (node as MultiMeshInstance3D).multimesh
 			_send_response({"success": true, "count": mm.instance_count if mm else 0, "visible_count": mm.visible_instance_count if mm else 0})
 		_:
 			_send_response({"error": "Unknown multimesh action: %s" % action})
@@ -3816,28 +3816,28 @@ func _create_draw_script() -> GDScript:
 var draw_commands: Array = []
 func _draw():
 	for cmd in draw_commands:
-		var p = cmd.params
-		var c = cmd.color
+		var p: Variant = cmd.params
+		var c: Variant = cmd.color
 		match cmd.action:
 			"line":
-				var f = p.get("from", {})
-				var t = p.get("to", {})
+				var f: Variant = p.get("from", {})
+				var t: Variant = p.get("to", {})
 				draw_line(Vector2(float(f.get("x",0)),float(f.get("y",0))),Vector2(float(t.get("x",0)),float(t.get("y",0))),c,float(p.get("width",2)))
 			"rect":
-				var r = p.get("rect", {})
+				var r: Variant = p.get("rect", {})
 				draw_rect(Rect2(float(r.get("x",0)),float(r.get("y",0)),float(r.get("w",10)),float(r.get("h",10))),c,bool(p.get("filled",true)))
 			"circle":
-				var ct = p.get("center", {})
+				var ct: Variant = p.get("center", {})
 				draw_circle(Vector2(float(ct.get("x",0)),float(ct.get("y",0))),float(p.get("radius",10)),c)
 			"polygon":
-				var pts = p.get("points", [])
-				var pv = PackedVector2Array()
+				var pts: Variant = p.get("points", [])
+				var pv: PackedVector2Array = PackedVector2Array()
 				for pt in pts:
 					pv.append(Vector2(float(pt.get("x",0)),float(pt.get("y",0))))
 				if pv.size() >= 3:
 					draw_colored_polygon(pv, c)
 			"text":
-				var pos = p.get("position", p.get("pos", {}))
+				var pos: Variant = p.get("position", p.get("pos", {}))
 				draw_string(ThemeDB.fallback_font, Vector2(float(pos.get("x",0)),float(pos.get("y",0))), str(p.get("text","")), HORIZONTAL_ALIGNMENT_LEFT, -1, int(p.get("font_size",16)), c)
 """
 	s.reload()
@@ -3908,7 +3908,7 @@ func _cmd_parallax(params: Dictionary) -> void:
 			if parent == null:
 				_send_response({"error": "Parent not found: %s" % parent_path})
 				return
-			var bg: ParallaxBackground = ParallaxBackground.new()
+			var bg: Parallax2D = Parallax2D.new()
 			if params.has("name") and not (params["name"] as String).is_empty():
 				bg.name = params["name"]
 			parent.add_child(bg)
@@ -3916,8 +3916,8 @@ func _cmd_parallax(params: Dictionary) -> void:
 		"add_layer":
 			var parent_path: String = params.get("parent_path", "")
 			var parent: Node = get_tree().root.get_node_or_null(parent_path)
-			if parent == null or not parent is ParallaxBackground:
-				_send_response({"error": "ParallaxBackground not found: %s" % parent_path})
+			if parent == null or not parent is Parallax2D:
+				_send_response({"error": "Parallax2D not found: %s" % parent_path})
 				return
 			var layer: ParallaxLayer = ParallaxLayer.new()
 			if params.has("motion_scale"):
@@ -3940,8 +3940,8 @@ func _cmd_parallax(params: Dictionary) -> void:
 				_send_response({"error": "Node not found: %s" % node_path})
 				return
 			var applied: Array = []
-			if node is ParallaxBackground:
-				var pbg: ParallaxBackground = node as ParallaxBackground
+			if node is Parallax2D:
+				var pbg: Parallax2D = node as Parallax2D
 				if params.has("scroll_offset"):
 					var so: Dictionary = params["scroll_offset"]
 					pbg.scroll_offset = Vector2(float(so.get("x", 0)), float(so.get("y", 0)))
@@ -3965,7 +3965,7 @@ func _cmd_parallax(params: Dictionary) -> void:
 					pl.motion_mirroring = Vector2(float(mi2.get("x", 0)), float(mi2.get("y", 0)))
 					applied.append("mirroring")
 			else:
-				_send_response({"error": "Node is not a ParallaxBackground or ParallaxLayer: %s" % node.get_class()})
+				_send_response({"error": "Node is not a Parallax2D or ParallaxLayer: %s" % node.get_class()})
 				return
 			_send_response({"success": true, "action": "configure", "applied": applied})
 		_:
@@ -4149,17 +4149,17 @@ func _cmd_animation_tree(params: Dictionary) -> void:
 	match action:
 		"travel":
 			var state_name: String = params.get("state_name", "")
-			var playback = tree.get("parameters/playback")
+			var playback: Variant = tree.get("parameters/playback")
 			if playback != null:
 				playback.travel(state_name)
 			_send_response({"success": true, "action": "travel", "state": state_name})
 		"set_param":
 			var param_name: String = params.get("param_name", "")
-			var param_value = params.get("param_value", 0)
+			var param_value: Variant = params.get("param_value", 0)
 			tree.set("parameters/" + param_name, param_value)
 			_send_response({"success": true, "action": "set_param", "param": param_name})
 		"get_state":
-			var playback = tree.get("parameters/playback")
+			var playback: Variant = tree.get("parameters/playback")
 			var current: String = ""
 			if playback != null:
 				current = playback.get_current_node()
@@ -4741,7 +4741,7 @@ func _cmd_resource(params: Dictionary) -> void:
 			if node == null:
 				_send_response({"error": "Node not found: %s" % node_path})
 				return
-			var res = node.get(prop) if not prop.is_empty() else null
+			var res: Variant = node.get(prop) if not prop.is_empty() else null
 			if res is Resource:
 				var err: int = ResourceSaver.save(res, res_path)
 				_send_response({"success": err == OK, "action": "save", "path": res_path})
@@ -4930,4 +4930,4 @@ func _exit_tree() -> void:
 	if _server != null:
 		_server.stop()
 		_server = null
-	print("McpInteractionServer: Stopped")
+	print_debug("McpInteractionServer: Stopped")

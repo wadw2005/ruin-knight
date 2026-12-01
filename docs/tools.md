@@ -25,15 +25,15 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 ## 2. 脚本清单
 
-共 **35** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 11**（§2.1：其中 **8 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI 第 3 步、`compare_golden.py` 需先按 §2.4 采集日志再比对，两者的 `--self-test` 在 CI 第 4/5 步）、**工作流 8**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 8 个自动检查）。
+共 **37** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 12**（§2.1：其中 **9 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI 第 3 步、`compare_golden.py` 需先按 §2.4 采集日志再比对，两者的 `--self-test` 在 CI 第 4/5 步）、**工作流 9**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 9 个自动检查）。
 
 **登记规矩（由 `check_doc_refs.py` 强制）**：`tools/` 下每个脚本都必须在本文件登记；门禁类脚本（`check_*.py` / `run_checks.py` / `compare_golden.py`）还必须在 `docs/bugs.md` §9 写明**用在哪一批、寿命多久**（`永久` / `阶段:<组>` / `临时:<删除条件>`）。到期不复查或寿命已尽仍跑，按新 BUG 登记。
 
-### 2.1 门禁与护栏（11 个：run_checks 自动 8 + 入口 1 + 护栏 2）
+### 2.1 门禁与护栏（12 个：run_checks 自动 9 + 入口 1 + 护栏 2）
 
 | 脚本 | 检查什么 | 失败退出码 | 对应规则 |
 |---|---|---|---|
-| `tools/check_constitution.py` | §1 宪法存在与结构、§6 禁用写法、§5 类型标注、§4 命名/目录（含 `autoload/*.gd` 必须注册进 `project.godot`）、§5 日志 `[模块] key=value`、§3 320×180、§8 忽略 `.godot/`——共 **9 项** | 1 | 项目宪法 |
+| `tools/check_constitution.py` | §1 宪法存在与结构、§6 禁用写法、§5 类型标注、§4 命名/目录（`autoload/` 的 `.gd` 同受 §5/§6 扫描；`autoload/*.gd` 必须注册进 `project.godot`）、§5 日志 `[模块] key=value`、§3 320×180、§8 忽略 `.godot/`——共 **9 项** | 1 | 项目宪法 |
 | `tools/check_data_contract.py` | **数据契约**：判据 A —— `scripts/resources/*.gd` 的 `@export` 默认值必须为空（枚举哨兵逐条登记在 `tools/data_contract_allow.txt`，未命中即 FAIL）；判据 B —— 标了 `## @required` 的字段必须真的写进 `.tres` 块（写 0 算填），悬空 `script=ExtResource(...)` 必 FAIL。扫 `data/**/*.tres` 与 `scripts/resources/*.gd`，空集返回 2（`--root` 可换根、`--json` 出机器可读）；`--self-test` 用 `tempfile` fixture 复验判据**会红也会绿**（S0 合法仓必须 exit 0，S1 非空默认值 / S2 缺必填 / S3 悬空 / S5 白名单烂 exit 1，S4 空目录 exit 2；S6 注释句里的 `@required` 不算标记） | 1（2=环境/空集） | 宪法 §5 / 本文件 §2 |
 | `tools/check_asset_names.py` | assets/ 全部 PNG：snake_case、禁用词、`_w x h` 尺寸后缀、条带帧宽、目录前缀 | 1 | style-bible §7.3 / 附录 A 第 11 问 |
 | `tools/check_imports.py` | assets/ 下 `.import` 与 PNG **双向**配对：ctex 哈希、source_file、uid 唯一、每个 `.import` 有同名 PNG、每个 PNG 有同名 `.import`（漏配即 FAIL）、Lossless/无 mipmap | 1 | assets/README.md §4 |
@@ -41,15 +41,16 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/check_art_source.py` | art_source 原图命名、prompts 记录字段、开工六问、报废小节 | 1 | style-bible §10.1 / AGENTS.md |
 | `tools/check_appendix_a.py` | 附录 A 十二问：Q1 尺寸 / Q2 色板 / Q3 alpha / Q4 外轮廓 / Q7 脚底 / Q8 条带等宽 / Q11 命名 / Q12 来源 机器判定；Q5 Q6 Q9 Q10 人工项按 `tools/human_signoff.txt` 的数量对账，Q7 的 na 名单读 `tools/appendix_a_na.txt`；扫描集为空时返回 2（`--md` 出逐图表，`--silhouette` 出 Q9 盲测图） | 1（2=环境/空集） | style-bible 附录 A |
 | `tools/check_art_metrics.py` | 附录 B 十二项：M1/M4–M9 自动量测；M2 主调石族 / M3 E 读入册截图 `docs/evidence/rk023_l1_art_320x180.png`（**缺图或尺寸≠320×180 直接 FAIL**）；M10 苔鸦首帧多停 = 数据 + 运行时校验，运行时未接线时记 **BLOCKED**；M11 检查点亮起读 `data/props/checkpoint_pillar.tres` 与 `graybox_level.gd` 判 PASS；M12 读 `tools/human_signoff.txt` | 1（2=环境/空集） | style-bible 附录 B |
-| `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总，末尾再跑 `runtime_probes`（5 个探针 + 5 个回归场景，需 Godot；找不到时 SKIP 并计入「未验证」）；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」；`--require-godot` 在缺引擎时把 `runtime_probes` 判 FAIL、`--skip-runtime` 显式跳过（CI 用），两开关互斥；`user://` 不可写记 `BLOCKED reason=user_write_denied`（BUG-102 / 108） | 1=FAIL / 2=ENV | 本文件 |
+| `tools/check_coverage.py` | 场景覆盖完整性（V-07/V-12）：**目录枚举** `scenes/**/*.tscn`（不是 git ls-files，未 tracked 的新场景同样受检）；每个场景 ∈ golden 基线 ∪ `run_checks.py` 运行时清单 ∪ 白名单（仅 `gut_runner.tscn`）；每个 `*_probe.tscn` 必须接进 `RUNTIME_PROBE_SCENES`；缺口逐条 `[FAIL]` | 1（2=场景空集/golden 不可读） | 本文件 §2.4 |
+| `tools/run_checks.py` | 统一入口，按顺序跑上面全部并汇总，末尾再跑 `runtime_probes`（5 个探针 + 5 个回归场景，需 Godot；找不到时 SKIP 并计入「未验证」）；子检查 exit 2 记 **ENV（无法判定）** 而不是 FAIL，汇总首行强制打印「未验证 N 条」；`--require-godot` 在缺引擎时把 `runtime_probes` 判 FAIL、`--skip-runtime` 显式跳过（CI 用），两开关互斥；`--require-verified` 强制每条「未验证」行命中 `docs/bugs.md` 的登记清单（未登记 exit 1，V-11）；`user://` 不可写记 `BLOCKED reason=user_write_denied`（BUG-102 / 108） | 1=FAIL / 2=ENV | 本文件 |
 | `tools/check_doc_refs.py` | **文档引用自检**：docs/ 里出现的 `tools/*.py` 必须存在；同一命令片段里的 `--flag` 必须是该脚本真实认得的参数（argparse 与 `"in sys.argv"` 两种写法都认）；反引号里的仓库路径必须存在；表格列数与表头一致、单元格内反引号成对（裸竖线会被当列分隔符）；`tools/` 脚本反向登记齐全；门禁脚本必须在 `docs/bugs.md` §9 登记寿命；**正文草稿标记**（判据 8，2026-11-28 增）——`docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL，fenced 块与反引号 span 内不计；**豁免反向判据**（BUG-095）——每条 `doc_refs_allow.txt` 豁免当轮必须命中，否则指名红（`allow` 有、`used_allow` 无 → exit 1）；`--self-test` 5 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 过期豁免必红 / 真实仓零红）。豁免逐行登记在 `tools/doc_refs_allow.txt`（历史稿按裁定不改，但必须留痕） | 1（2=空集） | 本文件 §2 / §2.4 |
-| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 539 个指标；2026-11-29 修复轮重采 529→539，`f77d662`，采集 HEAD `a07ad9b`）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，**受监视路径**（会改变日志的来源：`scripts/` `scenes/` `data/` `tests/` `autoload/` `assets/`、`project.godot`、`tools/**/*.gd`；`docs/`、`tests/golden/`、`tests/gut/`、`tools/**/*.py`、Godot 不加载的扩展名（`.md` `.txt` `.py` `.gitkeep`）不算；`.uid` 反而算（`tests/gut/` 下的 `.uid` 随目录豁免）——`scenes/` 与 `data/` 里有 `uid://` 引用，改旁文件会改解析）、**当前工作树**（BUG-114）有受监视未提交改动或快照过期即打印 `[stale]` 并 exit 2（`--allow-stale` 只供排查）；`--write` 重建基线（受监视路径脏时拒写；消失的稳定指标必须 `--accept-disappeared <key>=<cause>` 给出成因，否则 exit 2；同名指标跨场景时用 `<scene>\|<key>=<cause>` 场景限定键，旧写法仅在单场景可用，BUG-110）；无字符串判别键的合法指标由 `ALLOWED_UNTAGGED` 登记；`--write` 的 `captured_dirty` 不计基线自身（BUG-111）；`--self-test` 23 例（含 `captured_commit` 过期 / 缺字段 / `.uid` / 撞车 / 消失成因 / 场景限定 / 旧写法单场景 / 二次 write / 脏工作树 / 只脏 docs 不算）；默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除 | 1（2=缺日志/缺基线/基线过期） | 本文件 §2.4 |
+| `tools/compare_golden.py` | **golden 数值回归**：解析 `out/logs/` 里的场景日志，与 `tests/golden/scene_metrics.json` 逐项比对（当前 19 个场景 / 539 个指标；2026-11-29 修复轮重采 529→539，`f77d662`，采集 HEAD `a07ad9b`）。基线自带 `captured_commit` / `captured_dirty` / `captured_at`，**受监视路径**（会改变日志的来源：`scripts/` `scenes/` `data/` `tests/` `autoload/` `assets/`、`project.godot`、`tools/**/*.gd`；`docs/`、`tests/golden/`、`tests/gut/`、`tools/**/*.py`、Godot 不加载的扩展名（`.md` `.txt` `.py` `.gitkeep`）不算；`.uid` 反而算（`tests/gut/` 下的 `.uid` 随目录豁免）——`scenes/` 与 `data/` 里有 `uid://` 引用，改旁文件会改解析）、**当前工作树**（BUG-114）有受监视未提交改动即打 `[stale]` exit 2（fail-closed，`--allow-stale` 只供排查，输出首行带 `UNRELIABLE_RESULT`）；基线 `captured_commit` 须为 HEAD 祖先，`captured_commit..HEAD` 的受监视改动打印 `[change-scope] N files` 后**照常比对**（33 §7.5 ②）；新增指标 / 新场景**默认判红**：不注成因逐条 `[FAIL]` exit 1，`--allow-new <scene>\|<metric>=<cause>` 与 `--allow-new-scene <scene>=<cause>` 逐条成因才放行（未命中 / 多给 / 未列全 exit 2）；`--write` 重建基线（受监视路径脏时拒写；消失的稳定指标必须 `--accept-disappeared <key>=<cause>`、值变更 `--accept-changed <scene>\|<metric>=<cause>`、新增 `--accept-new <scene>\|<metric>=<cause>` 给出成因，否则 exit 2；同名指标跨场景时用 `<scene>\|<key>=<cause>` 场景限定键，旧写法仅在单场景可用，BUG-110）；无字符串判别键的合法指标由 `ALLOWED_UNTAGGED` 登记；`--write` 的 `captured_dirty` 不计基线自身（BUG-111）；`--self-test` 26 例（含 `captured_commit` 非祖先 / 缺字段 / `.uid` / 撞车 / 消失成因 / 场景限定 / 旧写法单场景 / 二次 write / 脏工作树 / 只脏 docs 不算 / change-scope 进比对 / 新增默认红 / 值变更成因）；默认比对；噪声行（`[perf] t=` 逐秒采样、`[debug] fps=`）与多次取值不同的指标自动排除；日志 manifest 须为 v2 盖章格式（`tools/stamp_logs.py`） | 1（2=缺日志/缺基线/基线过期/provenance 不符） | 本文件 §2.4 |
 
 **没有 `--fast`**（2026-11-15 删除）：它跳过 `check_art_metrics.py`，导致 CI 里附录 B 阈值从未被执行。现在 CI 与本地同一口径，全量跑。为兼容历史文档里的旧命令，参数仍被识别，但只打印「已删除，请全量运行」并以 `2` 退出（`EXIT_ARGS`），不会静默跳过任何检查。
 
 配套的两个数据文件：`tools/human_signoff.txt`（附录 A 人工项签核，行格式 `键 | 日期 | 数量 | 说明`，M12 与 Q5/Q6/Q9/Q10 共用）与 `tools/appendix_a_na.txt`（Q7 免判的图，一行一个 glob）。
 
-### 2.2 工作流脚本（8 个，按需手动跑）
+### 2.2 工作流脚本（9 个，按需手动跑）
 
 | 脚本 | 干什么 | 是否写盘 | 备注 |
 |---|---|---|---|
@@ -61,6 +62,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/build_sprite_frames_runner.gd` | `scenes/tests/sprite_frames_build.tscn` 的驱动；`RK_BUILD_WRITE=1` 才写盘，否则只校验；与 `--script` 入口同调 `build()` → `validate_table()` | 条件写 | 推荐入口，见 `docs/backlog.md` 复跑块 |
 | `tools/graybox_dump.gd` | 灰盒结构快照：实例化关卡，把运行时建出的节点整表落盘 | 默认 dry-run（`out=- ok=true mode=dry_run`） | 默认不写盘；显式 `write=true` 才落 `out/graybox_tres/dump.txt`，迁移前后逐字节对拍 |
 | `tools/level_data_check.gd` | 加载 layout / 道具 `.tres`，逐条打印成表并做类型检查 + **几何语义校验**（出生点/检查点重生点可站立、`fall_limit` 在房间下方、段与触发盒在房间内、终点落点可站立；判据来自 `scripts/shared/level_geometry.gd`，与运行时同一份）；默认自动扫描 `res://data/levels/` 下全部布局（`scan_layouts`，覆盖判据：新关卡自动受检，不依赖 `paths` 枚举）；目录内出现不可加载或非 `LevelLayoutRes` 的 `.tres` 一律判红（fail-closed） | 只读 | 2026-11-29 起不再只做类型检查；`graybox_dump` 对拍 + `l1_traversal` 实机仍是另一层 |
+| `tools/stamp_logs.py` | 给 `out/logs` 全量补 stamp 清单：`_manifest.json` 升级/重盖为 v2（`collected_commit` / `collected_at` / `sha256` / `scenes`），盖前硬校验清单与 `.log` 双向覆盖、每条含 `### stdout` / `### stderr`；工作树有未提交的 tracked 改动一律拒盖（`--logs <dir>` 可指定目录） | 写 `out/logs/_manifest.json` | 采集五步的第 4 步；旧无 stamp 日志可被识别并被 `compare_golden.py` 拒收 |
 
 **注意**：§2.2 里有 3 个脚本会写 `assets/` 或 `data/`（mkimport / recolor_tiles / sprite_frames_builder 的写盘模式）。跑完必须 `git status` 确认改动符合预期，再跑 `py -3.12 tools/run_checks.py`。
 
@@ -106,11 +108,23 @@ py -3.12 -m pip install -r tools/requirements.txt
    （headless 无 GPU，帧率无意义），其余场景 headless；窗口跑完把 stderr 空行也按同样分隔符落盘。
 2. 初次或用新的全绿状态重建基线：py -3.12 tools/compare_golden.py --write
    （`--write` 在基线顶层写 `captured_commit` / `captured_dirty` / `captured_at`；受监视路径
-   有未提交改动会拒写 exit 2；稳定指标消失时必须逐条 `--accept-disappeared <key>=<cause>`，
-   否则 exit 2；同名指标跨场景用 `<scene>|<key>=<cause>`，旧写法仅单场景可用（BUG-110）；
-   `captured_dirty` 不计基线自身（BUG-111）。基线要单独一笔提交，采集 HEAD 与 `captured_commit` 必须一致。）
-3. 每次改完再采集一次到新目录：py -3.12 tools/compare_golden.py --logs out/logs2
-4. 基线过期/缺字段时默认比对打 `[stale]` 并 exit 2；`--allow-stale` 只用于排查，输出不进验收。
+   有未提交改动会拒写 exit 2；稳定指标消失必须逐条 `--accept-disappeared <key>=<cause>`、
+   值变更 `--accept-changed <scene>|<metric>=<cause>`、新增指标/新场景
+   `--accept-new <scene>|<metric>=<cause>`（新场景 `<scene>=<cause>`），未列全 exit 2；
+   同名指标跨场景用 `<scene>|<key>=<cause>`，旧写法仅单场景可用（BUG-110）；`captured_dirty`
+   不计基线自身（BUG-111）。此时日志还是 v1 清单——`--write` 允许，stamp 是五步的第 4 步。）
+3. 基线单独提交（干净树），采集 HEAD 与 `captured_commit` 必须一致。
+4. 干净树上盖章：py -3.12 tools/stamp_logs.py
+   （把 `_manifest.json` 升级/重盖为 v2：`collected_commit` / `collected_at` / `sha256` /
+   `scenes`；盖前硬校验清单与 `.log` 双向覆盖、每条含 `### stdout` / `### stderr`；
+   工作树有未提交的 tracked 改动一律拒盖 exit 2。）
+5. 每次改完再采集一次到新目录：py -3.12 tools/compare_golden.py --logs out/logs2
+   （manifest v2 的 `collected_commit` 必须等于 HEAD、`sha256` 与 `.log` 内容一致，否则
+   `[stale]` exit 2；新增指标/新场景默认逐条 `[FAIL]` exit 1，逐条
+   `--allow-new <scene>|<metric>=<cause>` / `--allow-new-scene <scene>=<cause>` 注明成因才
+   放行，未命中/多给/未列全 exit 2；`captured_commit..HEAD` 的受监视改动只打印
+   `[change-scope] N files` 并照常比对（值差异照常报出）；`--allow-stale` 只用于排查，
+   输出首行带 `UNRELIABLE_RESULT`，不进验收。）
 ```
 
 场景清单 19 个：11 个旧回归场景（从 `scenes/tests/` 取；`feel_test` 需 `--quit-after`；C 批 4 个探针、`respawn_fallback_test` 与 `data_contract_runtime_test` 不采集）+ `l1_graybox` / `test_room` / `l2_temple` / `player` / `parallax_bg` / `mossguard` / `boss` / `hello`。
@@ -118,11 +132,14 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 **② 文档引用回归** —— `tools/check_doc_refs.py`，CI 第二步（它不计入 `run_checks` 的输出行，历史记录不回改）。它拦的正是 A 组出现过的尾巴：`--fast` 删了文档还写、证据图目录改名后引用没跟、生成器改成 dry-run 后文档仍教人直接写盘。
 
+**③ 场景覆盖完整性** —— `tools/check_coverage.py`（`run_checks.py` 自动跑的第 9 项）：目录枚举 `scenes/**/*.tscn`（**不是** git ls-files，未 tracked 的新场景同样受检），每个场景必须 ∈ golden 基线 ∪ `run_checks.py` 的运行时清单 ∪ 白名单（仅 `gut_runner.tscn`）；每个 `*_probe.tscn` 必须接进 `RUNTIME_PROBE_SCENES`。新增场景忘了接 golden / 探针 / 回归清单，这里立刻红。
+
 ## 3. 常用命令
 
 ```bash
 # 提交前：全量（含附录 A 与初值度量）
 py -3.12 tools/run_checks.py
+py -3.12 tools/run_checks.py --skip-runtime --require-verified   # V-11：未验证行必须全部已登记
 
 # 单独跑
 py -3.12 tools/check_constitution.py
@@ -136,16 +153,19 @@ py -3.12 tools/check_appendix_a.py --md out/appendix_a_table.md
 py -3.12 tools/check_appendix_a.py --silhouette docs/evidence/appendix_a_silhouettes.png
 py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x180.png
 py -3.12 tools/check_art_metrics.py --self-test          # 判据自检（7 例 fixture）
+py -3.12 tools/check_coverage.py                         # 场景覆盖完整性（run_checks 自动跑）
 
 # 文档引用自检（CI 第二步与本地同跑）
 py -3.12 tools/check_doc_refs.py
 py -3.12 tools/check_doc_refs.py --self-test             # 判据自检（5 例 fixture）
 
-# golden 数值回归（先采集日志到 out/logs，再比对；--write 重建基线）
+# golden 数值回归（§2.4 五步：采集 → --write → 基线单独提交 → stamp_logs → 比对）
 py -3.12 tools/compare_golden.py
 py -3.12 tools/compare_golden.py --self-test
 py -3.12 tools/compare_golden.py --write
 py -3.12 tools/compare_golden.py --write --accept-disappeared "<scene>|<metric>=<cause>"
+py -3.12 tools/compare_golden.py --write --accept-changed "<scene>|<metric>=<cause>"
+py -3.12 tools/stamp_logs.py
 
 # 冷色瓦片（RK-023 配色）：派生 / 补 .import / 漂移检查
 py -3.12 tools/recolor_tiles.py --tileset
@@ -176,9 +196,9 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 5. 安装 Godot：下载 zip（`curl -fsSL --retry 3`）→ `sha256sum -c` 复核 → 解压为缓存目录里的 `godot` 并 `chmod +x` → 写入 `$GITHUB_PATH` → 回显 `godot --version` 实际值，再断言匹配 `^(Godot Engine )?v?4\.7\.2\.stable(\.|$)`（官方 linux 构建输出形如 `4.7.2.stable.official.ed1daf0fb`，**没有** `Godot Engine v` 横幅；版本漂移即红）。sha256 取自 GitHub Releases API 的 asset digest，CI 每次下载后都重新复核
 6. `godot --headless --path . --import`：新克隆没有 `.godot/`，必须先重建全局类缓存；漏掉这步时 `addons/gut` 的 `class_name` 解析失败，GUT 会以 0 退出（假绿，0 用例）
 7. `python tools/run_checks.py --require-godot --quiet`：运行时探针必跑，缺引擎即 FAIL（BUG-102 收口，不再出现「跳过 1 项」）
-8. GUT headless：`godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests/gut -gexit`；除退出码外还断言日志含 `All tests passed` 且 `Passing Tests` 至少 1（防 0 用例假绿）
+8. GUT headless：`godot --headless --path . scenes/tests/gut_runner.tscn`（本地/CI 同入口，F3）；除退出码外断言日志含 `[gut] pass=[1-9]` 与 `[gut] fail=0`（`gut_cmdln` 直跑在类名未导入时会 push_error 后 exit 0 假绿，只看退出码不足以证明有测试通过，t15 F-16）
 9. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
-10. 门禁脚本自检 step（2026-11-29 起全量）：`python tools/check_doc_refs.py --self-test`（5 例）、`python tools/compare_golden.py --self-test`（23 例）、`python tools/check_data_contract.py --self-test`（7 例）、`python tools/check_art_metrics.py --self-test`（7 例）、`python tools/run_checks.py --self-test`（5 例）、`python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
+10. 门禁脚本自检 step（2026-11-29 起全量）：`python tools/check_doc_refs.py --self-test`（5 例）、`python tools/compare_golden.py --self-test`（26 例）、`python tools/check_data_contract.py --self-test`（7 例）、`python tools/check_art_metrics.py --self-test`（7 例）、`python tools/run_checks.py --self-test`（8 例）、`python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
 
 > 真实 Actions 已于 2026-11-30 验证：首跑 run [`46419978401`](https://github.com/wadw2005/ruin-knight/actions/runs/46419978401)（`30239f5`）因第 5 步旧前缀断言误红；`fed66af` 改为可选前缀后，run [`46422790091`](https://github.com/wadw2005/ruin-knight/actions/runs/46422790091) 的 10 个 run step 全 success（日志下载需认证，结论取自 Actions API）。
 

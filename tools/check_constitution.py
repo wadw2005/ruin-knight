@@ -51,8 +51,8 @@ SNAKE_CASE = re.compile(r"^[a-z][a-z0-9_]*\.(gd|tscn|tres|py|md)$")
 # 不应靠白名单混进 data/。
 
 # 检查范围（tools/ 里的 .gd 生成器与运行器同样是项目代码，必须落在同一套写法约束里；
-# autoload/ 只有 Godot 运行时单例，另由 check_autoload_registered 校验注册关系）
-SCAN_DIRS = ["scripts", "scenes", "data", "tests", "tools"]
+# autoload/ 的运行时单例同受 §5/§6 扫描（V-05），注册关系另由 check_autoload_registered 校验）
+SCAN_DIRS = ["scripts", "scenes", "data", "tests", "tools", "autoload"]
 SCAN_SUFFIXES = {".gd", ".tscn", ".tres"}
 
 
@@ -133,7 +133,7 @@ def check_typed_vars(rep: Report, files: list[Path]) -> None:
 def snake_case_hits(root: Path = ROOT) -> list[str]:
     """返回命名不合规的文件（相对 root）；抽出来供 --self-test 注入临时目录。"""
     hits: list[str] = []
-    for d in ["scripts", "scenes", "data", "tests"]:
+    for d in ["scripts", "scenes", "data", "tests", "autoload"]:
         base = root / d
         if not base.exists():
             continue

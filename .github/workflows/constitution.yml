@@ -69,7 +69,7 @@ jobs:
           godot --headless --path . scenes/tests/gut_runner.tscn 2>&1 | tee /tmp/gut.log
           grep -Eq '\[gut\] pass=[1-9] fail=0' /tmp/gut.log
       - name: 文档引用自检（docs 里的脚本 / 参数 / 路径是否仍然成立）
-        # 单独一步：run_checks 是 8 项静态检查 + runtime_probes（脚本输出 9 行）；check_doc_refs 不计入项数。
+        # 单独一步：run_checks 是 9 项静态检查 + runtime_probes（脚本输出 10 行）；check_doc_refs 不计入项数。
         # 拦的是「改代码忘了同步文档」这类尾巴（删掉的 --flag 仍写在文档里、证据图指旧目录）。
         run: python tools/check_doc_refs.py --quiet
       - name: 门禁脚本自检（故障注入）

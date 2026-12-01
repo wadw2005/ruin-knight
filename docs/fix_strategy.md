@@ -316,11 +316,10 @@ C 批把相机缺省改成 0 后，7 个场景的相机就绪行由 `3200x180` �
 4. 豁免只能写进 `tools/doc_refs_allow.txt`，一行一条并注明理由（历史稿 / 阶段未建 / 故障注入示例）；
    **不许为了变绿而改检查逻辑**，也不许放宽阈值（尤其 FPS 与 golden）。
 
-非空行统计（上限与口径的唯一真源 = `docs/bugs.md` 文件头「本文的写法」；本命令含标题行与表头）：
+非空行统计（上限与口径的唯一真源 = `docs/bugs.md` 文件头「本文的写法」；输出「总行数 非空行数」，标题行与表头计入非空）：
 
-```powershell
-$env:PYTHONIOENCODING='utf-8'
-(Get-Content docs/bugs.md | Where-Object { $_ -match '\S' }).Count
+```bash
+py -3.12 -c "import pathlib;L=pathlib.Path('docs/bugs.md').read_text(encoding='utf-8').splitlines();print(len(L), sum(1 for x in L if x.strip()))"
 ```
 
 ---

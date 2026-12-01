@@ -21,9 +21,6 @@ docs/GDD.md :: data/boss/aldric.tres
 # === 历史交接稿：规划中或已更名的文件（Q6=A 正文不改） ===
 
 # === 已退役的交接稿（2026-11-16 用户裁定删除；上面三份是带日期的历史稿，正文不改，故豁免） ===
-docs/backlog.md :: docs/handoff_rk017.md
-docs/backlog.md :: docs/handoff_rk020.md
-docs/backlog.md :: docs/handoff_rk021.md
 docs/credits.md :: docs/handoff_mossguard.md
 docs/credits.md :: docs/handoff_rk017.md
 docs/credits.md :: docs/handoff_rk018.md

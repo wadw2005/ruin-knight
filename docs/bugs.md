@@ -37,7 +37,7 @@
 | 数值回归（golden） | **19 场景 / 539 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；2026-11-29 修复轮重采 529 → 539，`f77d662`，采集 HEAD `a07ad9b`；基线自带 `captured_commit`） | `py -3.12 tools/compare_golden.py` |
 
 > 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表前 8 项 PASS 现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
-> D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；护栏 `py -3.12 tools/check_doc_refs.py` 的扫描篇数与引用数由脚本自己打印（本文不复制这些数字，避免改一处就过期），**DOC=0** 才算过。
+> D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；护栏 `py -3.12 tools/check_doc_refs.py` 的扫描篇数与引用数由脚本自己打印（本文不复制这些数字，避免改一处就过期），**脚本 exit 0** 才算过。
 > 终点体验批次（2026-11-16，BUG-080/081/082/084）只改 5 个脚本，`data/` 与 `assets/` 零改动；golden 基线由 504 → **507** 指标（新增 `level|-|respawns` 与 jump_height 的 `fall_frames`，都是本轮日志里本来就有、上一版因抖动没被判稳定的项）。
 > B 组（2026-11-16，BUG-004/014..022/085）golden 基线 507 → **516** 指标，重采后先 FAIL 18 处、逐条确认全是本批**预期差异**后才 `--write`：`anim|-|scene_guards 2→3`（S5 给 `SCENE_GUARDS` 加了 `scenes/enemies/boss.tscn`）、`build_sprite_frames|mode=dry_run|files 6→8`（新增 boss/body + boss/weapon 两层）、以及 `scenes/tests/level_data_check.tscn` 的 16 条 `data|*|frames 1→0` / `data|*|idle_fps 1.0→0.0`（S2 把 `prop_def.gd` 的 `frames`/`idle_fps` 默认值清零，非 checkpoint 道具本就不该有动画帧，dump 只如实打印字段）。
 > C 组运行时（2026-11-27，BUG-023..030/083/088/089，`6dfdd0e` / `a7b72a2`）与 F 批验收（`0b3c6c8` / `9b11c7a` / `df0e0b4`）让 golden 516 → **528**，三处来源：①`follow_camera` 缺省改 0（BUG-026）后 7 个场景的 `camera|room=3200x180|*` 28 键整组改名；②BUG-105 给 `checkpoint_keep` 加 `state=kept` 判别键后 2 个场景各多 3 键；③`movement_test` 的 6 个 `expect_*` 首次被判稳定。基线同时开始记录 `captured_commit` / `captured_dirty` / `captured_at`（BUG-104）：来源路径脏或快照过期即打印 `[stale]` 并 exit 2。
@@ -47,7 +47,7 @@
 
 ## 2. BUG 总表
 
-### 2.1 未修（2026-11-28 收口：0 行）
+### 2.1 未修（2026-11-28 收口：0 行；口径：BLOCKED/未验证项不计入「未修」，见 §1 首表「未验证」注与 §4 G-06 行）
 
 > 在库 BUG 全部修复：E2 `09a0b21` 关闭 BUG-042..052 剩余四项；组 7 `e381ec0` 关闭 096 / 102 / 103 / 108 / 114 / 115。
 > 逐条状态看 §2.2，详情在 §3 对应小节；新增问题按 §3.9-1 先登记再动手。

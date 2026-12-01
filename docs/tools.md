@@ -25,7 +25,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 ## 2. 脚本清单
 
-共 **41** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 16**（§2.1：其中 **9 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI 第 3 步、`compare_golden.py` 需先按 §2.4 采集日志再比对，两者的 `--self-test` 在 CI 第 4/5 步；批 2 起另 4 个流程门禁——`check_open_items.py`、`batch_exit_check.py`、`check_gate_coverage.py`、`m3_entry_check.py` 按批出口/M3 准入手跑）、**工作流 9**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 9 个自动检查）。
+共 **41** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`），分三类：**门禁与护栏 16**（§2.1：其中 **9 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 2 个是护栏——`check_doc_refs.py` 在 CI「文档引用自检」步、`compare_golden.py` 需先按 §2.4 采集日志再比对，两者的 `--self-test` 在 CI「门禁脚本自检」步；批 2 起另 4 个流程门禁——`check_open_items.py`、`batch_exit_check.py`、`check_gate_coverage.py`、`m3_entry_check.py` 按批出口/M3 准入手跑）、**工作流 9**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 9 个自动检查）。
 
 **登记规矩（由 `check_doc_refs.py` 强制）**：`tools/` 下每个脚本都必须在本文件登记；门禁类脚本（`check_*.py` / `run_checks.py` / `compare_golden.py`）还必须在 `docs/bugs.md` §9 写明**用在哪一批、寿命多久**（`永久` / `阶段:<组>` / `临时:<删除条件>`）。到期不复查或寿命已尽仍跑，按新 BUG 登记。
 
@@ -134,9 +134,11 @@ py -3.12 -m pip install -r tools/requirements.txt
 场景清单 19 个：11 个旧回归场景（从 `scenes/tests/` 取；`feel_test` 需 `--quit-after`；C 批 4 个探针、`respawn_fallback_test` 与 `data_contract_runtime_test` 不采集）+ `l1_graybox` / `test_room` / `l2_temple` / `player` / `parallax_bg` / `mossguard` / `boss` / `hello`。
 指标涵盖跳跃（`v0=320.0`、`apex frames=21 height=56.1`、`land vy=402.3`）、三段攻击（`damage=8/9/18`、`combo_window=0.20`）、L1 通关（`frames=2108 x=3132.9 goal=true respawns=0`）、道具与检查点、动画表（各层动画数）、生成器 dry-run 结果等。
 
-**② 文档引用回归** —— `tools/check_doc_refs.py`，CI 第二步（它不计入 `run_checks` 的输出行，历史记录不回改）。它拦的正是 A 组出现过的尾巴：`--fast` 删了文档还写、证据图目录改名后引用没跟、生成器改成 dry-run 后文档仍教人直接写盘。
+**② 文档引用回归** —— `tools/check_doc_refs.py`，CI「文档引用自检」步（它不计入 `run_checks` 的输出行，历史记录不回改）。它拦的正是 A 组出现过的尾巴：`--fast` 删了文档还写、证据图目录改名后引用没跟、生成器改成 dry-run 后文档仍教人直接写盘。
 
 **③ 场景覆盖完整性** —— `tools/check_coverage.py`（`run_checks.py` 自动跑的第 9 项）：目录枚举 `scenes/**/*.tscn`（**不是** git ls-files，未 tracked 的新场景同样受检），每个场景必须 ∈ golden 基线 ∪ `run_checks.py` 的运行时清单 ∪ 白名单（仅 `gut_runner.tscn`）；每个 `*_probe.tscn` 必须接进 `RUNTIME_PROBE_SCENES`。新增场景忘了接 golden / 探针 / 回归清单，这里立刻红。
+
+**④ addons/ 豁免（V-09，不做·登记）**：`compare_golden.py` 受监视前缀不含 `addons/`（vendored GUT 在 `addons/gut`），`check_coverage.py` 只扫 `scenes/**/*.tscn`——改 addons 不触发 golden `[stale]` 也不进覆盖扫描，豁免过宽；第三方 vendored 代码改动走审计不走 golden，**保持并登记，不做改判**（出处 33 §6.5 V-09 行；台账 `docs/open_items.md` V-09 行，wontfix）。
 
 ## 3. 常用命令
 
@@ -159,7 +161,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 py -3.12 tools/check_art_metrics.py --self-test          # 判据自检（7 例 fixture）
 py -3.12 tools/check_coverage.py                         # 场景覆盖完整性（run_checks 自动跑）
 
-# 文档引用自检（CI 第二步与本地同跑）
+# 文档引用自检（CI「文档引用自检」步与本地同跑）
 py -3.12 tools/check_doc_refs.py
 py -3.12 tools/check_doc_refs.py --self-test             # 判据自检（5 例 fixture）
 
@@ -193,18 +195,18 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 
 `.github/workflows/constitution.yml` 在 ubuntu + Python 3.12 上跑 10 个 step。Godot 的版本、下载 URL 与 sha256 全部写死在 workflow 顶部的 `env`（`GODOT_VERSION` / `GODOT_ZIP_URL` / `GODOT_ZIP_SHA256`），不使用 `latest`：
 
-1. `actions/checkout@v4`
-2. `actions/setup-python@v5`（3.12）
-3. `pip install -r tools/requirements.txt`
-4. `actions/cache@v4`：缓存 runner 工具目录下的 `godot-4.7.2-linux-x86_64`，key 为「版本 + sha256」，下载内容一变就换 key
-5. 安装 Godot：下载 zip（`curl -fsSL --retry 3`）→ `sha256sum -c` 复核 → 解压为缓存目录里的 `godot` 并 `chmod +x` → 写入 `$GITHUB_PATH` → 回显 `godot --version` 实际值，再断言匹配 `^(Godot Engine )?v?4\.7\.2\.stable(\.|$)`（官方 linux 构建输出形如 `4.7.2.stable.official.ed1daf0fb`，**没有** `Godot Engine v` 横幅；版本漂移即红）。sha256 取自 GitHub Releases API 的 asset digest，CI 每次下载后都重新复核
-6. `godot --headless --path . --import`：新克隆没有 `.godot/`，必须先重建全局类缓存；漏掉这步时 `addons/gut` 的 `class_name` 解析失败，GUT 会以 0 退出（假绿，0 用例）
-7. `python tools/run_checks.py --require-godot --require-verified --quiet`：运行时探针必跑，缺引擎即 FAIL（BUG-102 收口，不再出现「跳过 1 项」）
-8. GUT headless：`godot --headless --path . scenes/tests/gut_runner.tscn`（本地/CI 同入口，F3）；除退出码外断言日志含 `[gut] pass=[1-9] fail=0` 单一计数断言（`gut_cmdln` 直跑在类名未导入时会 push_error 后 exit 0 假绿，只看退出码不足以证明有测试通过，t15 F-16）
-9. `python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
-10. 门禁脚本自检 step（2026-11-29 起全量）：`python tools/check_doc_refs.py --self-test`（5 例）、`python tools/compare_golden.py --self-test`（26 例）、`python tools/check_data_contract.py --self-test`（7 例）、`python tools/check_art_metrics.py --self-test`（7 例）、`python tools/run_checks.py --self-test`（9 例）、`python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
+- checkout：`actions/checkout@v4`
+- setup-python：`actions/setup-python@v5`（3.12）
+- 安装检查依赖：`pip install -r tools/requirements.txt`
+- 缓存 Godot 4.7.2：`actions/cache@v4`：缓存 runner 工具目录下的 `godot-4.7.2-linux-x86_64`，key 为「版本 + sha256」，下载内容一变就换 key
+- 安装 Godot 4.7.2：下载 zip（`curl -fsSL --retry 3`）→ `sha256sum -c` 复核 → 解压为缓存目录里的 `godot` 并 `chmod +x` → 写入 `$GITHUB_PATH` → 回显 `godot --version` 实际值，再断言匹配 `^(Godot Engine )?v?4\.7\.2\.stable(\.|$)`（官方 linux 构建输出形如 `4.7.2.stable.official.ed1daf0fb`，**没有** `Godot Engine v` 横幅；版本漂移即红）。sha256 取自 GitHub Releases API 的 asset digest，CI 每次下载后都重新复核
+- 刷新全局脚本类缓存：`godot --headless --path . --import`：新克隆没有 `.godot/`，必须先重建全局类缓存；漏掉这步时 `addons/gut` 的 `class_name` 解析失败，GUT 会以 0 退出（假绿，0 用例）
+- 机械自检：`python tools/run_checks.py --require-godot --require-verified --quiet`：运行时探针必跑，缺引擎即 FAIL（BUG-102 收口，不再出现「跳过 1 项」）
+- GUT 单元测试：`godot --headless --path . scenes/tests/gut_runner.tscn`（本地/CI 同入口，F3）；除退出码外断言日志含 `[gut] pass=[1-9] fail=0` 单一计数断言（`gut_cmdln` 直跑在类名未导入时会 push_error 后 exit 0 假绿，只看退出码不足以证明有测试通过，t15 F-16）
+- 文档引用自检：`python tools/check_doc_refs.py --quiet`（文档引用自检；不并入 `run_checks`，其输出行数不变）
+- 门禁脚本自检：（2026-11-29 起全量）：`python tools/check_doc_refs.py --self-test`（5 例）、`python tools/compare_golden.py --self-test`（26 例）、`python tools/check_data_contract.py --self-test`（7 例）、`python tools/check_art_metrics.py --self-test`（7 例）、`python tools/run_checks.py --self-test`（9 例）、`python tools/check_constitution.py --self-test`（时间戳快照 vs 正常快照）
 
-> 真实 Actions 已于 2026-11-30 验证：首跑 run [`46419978401`](https://github.com/wadw2005/ruin-knight/actions/runs/46419978401)（`30239f5`）因第 5 步旧前缀断言误红；`fed66af` 改为可选前缀后，run [`46422790091`](https://github.com/wadw2005/ruin-knight/actions/runs/46422790091) 的 10 个 run step 全 success（日志下载需认证，结论取自 Actions API）。
+> 真实 Actions 已于 2026-11-30 验证：首跑 run [`46419978401`](https://github.com/wadw2005/ruin-knight/actions/runs/46419978401)（`30239f5`）因「安装 Godot 4.7.2」步骤旧前缀断言误红；`fed66af` 改为可选前缀后，run [`46422790091`](https://github.com/wadw2005/ruin-knight/actions/runs/46422790091) 的 10 个 run step 全 success（日志下载需认证，结论取自 Actions API）。
 
 静态检查与本地同口径，避免「本机过、CI 不过」。运行时探针与 GUT 自 2026-11-30 起在 CI 真跑（见 `docs/bugs.md` 的 BUG-102），`--skip-runtime` 只用于没装引擎的本地环境、不用于 CI。2026-11-15 之前 CI 跑的是
 `--fast`（跳过度量），附录 B 的阈值在 CI 里从未执行过——这是 B-05。

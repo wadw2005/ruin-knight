@@ -66,12 +66,16 @@
 | G-02 | open | M4/M5 | repair-tech | 2026-12-01 | M4/M5 计划落地前 | 33 §6.4；bugs.md G-02 行 | L2 可玩性（M3 验收不得含） |
 | G-05 | open | M5 | repair-tech | 2026-12-01 | M5 计划落地前 | 33 §6.4；bugs.md G-05 行 | 音频（M3 验收不得含音效） |
 | D-11 | open | 批 3（提案） | repair-tech | 2026-12-01 | 未定（WARN 三轮误报清零后由监管窗口决定） | 33 §6.4、§9.1 批 3 行 | check_doc_consistency 进 CI 的提案 |
-| V-01 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-01 行 | 新增指标/新场景静默 exit 0 假绿（实锤） |
-| V-03 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-03 行 | 日志无 provenance＋--write 可洗回归（实锤） |
-| V-05 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-05 行 | autoload/ 不进宪法扫描，违规脚本静默漏检 |
-| V-07 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-07 行 | 无场景覆盖完整性检查，新场景漏登记不报缺 |
-| V-11 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-11 行 | SKIP/BLOCKED exit 0，未验证行假绿（绿≠验证过；t15 F-02 口径：未登记 BLOCKED 的未验证行>0 → exit 1） |
-| V-08 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-08 行 | --allow-stale 仅人读标记（low）；UNRELIABLE_RESULT 前缀 grep 红绿对＋CI 禁用 |
+| V-01 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-01 行；S-12 批 1.5 A 类＝out/audit-2026-12-01/batch-1-audit.md | 新增指标/新场景静默 exit 0 假绿（实锤） |
+| V-03 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-03 行；S-12 批 1.5 B/C 类＝out/audit-2026-12-01/batch-1-audit.md | 日志无 provenance＋--write 可洗回归（实锤） |
+| V-05 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-05 行；S-12 批 1.5 H 类＝out/audit-2026-12-01/batch-1-audit.md | autoload/ 不进宪法扫描，违规脚本静默漏检 |
+| V-07 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-07 行；S-12 批 1.5 E 类＝out/audit-2026-12-01/batch-1-audit.md | 无场景覆盖完整性检查，新场景漏登记不报缺 |
+| V-11 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-11 行；S-12 批 1.5 F 类＝out/audit-2026-12-01/batch-1-audit.md | SKIP/BLOCKED exit 0，未验证行假绿（绿≠验证过；t15 F-02 口径：未登记 BLOCKED 的未验证行>0 → exit 1） |
+| V-08 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-08 行；S-12 批 1.5 B/H 类＝out/audit-2026-12-01/batch-1-audit.md | --allow-stale 仅人读标记（low）；UNRELIABLE_RESULT 前缀 grep 红绿对＋CI 禁用 |
 | V-09 | wontfix | 批 3（登记） | 验证轨 | 2026-12-01 | 批 3 出口前 | 33 §5.6 V-09 行、§6.5 V-09 行；tools.md §2.4（批 3 落地） | addons//tests/gut 豁免过宽（medium-low）；第三方 vendored，保持并登记，不做改判 |
-| V-10 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-10 行 | 本地/CI GUT 入口分叉（low）；CI 改 godot --headless gut_runner.tscn＋断言同步 |
-| V-12 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-12 行 | 运行时场景清单硬编码（medium-low）；单向包含断言红绿对 |
+| V-10 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-10 行；S-12 批 1.5 G 类＝out/audit-2026-12-01/batch-1-audit.md | 本地/CI GUT 入口分叉（low）；CI 改 godot --headless gut_runner.tscn＋断言同步 |
+| V-12 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-12 行；S-12 批 1.5 E 类＝out/audit-2026-12-01/batch-1-audit.md | 运行时场景清单硬编码（medium-low）；单向包含断言红绿对 |
+| S12-P0 | open | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P0；ledger S-12 指针行 | CI GUT step :71 grep `[gut] fail=0` 永不匹配 runner 输出 `[gut] pass=1 fail=0` → CI 恒红；回批 1 修复（契约见报告 §9） |
+| S12-P2a | open | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P2a；ledger S-12 指针行 | CI run_checks 未挂 --require-verified → V-11 在 CI 不生效；回批 1 修复（契约见报告 §9） |
+| S12-P2b | open | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P2b；ledger S-12 指针行 | run_checks.py:291 令牌子串匹配假绿（登记 M10 时「M100」误命中，F-5 实证）；回批 1 修复（契约见报告 §9） |
+| S12-P3 | open | 批 3 | impl-docs | 2026-12-02 | 批 3 出口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P3；ledger S-12 指针行；t44 O-2 | workflow:73 注释「8 项静态…9 行」陈旧（现 9 静态＋probes＝10 行） |

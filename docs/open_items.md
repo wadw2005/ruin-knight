@@ -53,10 +53,8 @@
 | A1 | open | M3 | repair-tech＋impl-docs | 2026-12-01 | M3 出口前 | ledger §3 A1 裁定行 | 方案甲最小敌人桩 5 子项（无 AI 状态机）；数值全部来自 data/enemies/mossguard_stats.tres（max_hp=40、sweep_damage=18、sweep_windup=0.55、shockwave_damage=20、stone_damage=12、hurtbox、parryable）；脚本禁硬编码；覆盖 G-01；M4 苔甲卫 AI 复用同一 .tres |
 | 480/539 | open | 批 1/批 5 | repair-tech＋用户 | 2026-12-01 | 批 5 出口前 | ledger §3 480/539 裁定行 | 双口径：CI 基线 480 键（批 1 落地）、本地 539、art_full 59 只本地窗口采集、差异清单入档；批 5 完成 golden-lite 与 480 键相等 |
 | CAND-1-01 | open | 批 0/M3（收口）/M6 | impl-process＋Captain | 2026-12-01 | M6 导出前 | ledger §3 CAND-1-01 裁定行、§5 CAND-1-01 行 | A6 接受风险＋C3 登记义务＋V-05 豁免注释；S1：M3 内新增桥命令必须登记（批 0 基线清单、M3 收口断言）；监听非 127.0.0.1 或导出含桥即回滚；裁定已闭合（ledger §5 CAND-1-01 行＝已闭合）；本行跟踪残留义务（C3 登记义务至 M6 导出前） |
-| V-02 | open | 批 5 | repair-tech＋用户 | 2026-12-01 | 批 5 出口前 | 33 §6.3（可带入 M3） | CI golden-lite＋CI 基线 480 键（含登记）；判据＝CI golden step success＋480 键与本地逐键相等（用户授权 workflow）；口径见 480/539 行；用户拒绝 480/539 时：V-02 降级＝本地 stamp＋人工签收（33 §6.4 第 5 条） |
-| V-04 | open | 批 5 | repair-tech | 2026-12-01 | 批 5 出口前 | 33 §6.3 | 补指标：golden 每场景至少 2 个 test 类指标＋compare 0 diff |
-| V-06 | open | 批 5 | repair-tech | 2026-12-01 | 批 5 出口前 | 33 §6.3 | N1 映射：GUT 至少 10 例（pass≥10、fail=0）＋CI 断言收紧（RK-030 本身） |
-| H-06 | open | 批 5（M3 头 3 天） | repair-tech | 2026-12-01 | M3 出口前 | 33 §10.2 H-06 行 | 60FPS 窗口实测＝M3 出口判据（不在窗口关闭签字集）：fps_min≥56 且 fps_avg≥59.5；样本数、帧数、采集 HEAD 一并记录；未完成按已登记缺项带入 M3 收口清单（用户批准） |
+
+| H-06 | open | 批 5（M3 头 3 天） | repair-tech | 2026-12-01 | M3 出口前 | 33 §10.2 H-06 行 | 60FPS 窗口实测＝M3 出口判据（不在窗口关闭签字集）：fps_min≥56 且 fps_avg≥59.5；样本数、帧数、采集 HEAD 一并记录；未完成按已登记缺项带入 M3 收口清单（用户批准）；实测结果：out/exec-m1m2-fix/h06-60fps.md（2026-12-03 两轮各 33 采样，fps_min=60、fps_avg=60.0、PASS），正式判据留 M3 出口复核 |
 | S2 | open | 批 0/M3（收口） | impl-docs＋用户 | 2026-12-01 | M3 收口（B7） | 33 §5.7 S2 行 | M3 玩法提交会把 golden 打 stale：B7 四条（期间容忍 stale、--allow-stale 只许排查、收口重采授权点、重采后 new_metrics=0 复跑）；批 0 把策略写进 M3 计划 |
 | G-03 | open | M3/M4 之后 | repair-tech | 2026-12-01 | M3 出口前（范围声明） | 33 §6.3；bugs.md G-03 行 | FPS 范围声明＝M3 计划内容；全关卡 FPS 补测＝M4 之后 |
 | N2 | open | M3 | repair-tech | 2026-12-01 | M3 出口前 | 33 §5.7 N 映射行 | RK-024/RK-026/RK-028 战斗项（M3 工作本身，随 M3 计划） |
@@ -70,9 +68,9 @@
 | O-2 | open | 批 4（可带入 M3） | impl-process | 2026-12-02 | M3 准入预检前 | S-12 批 4 第二轮 O-2（out/audit-2026-12-01/batch-4-audit.md §9） | check_open_items J4 按 risk 文本判 P 级：P 级只写在 ID 列时判据不可见（审计建议 P 级项在 risk 列显式标注；本行登记，P3） |
 | O-3 | open | 批 4（可带入 M3） | repair-tech | 2026-12-02 | 下次 --write 前 | S-12 批 4 第二轮 O-3（out/audit-2026-12-01/batch-4-audit.md §9） | compare_golden --write 二次执行会覆盖 previous_captured_commit（t62 已手工改回、入库值复核正确）；下次 --write 前修复（本行登记，P3） |
 
-#### 4.1 已闭合清单（2026-12-02 批 4 收口，证据化归档）
+#### 4.1 已闭合清单（2026-12-02 批 4 收口＋2026-12-03 M3 前置收口，证据化归档）
 
-以下 12 行原为 §4 未处置行：修复均已落地并经 S-12 批 4 第二轮（非作者轨）复验，按 Captain 批 4 收口裁定闭合归档（状态=closed，§1 五状态之一）。本组为审计发现修复项、未转正 BUG 编号，依 MF-04 转正双向约定（closed 行须带 BUG 编号）置于主表之外；逐行证据见 out/exec-m1m2-fix/b4-t67-handoff.md。
+以下 15 行原为 §4 未处置行：修复均已落地并经非作者轨复验（批 4 收口 12 行：S-12 批 4 第二轮；2026-12-03 M3 前置收口 3 行：V-02/V-04/V-06，CI run 46901372176 与批 5 重采证据），按 Captain 收口裁定闭合归档（状态=closed，§1 五状态之一）。本组为审计发现修复项、未转正 BUG 编号，依 MF-04 转正双向约定（closed 行须带 BUG 编号）置于主表之外；逐行证据见 out/exec-m1m2-fix/b4-t67-handoff.md。
 
 | ID | 状态 | batch | owner | opened_at | deadline | audit_link | risk |
 |---|---|---|---|---|---|---|---|
@@ -88,3 +86,6 @@
 | S12-P2a | closed | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计 §9 S12-P2a；ledger S-12 指针行 | CI run_checks 未挂 --require-verified → V-11 在 CI 不生效。已闭合（2026-12-02）；证据：commit 8871302（workflow 挂 --require-verified）＋S-12 批 4 第二轮行级复验 exit 0 |
 | S12-P2b | closed | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计 §9 S12-P2b；ledger S-12 指针行 | run_checks.py 令牌子串匹配假绿（登记 M10 时「M100」误命中，F-5 实证）。已闭合（2026-12-02）；证据：commit 8871302（tools/run_checks.py 边界匹配）＋self-test 9/9 exit 0（含 M100 前缀碰撞用例）＋worktree M100 注入 exit 1 |
 | S12-P3 | closed | 批 3 | impl-docs | 2026-12-02 | 批 3 出口前 | S-12 批 1.5 审计 §9 S12-P3；ledger S-12 指针行；t44 O-2 | workflow 注释「8 项静态…9 行」陈旧。已闭合（2026-12-02）；证据：commit 54998a6（workflow 注释更新）＋S-12 批 4 第二轮行级复验 |
+| V-02 | closed | 批 5 | repair-tech＋用户 | 2026-12-01 | 批 5 出口前 | 33 §6.3 V-02 行；S-12 批 4 第二轮 | CI golden-lite＋CI 基线 500 键与本地 559 逐键相等（CI=本地−art_full 59）。已闭合（2026-12-03）；证据：commit f75f90e（CI run 46901372176 golden step success；check_ci_baseline 559/500/59 exit 0） |
+| V-04 | closed | 批 5 | repair-tech | 2026-12-01 | 批 5 出口前 | 33 §6.3 V-04 行；S-12 批 4 第二轮 | 补指标：每场景至少 2 个 test 类指标＋compare 0 diff。已闭合（2026-12-03）；证据：commit 8330764（19 场景/559 指标、每场景≥2；compare --json checked=559、diffs=[]、new_metrics=0） |
+| V-06 | closed | 批 5 | repair-tech | 2026-12-01 | 批 5 出口前 | 33 §6.3 V-06 行；S-12 批 4 第二轮 | GUT 至少 10 例＋CI 断言收紧。已闭合（2026-12-03）；证据：commit ae48ec9（GUT 35 例 pass≥10 fail=0；workflow GUT 断言 pass=[1-9][0-9]+） |

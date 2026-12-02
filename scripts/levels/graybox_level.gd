@@ -200,12 +200,12 @@ func _checkpoint_total() -> int:
 ## hole 是物理语义（不建碰撞），kind 只是材质/形状；两者正交（BUG-100）。
 func _build_segments() -> void:
 	for seg: LevelSegmentRes in layout.segments:
-		_add_segment(seg.rect.position, seg.rect.size, seg.kind, seg.hole)
+		_add_segment(seg.rect.position, seg.rect.size, seg.kind, seg.hole, seg.one_way)
 
 
 ## 单段地形：碰撞盒 + 视觉（换皮时瓦片平铺，未换皮时纯色块）。
 ## hole = true 的段不建碰撞、也不换皮，只画一块深色竖井（掉下去由 fall_limit 判重生）。
-func _add_segment(top_left: Vector2, size: Vector2, kind: String, hole: bool) -> void:
+func _add_segment(top_left: Vector2, size: Vector2, kind: String, hole: bool, one_way: bool) -> void:
 	var x: float = top_left.x
 	var y: float = top_left.y
 	var w: float = size.x
@@ -220,6 +220,12 @@ func _add_segment(top_left: Vector2, size: Vector2, kind: String, hole: bool) ->
 	var shape_node: CollisionShape2D = CollisionShape2D.new()
 	var rect: RectangleShape2D = RectangleShape2D.new()
 	rect.size = Vector2(w, h)
+	if one_way:
+		## 单向平台：layer 8（128）、顶 4px 单向条——从上方可站、下方可上跳穿过、下+跳可穿下。
+		body.collision_layer = 128
+		body.position = Vector2(x + w * 0.5, y + 2.0)
+		rect.size = Vector2(w, 4.0)
+		shape_node.one_way_collision = true
 	shape_node.shape = rect
 	body.add_child(shape_node)
 	body.add_child(_segment_visual(w, h, kind))

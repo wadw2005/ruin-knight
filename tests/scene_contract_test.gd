@@ -11,7 +11,7 @@ func _ready() -> void:
 	_check("RK001_stretch", str(ProjectSettings.get_setting("display/window/stretch/mode")) == "canvas_items" and str(ProjectSettings.get_setting("display/window/stretch/scale_mode")) == "integer", "stretch")
 	_check("RK001_filter", int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")) == 0, "nearest")
 
-	var actions: Array[String] = ["move_left", "move_right", "jump", "attack", "block", "pause"]
+	var actions: Array[String] = ["move_left", "move_right", "move_down", "jump", "attack", "block", "pause"]
 	var all_mapped: bool = true
 	var joypad_count: int = 0
 	for action: String in actions:
@@ -28,7 +28,7 @@ func _ready() -> void:
 			all_mapped = false
 	_check("RK002_actions", all_mapped and joypad_count >= 6, "actions=%d joypad=%d" % [actions.size(), joypad_count])
 
-	var layers: Array[String] = ["world", "player", "player_attack", "enemy", "enemy_attack", "projectile", "trigger"]
+	var layers: Array[String] = ["world", "player", "player_attack", "enemy", "enemy_attack", "projectile", "trigger", "one_way"]
 	var layer_ok: bool = true
 	for i: int in range(layers.size()):
 		var value: String = str(ProjectSettings.get_setting("layer_names/2d_physics/layer_%d" % (i + 1)))
@@ -49,7 +49,7 @@ func _ready() -> void:
 	var collision_bottom: float = shape_node.position.y + rect.size.y * 0.5
 	_check("RK003_collision", rect.size == Vector2(8.0, 14.0) and absf(collision_bottom) <= 0.01, "size=%s bottom=%.2f" % [str(rect.size), collision_bottom])
 	_check("RK003_body", body_rect.size == Vector2(16.0, 24.0) and absf(body_rect.end.y) <= 0.01, "body=%s" % str(body_rect))
-	_check("RK003_layers", player.collision_layer == 2 and player.collision_mask == 1, "layer=%d mask=%d" % [player.collision_layer, player.collision_mask])
+	_check("RK003_layers", player.collision_layer == 2 and player.collision_mask == 129, "layer=%d mask=%d" % [player.collision_layer, player.collision_mask])
 
 	print("[test] contract result fails=%d" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)

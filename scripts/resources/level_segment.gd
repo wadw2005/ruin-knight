@@ -16,3 +16,7 @@ extends Resource
 ## 默认 false = 实心（旧行为）。本字段不标 @required——false 本身就是合法取值（BUG-101 后，
 ## 只有行首 ## @required 才算标记，这句话里的 @required 不会把它变成必填）。
 @export var hole: bool = false
+## 单向平台：true 时建 one_way 碰撞条（layer 8、顶 4px）——从上方可站、下方可上跳穿过、
+## 按住下 + 跳可穿下。与 kind 正交（BUG-100）：kind 只决定视觉材质，one_way 只决定碰撞形态。
+## 默认 false = 实心（旧行为）。本字段不标 @required——false 本身就是合法取值。
+@export var one_way: bool = false

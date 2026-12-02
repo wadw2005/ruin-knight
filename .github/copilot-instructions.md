@@ -10,8 +10,8 @@
 
 ## 3. 项目概况
 
-- 320×180 · 瓦片 16×16 · 6 个输入动作 · 7 个碰撞层（world / player / player_attack / enemy / enemy_attack / projectile / trigger，见 GDD §2.7）
-- 输入动作：move_left / move_right / jump / attack / block / pause
+- 320×180 · 瓦片 16×16 · 7 个输入动作 · 8 个碰撞层（world / player / player_attack / enemy / enemy_attack / projectile / trigger / one_way，见 GDD §2.7）
+- 输入动作：move_left / move_right / move_down / jump / attack / block / pause
 
 ## 4. 目录约定
 

@@ -66,7 +66,7 @@ use context7 查 Godot 4.5 的 <接口>；查不到就说「不确定」，禁�
 
 **GIVEN 前提 → WHEN 触发（动作名）→ THEN 可观测结果**
 
-- 动作名必须是项目里真实存在的输入动作：`move_left` / `move_right` / `jump` / `attack` / `block` / `pause`。
+- 动作名必须是项目里真实存在的输入动作：`move_left` / `move_right` / `move_down` / `jump` / `attack` / `block` / `pause`。
 - 结果必须可观测：数值 + 容差 + 一行日志（`[模块] 事件 key=value`）。
 - 反例要有：写成「【不该发生】……」的场景，才算真验收。
 
@@ -109,7 +109,7 @@ instantiate() | randf_range() | TileMapLayer | Parallax2D
 ## 8. 项目常量（粘贴用）
 
 ```text
-分辨率 320×180 · 瓦片 16×16 · 物理 60 Hz · 6 个输入动作 · 7 个碰撞层
+分辨率 320×180 · 瓦片 16×16 · 物理 60 Hz · 7 个输入动作 · 8 个碰撞层
 目录 snake_case：scenes / scripts / assets / data / tests / docs
 GDScript：全部类型标注 · @export 注释单位 · 日志 [模块] 事件 key=value
 ```

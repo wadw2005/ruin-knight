@@ -40,7 +40,7 @@
 | 编号 | 任务 | 优先级 | 里程碑 | 课次 | 验收标准 |
 |---|---|---|---|---|---|
 | RK-001 | 工程基线：320×180 / 1280×720 / `canvas_items` + 整数缩放 / 纹理 Nearest | P0 | M1 | 05 | 四项写进 `project.godot`；截图 320×180；4× 下无 3px 混排；改前已关编辑器 |
-| RK-002 | 输入映射 6 动作（键鼠+手柄）与 7 个碰撞层命名 | P0 | M1 | 05 | Input Map 6 项均可触发；`layer_names` 7 行（world/player/player_attack/enemy/enemy_attack/projectile/trigger，见 GDD §2.7）；玩家物理移动只与 world 碰（受击检测另计） |
+| RK-002 | 输入映射 7 动作（键鼠+手柄）与 8 个碰撞层命名 | P0 | M1 | 05 | Input Map 7 项均可触发；`layer_names` 8 行（world/player/player_attack/enemy/enemy_attack/projectile/trigger/one_way，见 GDD §2.7）；玩家物理移动与 world 及 one_way 碰（受击检测另计） |
 | RK-003 | 玩家骨架：CharacterBody2D + 16×24 色块 + 8×14 碰撞盒 + `offset.y=+16`（旧值，符号已作废：脚底锚点应为 `-16`，见 `docs/style-bible.md` §1.2 规则 1.20） | P0 | M1 | 05 | 碰撞盒 8×14；身体可见框 16×24；脚底贴瓦片 |
 | RK-004 | 地面移动：90 px/s、加速度 900、摩擦 1200 | P0 | M1 | 05 | S01/S02 通过；`[player] accel_to_max speed=90.0` |
 | RK-005 | 跳跃曲线：v0=320、g_up=914.29、g_down=1462.86 | P0 | M1 | 05 | S03–S05 通过；`apex frames=21`、高度 56±3；`land vy≈405` |
@@ -159,12 +159,12 @@
 |---|---|---|---|---|---|
 | RK-050 | 导出链路冒烟（只验 exe 能起来，不写内容） | P0 | M6 | 06（提前） | 导出 exe 双击后空场景 5 秒内启动、无残留控制台窗口；坑记入第 10 节 |
 | RK-051 | Windows 独立包导出 | P0 | M6 | 13 | 3 台机器（含 1 台无 Godot）解压双击即进主菜单并通 L1；默认 1280×720 整数缩放不糊；Alt+Enter 全屏往返正常 |
-| RK-052 | Web 版导出（发链接即玩） | P1 | M6 | 13 | Chrome/Edge 内像素清晰、6 动作正常、Boss 战 60 FPS；体积 ≤ 30 MB |
+| RK-052 | Web 版导出（发链接即玩） | P1 | M6 | 13 | Chrome/Edge 内像素清晰、7 动作正常、Boss 战 60 FPS；体积 ≤ 30 MB |
 | RK-053 | 首次引导 + 版本号 + 暂停菜单 | P0 | M6 | 13 | 主菜单显示版本号；L1 开场按键提示可立即跳过；暂停菜单含继续/重新开始本关/返回主菜单 |
 | RK-054 | 交付包结构 + README + credits | P0 | M6 | 13 | zip 根目录含 exe、README.txt（运行环境/操作/已知问题）、credits.txt（由 docs/credits.md 生成）；主菜单可进 credits；Endesga 32 与全部音效来源逐条列明；`check_constitution.py` 退出 0 |
 | RK-055 | 数值微调：击杀 2–4 刀、单关承受 ≤75% | P1 | M6 | 13 | 3 次完整试玩数据；无「必须无伤」的关卡 |
 | RK-056 | 稳定性与兼容性 | P0 | M6 | 13 | 连续通关 3 次无崩溃/卡死/ERROR；Alt+Tab、最小化切回不丢输入；30 分钟内存不持续增长 |
-| RK-057 | 手柄全流程可通（6 动作映射） | P1 | M6 | 13（课外） | 手柄通关 L1+L2+Boss；插拔热切换不崩；无键位冲突 |
+| RK-057 | 手柄全流程可通（7 动作映射） | P1 | M6 | 13（课外） | 手柄通关 L1+L2+Boss；插拔热切换不崩；无键位冲突 |
 
 **M6 退出标准**：发给 1 位不懂 Godot 的人 → 解压双击即玩，全程无需安装、无需联网、无需命令行；主菜单可见版本号、credits 可查；连续 3 局不崩。**明确不要求**：商店上架、支付、版号/ESRB、多语言、macOS/Linux 包。
 

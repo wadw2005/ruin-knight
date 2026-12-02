@@ -6,7 +6,7 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const TUNING_PATH: String = "res://data/player_tuning.tres"
 const JUMP_TIMES: int = 5
 const TOLERANCE: float = 3.0
-const ACTIONS: Array[String] = ["move_left", "move_right", "jump", "attack", "block", "pause"]
+const ACTIONS: Array[String] = ["move_left", "move_right", "move_down", "jump", "attack", "block", "pause"]
 
 var _player: CharacterBody2D
 var _world: Node2D

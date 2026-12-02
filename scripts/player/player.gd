@@ -25,6 +25,7 @@ const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
 ## 本脚本只决定"播哪个动画"，不保存任何帧数/帧率数值。
 @onready var _body_sprite: AnimatedSprite2D = $Sprite
 @onready var _weapon_sprite: AnimatedSprite2D = $WeaponSprite
+@onready var _drop_probe: RayCast2D = $DropProbe
 
 ## 供自动化验收读取的最近一次观测值。
 var last_jump_kind: String = ""
@@ -49,6 +50,7 @@ var _jump_frames: int = 0
 var _jump_start_x: float = 0.0
 var _jump_start_y: float = 0.0
 var _was_on_floor: bool = true
+var _dropping: bool = false
 var _sliding: bool = false
 var _slide_start_x: float = 0.0
 var _accel_logged: bool = false
@@ -304,6 +306,9 @@ func _handle_jump_input(grounded: bool) -> void:
 		if Input.is_action_just_pressed("jump"):
 			print("[player] state event=locked state=%s" % _combat_state)
 		return
+	if grounded and Input.is_action_just_pressed("jump") and Input.is_action_pressed("move_down") and _drop_probe.is_colliding():
+		_start_drop()
+		return
 	if Input.is_action_just_pressed("jump"):
 		if _jump_used and not grounded:
 			last_denied_reason = "airborne"
@@ -331,6 +336,13 @@ func _handle_jump_input(grounded: bool) -> void:
 		last_buffered_elapsed = elapsed
 		print("[player] jump_buffered elapsed=%.3f" % elapsed)
 		_buffer_timer = 0.0
+
+
+## 下 + 跳：从单向平台穿下。清 one_way 碰撞位（layer 8），落地后由 _post_move 恢复。
+func _start_drop() -> void:
+	set_collision_mask_value(8, false)
+	_dropping = true
+	print("[player] drop_through state=start")
 
 
 func _do_jump(kind: String) -> void:
@@ -375,6 +387,10 @@ func _post_move(pre_move_vy: float) -> void:
 			print("[player] apex frames=%d height=%.1f" % [last_apex_frames, last_apex_height])
 
 	var grounded_now: bool = is_on_floor()
+	if _dropping and grounded_now:
+		set_collision_mask_value(8, true)
+		_dropping = false
+		print("[player] drop_through state=end")
 	if grounded_now and not _was_on_floor:
 		last_land_vy = absf(pre_move_vy)
 		last_land_dx = global_position.x - _jump_start_x

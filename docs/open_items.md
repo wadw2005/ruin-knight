@@ -60,7 +60,7 @@
 | S2 | open | 批 0/M3（收口） | impl-docs＋用户 | 2026-12-01 | M3 收口（B7） | 33 §5.7 S2 行 | M3 玩法提交会把 golden 打 stale：B7 四条（期间容忍 stale、--allow-stale 只许排查、收口重采授权点、重采后 new_metrics=0 复跑）；批 0 把策略写进 M3 计划 |
 | G-03 | open | M3/M4 之后 | repair-tech | 2026-12-01 | M3 出口前（范围声明） | 33 §6.3；bugs.md G-03 行 | FPS 范围声明＝M3 计划内容；全关卡 FPS 补测＝M4 之后 |
 | N2 | open | M3 | repair-tech | 2026-12-01 | M3 出口前 | 33 §5.7 N 映射行 | RK-024/RK-026/RK-028 战斗项（M3 工作本身，随 M3 计划） |
-| G-08b | open | 批 5（裁定书）/M4（落地） | repair-tech | 2026-12-01 | M4 开工前 | 33 §6.4 G-08b 行、§5.7 N7 映射行、§9.2 A9 行 | feel_test.gd 布局/表现常量数据化落地（N7）；本窗口只出归属裁定书（t10 附录，Captain＋用户签字），不阻塞 M3 |
+| G-08b | open | 批 5（裁定书）/M4（落地） | repair-tech | 2026-12-01 | M4 开工前 | 33 §6.4 G-08b 行、§5.7 N7 映射行、§9.2 A9 行；裁定书=out/exec-m1m2-fix/g08b-decision.md | feel_test.gd 布局/表现常量数据化落地（N7）；本窗口只出归属裁定书（t10 附录，Captain＋用户签字），不阻塞 M3 |
 | D-14 | open | 批 5 | impl-docs | 2026-12-01 | M4 开工前 | 33 §6.4、§9.1 批 5 行 | HUD 配方移植 |
 | C6 | open | M6 | impl-process | 2026-12-01 | M6 计划落地前 | 33 §6.4；ledger §3 U-03 裁定行 | export 落地（U-03 残留义务的落点）；导出包必须排除桥 |
 | G-02 | open | M4/M5 | repair-tech | 2026-12-01 | M4/M5 计划落地前 | 33 §6.4；bugs.md G-02 行 | L2 可玩性（M3 验收不得含） |

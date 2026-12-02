@@ -1,0 +1,106 @@
+extends GutTest
+## 批 5 GUT 数据契约断言（t72，33 §7.9②）：
+## ①A1 敌人桩数值单一真源声明（data/enemies/mossguard_stats.tres，M3 交付前为合同级断言）
+## ②玩家 tuning 关键值来自 data/player_tuning.tres（missing_fields + 值断言 + 弹反窗口合同声明）
+## ③anim_table 结构有效（条目数下限 + 全量坏条目扫描）
+## ④golden 基线元数据（captured_commit/captured_at/scenes=19/art_full）
+## ⑤gut_runner [gut] 计数行格式（fail>0 或 0 用例判退）。
+## 断言必须跟随数据：本文件是合同守护者，期望值来自 tracked 文档声明；
+## 游戏脚本（scripts/）零硬编码由 tools/check_data_contract.py 把关，不在本文件职责内。
+
+const DOC_OPEN_ITEMS: String = "res://docs/open_items.md"
+const DOC_BACKLOG: String = "res://docs/backlog.md"
+const PLAYER_TUNING: String = "res://data/player_tuning.tres"
+const ANIM_TABLE: String = "res://data/anim_table.tres"
+const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
+const GOLDEN_JSON: String = "res://tests/golden/scene_metrics.json"
+const GUT_RUNNER: String = "res://tests/gut_runner.gd"
+
+## 在 tracked 文档里找含 marker 的表格行（begins_with("| ")）。
+func _table_row_line(doc_path: String, marker: String) -> String:
+	assert_true(FileAccess.file_exists(doc_path), "%s 存在" % doc_path)
+	var text: String = FileAccess.get_file_as_string(doc_path)
+	for line: String in text.split("\n"):
+		if line.begins_with("| ") and marker in line:
+			return line
+	return ""
+
+## ①A1 合同行声明敌人桩数据源路径与五个数值（测试即合同守护者，期望值=合同值）。
+func test_mossguard_stats_contract_declared() -> void:
+	var row: String = _table_row_line(DOC_OPEN_ITEMS, "A1")
+	assert_ne(row, "", "open_items 存在 A1 行")
+	assert_true("data/enemies/mossguard_stats.tres" in row, "A1 行声明敌人桩数值单一真源路径")
+	var rx: RegEx = RegEx.create_from_string("([a-z_]+)=(\\d+(?:\\.\\d+)?)")
+	var found: Dictionary = {}
+	for m: RegExMatch in rx.search_all(row):
+		found[m.get_string(1)] = float(m.get_string(2))
+	assert_eq(found.get("max_hp"), 40.0, "max_hp 合同值 40")
+	assert_eq(found.get("sweep_damage"), 18.0, "sweep_damage 合同值 18")
+	assert_eq(found.get("sweep_windup"), 0.55, "sweep_windup 合同值 0.55")
+	assert_eq(found.get("shockwave_damage"), 20.0, "shockwave_damage 合同值 20")
+	assert_eq(found.get("stone_damage"), 12.0, "stone_damage 合同值 12")
+
+## ①哨兵（探针先红）：tres 尚未交付（M3 首个实现批次，owner=repair-tech）。
+## M3 交付后此断言必红，强制 M3 批次把上方合同断言升级为 load() 值等价断言。
+func test_mossguard_stats_absent_until_m3() -> void:
+	assert_false(ResourceLoader.exists(MOSSGUARD_STATS), "敌人桩数据尚未交付（M3 交付后本断言升级为值等价）")
+
+## ②玩家 tuning 数据完整：tres 可加载且 missing_fields() 为空（14 字段全非零）。
+func test_player_tuning_loads_complete() -> void:
+	assert_true(ResourceLoader.exists(PLAYER_TUNING), "player_tuning.tres 存在")
+	var tuning = load(PLAYER_TUNING)
+	assert_not_null(tuning, "player_tuning 可加载")
+	var missing: PackedStringArray = tuning.missing_fields()
+	assert_eq(missing.size(), 0, "14 字段全非零，缺字段：" + str(missing))
+
+## ②玩家 tuning 关键值跟随数据（期望值=docs/specs/player-movement.md 规格值，脚本零硬编码）。
+func test_player_tuning_values_follow_data() -> void:
+	var tuning = load(PLAYER_TUNING)
+	assert_not_null(tuning, "player_tuning 可加载")
+	assert_eq(tuning.max_speed, 90.0, "max_speed 数据值 90 px/s")
+	assert_eq(tuning.jump_height, 56.0, "jump_height 数据值 56 px")
+	assert_eq(tuning.time_to_apex, 0.35, "time_to_apex 数据值 0.35 s")
+	assert_eq(tuning.coyote_time, 0.1, "coyote_time 数据值 0.1 s")
+	assert_almost_eq(tuning.get_jump_velocity(), 320.0, 0.001, "起跳初速度=2×56/0.35=320（推导自数据）")
+
+## ②弹反窗口合同声明（RK-028：窗口 0.15；尚无 data 落点，RK-028 实现批须补进 data 并扩断言）。
+func test_parry_window_contract_declared() -> void:
+	var row: String = _table_row_line(DOC_BACKLOG, "RK-028")
+	assert_ne(row, "", "backlog 存在 RK-028 行")
+	assert_true("窗口 0.15" in row, "RK-028 声明弹反窗口 0.15 s")
+
+## ③anim_table 结构有效：条目数下限（当前 57）+ 全量坏条目扫描（state 空/frames<1/fps<=0）。
+func test_anim_table_structure_valid() -> void:
+	assert_true(ResourceLoader.exists(ANIM_TABLE), "anim_table.tres 存在")
+	var table = load(ANIM_TABLE)
+	assert_not_null(table, "anim_table 可加载")
+	var entries: Array = table.entries
+	assert_true(entries.size() >= 50, "条目数下限 50（当前 %d）" % entries.size())
+	var bad: int = 0
+	for e in entries:
+		if e.state.is_empty() or e.frames < 1 or e.fps <= 0.0:
+			bad += 1
+	assert_eq(bad, 0, "坏条目数（state 空/frames<1/fps<=0）为 0")
+
+## ④golden 基线元数据（tests/golden/scene_metrics.json）。
+func test_golden_baseline_metadata() -> void:
+	assert_true(FileAccess.file_exists(GOLDEN_JSON), "scene_metrics.json 存在")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GOLDEN_JSON))
+	assert_not_null(parsed, "golden json 可解析")
+	assert_ne(str(parsed.get("captured_commit", "")), "", "captured_commit 非空")
+	assert_ne(str(parsed.get("captured_at", "")), "", "captured_at 非空")
+	var scenes: Dictionary = parsed.get("scenes", {})
+	assert_eq(scenes.size(), 19, "golden 场景数 = 19")
+	var art_full_hits: int = 0
+	for key: String in scenes.keys():
+		if key.ends_with("/art_full_test.tscn"):
+			art_full_hits += 1
+	assert_eq(art_full_hits, 1, "golden 含 art_full 窗口采集场景（art_full_test.tscn）")
+
+## ⑤gut_runner [gut] 计数行格式与判退逻辑。
+func test_gut_runner_count_line_format() -> void:
+	assert_true(FileAccess.file_exists(GUT_RUNNER), "gut_runner.gd 存在")
+	var text: String = FileAccess.get_file_as_string(GUT_RUNNER)
+	assert_true("[gut] pass=%d fail=%d" in text, "runner 打印 [gut] pass/fail 计数行")
+	assert_true("fail_count > 0" in text and "pass_count == 0" in text, "fail>0 或 0 用例 → exit 1")
+

@@ -18,6 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # golden 快照校验与本地比对都需要完整历史：compare_golden / stamp_logs 用
+          # git merge-base --is-ancestor 断言基线 captured_commit 是 HEAD 祖先（provenance），
+          # 浅克隆（默认 depth 1）拿不到祖先提交，基线会被误判 [stale]。
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -60,26 +65,39 @@ jobs:
         # CI 现在装 Godot，运行时探针用 --require-godot 真跑（缺引擎即 FAIL），不再用 --skip-runtime；
         # 静态检查仍全量跑，不跳 art_metrics：CI 与本地同一套判据（BUG-102）。
         run: python tools/run_checks.py --require-godot --require-verified --quiet
-      - name: GUT 单元测试（headless；gut_runner 场景入口 + [gut] 单一计数断言）
+      - name: GUT 单元测试（headless；gut_runner 场景入口 + [gut] pass≥10 单一计数断言）
         # 本地/CI 入口统一为 gut_runner.tscn（F3）：gut_cmdln 直跑在 GUT 类名未导入时 push_error 后
         # quit(0)（假绿），runner 的退出码 = 失败数（pass=0 也判非 0）；因此除退出码外断言日志含
-        # `[gut] pass=[1-9] fail=0`（确有测试通过且无失败：单条断言同时拦 pass=0 假绿与 fail>0）。--import 步骤已保证类缓存。
+        # `[gut] pass=[1-9][0-9]+ fail=0`（至少 10 个用例通过且无失败：单条断言同时拦 pass=0 假绿、
+        # pass=9 假绿与 fail>0；pass=9 必红、pass=10 必绿，33 §7.9 ②）。--import 步骤已保证类缓存。
         run: |
           set -o pipefail
           godot --headless --path . scenes/tests/gut_runner.tscn 2>&1 | tee /tmp/gut.log
-          grep -Eq '\[gut\] pass=[1-9] fail=0' /tmp/gut.log
+          grep -Eq '\[gut\] pass=[1-9][0-9]+ fail=0' /tmp/gut.log
+      - name: golden 快照校验（headless 重采 18 场景，与 CI 快照基线逐键比对）
+        # 33 §7.9 ①：headless 无 GPU，art_full_test 的帧率无意义，因此 CI 比对
+        # tests/golden/ci_scene_metrics.json（本地基线的确定性子集：480 键 = 539 − 59）。
+        # 四步：check_ci_baseline.py 断言 ci 基线 ⊆ 本地基线（漏同步导出即红，不消耗引擎）→
+        # collect_ci_logs.sh 重采 18 场景写 v1 manifest（任一场景退出码非 0 立即 exit 1，已落盘日志保留）→
+        # stamp_logs.py 升 v2（collected_commit / collected_at / sha256）→ compare_golden.py --json 逐键比对。
+        run: |
+          python tools/check_ci_baseline.py
+          bash tools/collect_ci_logs.sh
+          python tools/stamp_logs.py
+          python tools/compare_golden.py --baseline tests/golden/ci_scene_metrics.json --json
       - name: 文档引用自检（docs 里的脚本 / 参数 / 路径是否仍然成立）
         # 单独一步：run_checks 是 9 项静态检查 + runtime_probes（脚本输出 10 行）；check_doc_refs 不计入项数。
         # 拦的是「改代码忘了同步文档」这类尾巴（删掉的 --flag 仍写在文档里、证据图指旧目录）。
         run: python tools/check_doc_refs.py --quiet
       - name: 门禁脚本自检（故障注入）
         # 全部自检都不依赖 Godot / out/logs：check_doc_refs 的过期豁免、compare_golden 的基线元数据、
-        # check_data_contract 的默认值与 @required、check_art_metrics 的阈值解析、run_checks 的缺引擎两态、
+        # check_data_contract 的默认值与 @required、check_art_metrics 的阈值解析、check_ci_baseline 的 ci⊆local 故障注入、run_checks 的缺引擎两态、
         # check_constitution 的时间戳快照。顺序：脚本参数已存在 → CI 调用 → 文档提及（docs/tools.md §4）。
         run: |
           python tools/check_doc_refs.py --self-test
           python tools/compare_golden.py --self-test
           python tools/check_data_contract.py --self-test
           python tools/check_art_metrics.py --self-test
+          python tools/check_ci_baseline.py --self-test
           python tools/run_checks.py --self-test
           python tools/check_constitution.py --self-test

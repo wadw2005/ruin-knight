@@ -1,8 +1,10 @@
 [gd_scene format=4 uid="uid://bg0akbdvshevi"]
 
 [ext_resource type="TileSet" uid="uid://b57sk05gr6mhj" path="res://assets/tiles/temple/temple_cold_tileset.tres" id="1_gqfe8"]
+[ext_resource type="Script" uid="uid://b0lx9t4m2q7c" path="res://scripts/levels/l2_temple_metrics.gd" id="2_metrics"]
 
 [node name="L2Temple" type="Node2D" unique_id=1630117383]
+script = ExtResource("2_metrics")
 
 [node name="Ground" type="TileMapLayer" parent="." unique_id=172384002]
 position = Vector2(0, 4)

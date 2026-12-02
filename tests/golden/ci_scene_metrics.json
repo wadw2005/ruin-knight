@@ -1,8 +1,8 @@
 {
-  "captured_at": "2026-12-02T21:03:59+08:00",
-  "captured_commit": "ae48ec90d85d7a1f5a4d75d9a425fb496053b6f1",
+  "captured_at": "2026-12-03T03:47:08+08:00",
+  "captured_commit": "b2ba923cb1c7d798dfb8a842285fa1b3237d969c",
   "captured_dirty": [],
-  "previous_captured_commit": "54998a6379a9fc639fd2ffa88027065b967c520f",
+  "previous_captured_commit": "ae48ec90d85d7a1f5a4d75d9a425fb496053b6f1",
   "note": "CI golden 快照基线：由本地基线 tests/golden/scene_metrics.json 确定性导出（删除 scenes/tests/art_full_test.tscn；该场景依赖窗口渲染，不在 headless CI 采集）。生成命令：py -3.12 out/exec-m1m2-fix/b5-t74-ci-export.py（批 5 收口重采后重导出，键数 559-59=500）。",
   "scenes": {
     "scenes/backgrounds/parallax_bg.tscn": {
@@ -500,11 +500,11 @@
       "exit_code": 0,
       "metrics": {
         "test|-|fails": "0",
-        "test|name=RK002_actions|actions": "6",
-        "test|name=RK002_actions|joypad": "8",
+        "test|name=RK002_actions|actions": "7",
+        "test|name=RK002_actions|joypad": "10",
         "test|name=RK003_collision|bottom": "0.00",
         "test|name=RK003_layers|layer": "2",
-        "test|name=RK003_layers|mask": "1",
+        "test|name=RK003_layers|mask": "129",
         "weapon|name=rusted_blade|attack_buffer": "0.08",
         "weapon|name=rusted_blade|combo_window": "0.20",
         "weapon|name=rusted_blade|steps": "3",

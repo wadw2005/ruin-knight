@@ -1,9 +1,9 @@
 {
-  "captured_at": "2026-12-02T13:35:22+08:00",
-  "captured_commit": "54998a6379a9fc639fd2ffa88027065b967c520f",
+  "captured_at": "2026-12-02T21:03:59+08:00",
+  "captured_commit": "ae48ec90d85d7a1f5a4d75d9a425fb496053b6f1",
   "captured_dirty": [],
-  "previous_captured_commit": "1f2cf904b8cb5d734f4289251708dbf65633b081",
-  "note": "CI golden 快照基线：由本地基线 tests/golden/scene_metrics.json 确定性导出（删除 scenes/tests/art_full_test.tscn，headless CI 无 GPU、帧率无意义）；480 指标键（=539-59）。生成命令：python -c \"import json,pathlib;d=json.loads(pathlib.Path('tests/golden/scene_metrics.json').read_text(encoding='utf-8'));d['scenes'].pop('scenes/tests/art_full_test.tscn');pathlib.Path('tests/golden/ci_scene_metrics.json').write_text(json.dumps(d,ensure_ascii=False,indent=2)+chr(10),encoding='utf-8')\"。改本地基线后必须按同口径重新导出，并用 tools/check_ci_baseline.py 校验一致性。",
+  "previous_captured_commit": "54998a6379a9fc639fd2ffa88027065b967c520f",
+  "note": "CI golden 快照基线：由本地基线 tests/golden/scene_metrics.json 确定性导出（删除 scenes/tests/art_full_test.tscn；该场景依赖窗口渲染，不在 headless CI 采集）。生成命令：py -3.12 out/exec-m1m2-fix/b5-t74-ci-export.py（批 5 收口重采后重导出，键数 559-59=500）。",
   "scenes": {
     "scenes/backgrounds/parallax_bg.tscn": {
       "exit_code": 0,
@@ -20,18 +20,37 @@
     "scenes/enemies/boss.tscn": {
       "exit_code": 0,
       "metrics": {
-        "anim_preview|state=idle|frames": "4"
+        "anim_preview|state=idle|frames": "4",
+        "anim_table|state=death|frames": "8",
+        "anim_table|state=idle|frames": "4",
+        "anim_table|state=leap|frames": "4",
+        "anim_table|state=phase_shift|frames": "8",
+        "anim_table|state=stomp|frames": "6",
+        "anim_table|state=sweep|frames": "5",
+        "anim_table|state=throw|frames": "4",
+        "anim_table|state=walk|frames": "4"
       }
     },
     "scenes/enemies/mossguard.tscn": {
       "exit_code": 0,
       "metrics": {
-        "anim_preview|state=idle|frames": "4"
+        "anim_preview|state=idle|frames": "4",
+        "anim_table|state=death|frames": "5",
+        "anim_table|state=idle|frames": "4",
+        "anim_table|state=stagger|frames": "1",
+        "anim_table|state=sweep|frames": "2",
+        "anim_table|state=walk|frames": "6",
+        "anim_table|state=windup|frames": "3"
       }
     },
     "scenes/hello.tscn": {
       "exit_code": 0,
-      "metrics": {}
+      "metrics": {
+        "hello|subject=player|coyote_time": "0.10",
+        "hello|subject=player|jump_height": "56.0",
+        "hello|subject=player|max_speed": "90.0",
+        "hello|subject=player|time_to_apex": "0.35"
+      }
     },
     "scenes/levels/l1_graybox.tscn": {
       "exit_code": 0,
@@ -84,7 +103,10 @@
     },
     "scenes/levels/l2_temple.tscn": {
       "exit_code": 0,
-      "metrics": {}
+      "metrics": {
+        "l2_temple|subject=tiles|spawns": "0",
+        "l2_temple|subject=tiles|tiles": "52"
+      }
     },
     "scenes/levels/test_room.tscn": {
       "exit_code": 0,

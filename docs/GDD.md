@@ -51,7 +51,7 @@
 | `block` | K | LB | L1 1000 px 处（S2 战斗段内） | P0 |
 | `pause` | Esc | Start | — | P0 |
 
-> v1.2 新增第 6 个动作 `block`；本次新增第 7 个动作 `move_down`（S / ↓ / 左摇杆下 / 十字键下，下+跳穿下单向平台，见 RK-024）。2026-11-28 复核：`project.godot` 的 `[input]` 段已写入 6 个动作，`move_down` 已追加（含键盘与手柄绑定），无需再手动补。
+> v1.2 新增第 6 个动作 `block`；本次新增第 7 个动作 `move_down`（S / ↓ / 左摇杆下 / 十字键下，下+跳穿下单向平台，见 RK-024）。2026-12-03 复核：`project.godot` 的 `[input]` 段已写入 7 个动作（含 `move_down` 键盘与手柄绑定），无需再手动补。
 
 ### 2.2 移动与跳跃参数（沿用 `player-movement.md`）
 
@@ -784,7 +784,7 @@ v1.3 仅统一口径、修正笔误与坐标，不增加工期。v1.4 调整第�
 | 1 | 闪避 / 冲刺 | `docs/specs/player-movement.md` 第 4 节写明「二段跳、冲刺、墙壁跳（本项目不做）」 | **不做**。v1.1 已移除闪避，与此节一致 |
 | 2 | 输入动作数量 | 宪法 §3 原为 5 个动作（`move_left` / `move_right` / `jump` / `attack` / `pause`） | **已改为 7 个**（追加 `block`、`move_down`），宪法 §3、`AGENTS.md` §3、`docs/prompt-card.md` 三处已同步 |
 | 3 | 移动参数 | `player-movement.md` 已定稿 max_speed 90 / jump 56 / v0 320 | 本 GDD 全部沿用，不修改；**格挡时的 ×0.35 移动倍率在 `player-combat.md` 定义**，已在该规格 §4 加一行说明 |
-| 4 | `project.godot` 的 `[input]` 段 | 6 个动作已写入并接入代码；`move_down` 已追加 | **已完成**（2026-11-28 复核；`move_down` 本次追加） |
+| 4 | `project.godot` 的 `[input]` 段 | 6 个动作已写入并接入代码；`move_down` 已追加 | **已完成**（2026-12-03 复核：7 个动作；`move_down` 本次追加） |
 | 5 | 战斗规格缺失 | 项目暂无 `docs/specs/player-combat.md` | **已新建**：三段攻击、受击、格挡、弹反的验收条目 |
 
 **结论**：v1.2 的设计层与现有规格无冲突；`[input]` 段已完成（第 4 项，2026-11-28 复核）；剩一件工程待办——`player-combat.md` 的验收条目在阶段 0 逐条跑通。

@@ -228,7 +228,12 @@ func _add_segment(top_left: Vector2, size: Vector2, kind: String, hole: bool, on
 		shape_node.one_way_collision = true
 	shape_node.shape = rect
 	body.add_child(shape_node)
-	body.add_child(_segment_visual(w, h, kind))
+	var segment_visual: Node2D = _segment_visual(w, h, kind)
+	if one_way and not art_skin:
+		## 灰盒单向平台：body 原点在 4px 碰撞条中线（数据 rect 顶下 2px），
+		## 色块仍要盖满整个数据 rect（y..y+16）：视觉下移 h*0.5-2，16px 段即 6px。
+		segment_visual.position = Vector2(0.0, h * 0.5 - 2.0)
+	body.add_child(segment_visual)
 	add_child(body)
 	if art_skin:
 		_add_skin(x, y, w, h, kind)

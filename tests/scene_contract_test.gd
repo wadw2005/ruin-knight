@@ -26,7 +26,7 @@ func _ready() -> void:
 				joypad_count += 1
 		if not has_key:
 			all_mapped = false
-	_check("RK002_actions", all_mapped and joypad_count >= 6, "actions=%d joypad=%d" % [actions.size(), joypad_count])
+	_check("RK002_actions", all_mapped and joypad_count >= 7, "actions=%d joypad=%d" % [actions.size(), joypad_count])
 
 	var layers: Array[String] = ["world", "player", "player_attack", "enemy", "enemy_attack", "projectile", "trigger", "one_way"]
 	var layer_ok: bool = true

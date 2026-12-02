@@ -12,7 +12,7 @@
 | `tools/run_checks.py` | 9 项自动检查 + runtime_probes 汇总 | `py -3.12 tools/run_checks.py --skip-runtime`（2026-12-01；未登记 BLOCKED 红） | 是（constitution.yml） | 无 Godot 时 --skip-runtime | 子检查退出码被吞 |
 | `tools/compare_golden.py` | 19 场景 539 指标回归 | `py -3.12 tools/compare_golden.py --self-test`（2026-12-01；26/26 注入红） | 是（--self-test） | 缺日志/基线时 exit 2 | 基线随采随改失去锚 |
 | `tools/stamp_logs.py` | out/logs manifest v2 盖章 | `py -3.12 tools/stamp_logs.py`（2026-12-01；脏树拒盖 exit 2） | 否（批出口手跑） | 无日志时 exit 2 | 盖章后日志被改 |
-| `tools/check_open_items.py` | open_items 四判据 fail-closed | `py -3.12 tools/check_open_items.py --self-test`（2026-12-02；四判据各 1 条注入红） | 否（批出口/M3 准入手跑） | 无 | 台账结构漂移 |
+| `tools/check_open_items.py` | open_items 判据 J1–J9 fail-closed | `py -3.12 tools/check_open_items.py --self-test`（2026-12-02；22 例，J9 四类注入红） | 否（批出口/M3 准入手跑） | 无 | 台账结构漂移 |
 | `tools/batch_exit_check.py` | S-03 六判据 + M3-F 三绿 | `py -3.12 tools/batch_exit_check.py --self-test`（2026-12-02；越界文件注入 exit 1） | 否（批出口手跑） | 无 | ②③ 派生集口径漂移 |
 | `tools/check_gate_coverage.py` | 覆盖矩阵 M3 行 | `py -3.12 tools/check_gate_coverage.py --self-test`（2026-12-02；M3 行空白红） | 否（M3 准入手跑） | 无 | NOT-COVERED 格式退化 |
 | `tools/m3_entry_check.py` | M3 准入八判据聚合 | `py -3.12 tools/m3_entry_check.py --self-test`（2026-12-02；子脚本 exit 1 聚合红） | 否（M3 准入手跑） | 无 | 子脚本 stdout 谎报 |

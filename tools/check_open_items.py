@@ -12,6 +12,8 @@
   J6 CAND 对账   open_items 的 CAND ∈ docs/supervision_ledger.md §5 清单；清单非终态 CAND 必须进 open_items；清单 ≥11 个
   J7 gate_trust  docs/gate_trust.md 最近证伪列日期 >30 天 → [stale-trust] 红，上报进 open_items 一条 P2
   J8 excused 段  open_items §3 excused 行 ≤5，每行 路径/理由/批准人 非空且批准人含 Captain
+  J9 归档行证据  open_items §4.1 归档行：状态=closed、含「证据：commit <sha>」、sha 可 cat-file 且为 HEAD 祖先、
+                  ID 不重复出现在主表；无 §4.1 节时 skip（用户裁定 A，2026-12-02 批 4）
 
 数据域（只读上报，供 tools/m3_entry_check.py 转发，不参与本脚本 exit code）：
   audit_rounds（tracked 文档里的 audit-round 行）、u_rulings（U-01/02/03 裁定行）、cand_1_01（处置行）。
@@ -28,7 +30,9 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -45,6 +49,8 @@ RE_BUG = re.compile(r"BUG-\d+")
 RE_CAND = re.compile(r"CAND-\d+-\d+")
 RE_RULED = re.compile(r"已裁定（(\d{4}-\d{2}-\d{2})）")
 RE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+RE_EVIDENCE = re.compile(r"证据[:：]\s*commit\s+([0-9a-fA-F]{7,40})")
+RE_HEADING_41 = re.compile(r"#{2,6}\s*4\.1\b")
 
 
 def split_row(line: str) -> list[str] | None:
@@ -131,6 +137,34 @@ def read_excused(root: Path) -> dict:
         if "Captain" not in approver:
             problems.append(f"excused {path_c or '?'} 批准人非 Captain：{approver}")
     return {"count": len(rows), "problems": problems, "paths": [c[0] for c in rows if c]}
+
+
+def git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+def read_archive_rows(root: Path) -> list[tuple[int, list[str]]] | None:
+    """open_items §4.1 归档表 → [(文件行号, 单元格列表)]；无 §4.1 节返回 None；结构缺失 raise。"""
+    text = (root / "docs" / "open_items.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    idx = next((n for n, line in enumerate(lines) if RE_HEADING_41.match(line.strip())), None)
+    if idx is None:
+        return None
+    buf: list[tuple[int, list[str]]] = []
+    for n in range(idx + 1, len(lines)):
+        cells = split_row(lines[n])
+        if cells is None:
+            if buf:
+                break
+            continue
+        if not all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+            buf.append((n + 1, cells))
+    if not buf:
+        raise RuntimeError("docs/open_items.md §4.1 节存在但无表")
+    header = buf[0][1]
+    if header[:2] != ["ID", "状态"]:
+        raise RuntimeError("docs/open_items.md §4.1 表头不符合 ID|状态|…")
+    return buf[1:]
 
 
 def check(root: Path) -> dict:
@@ -277,6 +311,43 @@ def check(root: Path) -> dict:
     if excused["problems"]:
         judgements[-1]["detail"] += "：" + excused["problems"][0]
 
+    # J9 §4.1 归档行证据（用户裁定 A，2026-12-02 批 4）
+    archive_rows = read_archive_rows(root)
+    j9_bad: list[str] = []
+    j9_sha_ok = 0
+    if archive_rows is None:
+        add("J9 归档行证据", "无 §4.1 节，skip", False)
+    else:
+        main_ids = {r["ID"] for r in rows}
+        for line_no, cells in archive_rows:
+            if len(cells) < 8:
+                j9_bad.append(f"第 {line_no} 行列数 {len(cells)} <8")
+                continue
+            rid, state = cells[0], cells[1]
+            if state != "closed":
+                j9_bad.append(f"第 {line_no} 行 {rid} 状态「{state}」≠ closed")
+            shas = RE_EVIDENCE.findall(" ".join(cells))
+            if not shas:
+                j9_bad.append(f"第 {line_no} 行 {rid} 缺「证据：commit <sha>」")
+                continue
+            for sha in shas:
+                t = git(root, "cat-file", "-t", sha)
+                if t.returncode != 0 or t.stdout.strip() != "commit":
+                    j9_bad.append(f"第 {line_no} 行 {rid} sha {sha} cat-file 非 commit 对象")
+                    continue
+                anc = git(root, "merge-base", "--is-ancestor", sha, "HEAD")
+                if anc.returncode == 1:
+                    j9_bad.append(f"第 {line_no} 行 {rid} sha {sha} 非 HEAD 祖先")
+                elif anc.returncode != 0:
+                    j9_bad.append(f"第 {line_no} 行 {rid} sha {sha} 祖先判定失败（git 退出 {anc.returncode}）")
+                else:
+                    j9_sha_ok += 1
+            if rid in main_ids:
+                j9_bad.append(f"第 {line_no} 行 {rid} 重复出现在主表")
+        add("J9 归档行证据", f"归档 {len(archive_rows)} 行；sha 通过 {j9_sha_ok} 个；问题 {len(j9_bad)} 条", bool(j9_bad))
+        if j9_bad:
+            judgements[-1]["detail"] += "：" + j9_bad[0] + (" 等" if len(j9_bad) > 1 else "")
+
     # ---- 数据域（只读上报，不参与 exit code）----
     audit_rows = []
     for md in sorted((root / "docs").rglob("*.md")):
@@ -388,6 +459,44 @@ GREEN_GATE_TRUST = """# gate_trust.md — 门禁信任表（S-05）
 """
 
 
+def make_repo(root: Path) -> tuple[str, str]:
+    """建 fixture git 仓库：commit A（root）＋commit B（HEAD）。返回 (sha_a, sha_b)。"""
+    git(root, "init", "-q", "-b", "main", ".")
+    git(root, "config", "user.email", "t@t")
+    git(root, "config", "user.name", "t")
+    (root / "f.txt").write_text("a", encoding="utf-8")
+    git(root, "add", "f.txt")
+    git(root, "commit", "-qm", "A")
+    sha_a = git(root, "rev-parse", "HEAD").stdout.strip()
+    (root / "f.txt").write_text("b", encoding="utf-8")
+    git(root, "commit", "-qam", "B")
+    sha_b = git(root, "rev-parse", "HEAD").stdout.strip()
+    return sha_a, sha_b
+
+
+def orphan_commit(root: Path) -> str:
+    """侧枝孤儿 commit（非 main 祖先）。"""
+    git(root, "checkout", "-q", "--orphan", "side")
+    (root / "g.txt").write_text("s", encoding="utf-8")
+    git(root, "add", "g.txt")
+    git(root, "commit", "-qm", "S")
+    sha = git(root, "rev-parse", "HEAD").stdout.strip()
+    git(root, "checkout", "-q", "main")
+    return sha
+
+
+def oi_with_archive(sha: str, *, rid: str = "V-99", status: str = "closed", risk: str = "") -> str:
+    """GREEN_OPEN_ITEMS ＋ §4.1 归档表（单行）。"""
+    if not risk:
+        risk = "已闭合（2026-12-02）；证据：commit " + sha + "（说明）"
+    return GREEN_OPEN_ITEMS.rstrip() + (
+        "\n#### 4.1 已闭合清单（self-test 归档表）\n\n"
+        "| ID | 状态 | batch | owner | opened_at | deadline | audit_link | risk |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+        f"| {rid} | {status} | 批 1 | repair-tech | 2026-12-01 | 批 1 出口前 | 33 §5.6 | {risk} |\n"
+    ) + "\n"
+
+
 def build_fixture(root: Path, *, oi: str, bugs: str, ledger: str, gate_trust: str) -> None:
     docs = root / "docs"
     docs.mkdir(parents=True)
@@ -410,6 +519,7 @@ def self_test() -> int:
     green_gt = GREEN_GATE_TRUST % today
     cases: list[tuple[str, str, str, str, str, int, str]] = [
         ("全绿", green_oi, GREEN_BUGS, green_ledger, green_gt, 0, ""),
+        ("J9 无 4.1 节 skip", green_oi, GREEN_BUGS, green_ledger, green_gt, 0, ""),
         ("J1 非法状态", green_oi.replace("| blocked |", "| opne |", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J1"),
         ("J2 closed 无 BUG 行", green_oi.replace("| V-09 | wontfix |", "| V-09 | closed |"), GREEN_BUGS, green_ledger, green_gt, 1, "J2"),
         ("J2 反向转自非 closed", green_oi, GREEN_BUGS + "\n| BUG-301 | A 组 | 转自:U-01 记录 | 永久 | 无 |\n", green_ledger, green_gt, 1, "J2"),
@@ -438,7 +548,41 @@ def self_test() -> int:
                 print(f"PASS case {name}: exit {got}")
             else:
                 print(f"[FAIL] case {name}: want exit {want_exit} red {red_id}, got exit {got}")
-    total = len(cases)
+    # ---- J9 归档行证据用例（需要真 git 仓库）----
+    j9_specs = [
+        ("J9 全绿归档", "ok", 0, ""),
+        ("J9 状态非 closed", "status", 1, "J9"),
+        ("J9 缺证据", "noevid", 1, "J9"),
+        ("J9 sha 不存在", "badsha", 1, "J9"),
+        ("J9 sha 非祖先", "orphan", 1, "J9"),
+        ("J9 ID 重复主表", "dup", 1, "J9"),
+    ]
+    for name, mode, want_exit, red_id in j9_specs:
+        with tempfile.TemporaryDirectory(prefix="coi_st_j9_") as td:
+            root = Path(td)
+            sha_a, _sha_b = make_repo(root)
+            sha = sha_a
+            if mode == "orphan":
+                sha = orphan_commit(root)
+            rid, status, risk = "V-99", "closed", ""
+            if mode == "status":
+                status = "open"
+            elif mode == "noevid":
+                risk = "已闭合（2026-12-02）"
+            elif mode == "badsha":
+                sha = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+            elif mode == "dup":
+                rid = "U-01"
+            build_fixture(root, oi=oi_with_archive(sha, rid=rid, status=status, risk=risk), bugs=GREEN_BUGS, ledger=green_ledger, gate_trust=green_gt)
+            result = check(root)
+            got = result["exit_code"]
+            ok = got == want_exit and (not red_id or any(not j["ok"] and j["id"].startswith(red_id) for j in result["judgements"]))
+            if ok:
+                passed += 1
+                print(f"PASS case {name}: exit {got}")
+            else:
+                print(f"[FAIL] case {name}: want exit {want_exit} red {red_id}, got exit {got}")
+    total = len(cases) + len(j9_specs)
     print(f"check_open_items self-test: {passed}/{total}")
     return EXIT_OK if passed == total else EXIT_FAIL
 

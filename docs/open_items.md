@@ -66,16 +66,25 @@
 | G-02 | open | M4/M5 | repair-tech | 2026-12-01 | M4/M5 计划落地前 | 33 §6.4；bugs.md G-02 行 | L2 可玩性（M3 验收不得含） |
 | G-05 | open | M5 | repair-tech | 2026-12-01 | M5 计划落地前 | 33 §6.4；bugs.md G-05 行 | 音频（M3 验收不得含音效） |
 | D-11 | open | 批 3（提案） | repair-tech | 2026-12-01 | 未定（WARN 三轮误报清零后由监管窗口决定） | 33 §6.4、§9.1 批 3 行 | check_doc_consistency 进 CI 的提案 |
-| V-01 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-01 行；S-12 批 1.5 A 类＝out/audit-2026-12-01/batch-1-audit.md | 新增指标/新场景静默 exit 0 假绿（实锤） |
-| V-03 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-03 行；S-12 批 1.5 B/C 类＝out/audit-2026-12-01/batch-1-audit.md | 日志无 provenance＋--write 可洗回归（实锤） |
-| V-05 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-05 行；S-12 批 1.5 H 类＝out/audit-2026-12-01/batch-1-audit.md | autoload/ 不进宪法扫描，违规脚本静默漏检 |
-| V-07 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-07 行；S-12 批 1.5 E 类＝out/audit-2026-12-01/batch-1-audit.md | 无场景覆盖完整性检查，新场景漏登记不报缺 |
-| V-11 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-11 行；S-12 批 1.5 F 类＝out/audit-2026-12-01/batch-1-audit.md | SKIP/BLOCKED exit 0，未验证行假绿（绿≠验证过；t15 F-02 口径：未登记 BLOCKED 的未验证行>0 → exit 1） |
-| V-08 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-08 行；S-12 批 1.5 B/H 类＝out/audit-2026-12-01/batch-1-audit.md | --allow-stale 仅人读标记（low）；UNRELIABLE_RESULT 前缀 grep 红绿对＋CI 禁用 |
 | V-09 | wontfix | 批 3（登记） | 验证轨 | 2026-12-01 | 批 3 出口前 | 33 §5.6 V-09 行、§6.5 V-09 行；tools.md §2.4（批 3 落地） | addons//tests/gut 豁免过宽（medium-low）；第三方 vendored，保持并登记，不做改判 |
-| V-10 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-10 行；S-12 批 1.5 G 类＝out/audit-2026-12-01/batch-1-audit.md | 本地/CI GUT 入口分叉（low）；CI 改 godot --headless gut_runner.tscn＋断言同步 |
-| V-12 | open | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-12 行；S-12 批 1.5 E 类＝out/audit-2026-12-01/batch-1-audit.md | 运行时场景清单硬编码（medium-low）；单向包含断言红绿对 |
-| S12-P0 | open | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P0；ledger S-12 指针行 | CI GUT step :71 grep `[gut] fail=0` 永不匹配 runner 输出 `[gut] pass=1 fail=0` → CI 恒红；回批 1 修复（契约见报告 §9） |
-| S12-P2a | open | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P2a；ledger S-12 指针行 | CI run_checks 未挂 --require-verified → V-11 在 CI 不生效；回批 1 修复（契约见报告 §9） |
-| S12-P2b | open | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P2b；ledger S-12 指针行 | run_checks.py:291 令牌子串匹配假绿（登记 M10 时「M100」误命中，F-5 实证）；回批 1 修复（契约见报告 §9） |
-| S12-P3 | open | 批 3 | impl-docs | 2026-12-02 | 批 3 出口前 | S-12 批 1.5 审计＝out/audit-2026-12-01/batch-1-audit.md §9 S12-P3；ledger S-12 指针行；t44 O-2 | workflow:73 注释「8 项静态…9 行」陈旧（现 9 静态＋probes＝10 行） |
+| O-2 | open | 批 4（可带入 M3） | impl-process | 2026-12-02 | M3 准入预检前 | S-12 批 4 第二轮 O-2（out/audit-2026-12-01/batch-4-audit.md §9） | check_open_items J4 按 risk 文本判 P 级：P 级只写在 ID 列时判据不可见（审计建议 P 级项在 risk 列显式标注；本行登记，P3） |
+| O-3 | open | 批 4（可带入 M3） | repair-tech | 2026-12-02 | 下次 --write 前 | S-12 批 4 第二轮 O-3（out/audit-2026-12-01/batch-4-audit.md §9） | compare_golden --write 二次执行会覆盖 previous_captured_commit（t62 已手工改回、入库值复核正确）；下次 --write 前修复（本行登记，P3） |
+
+#### 4.1 已闭合清单（2026-12-02 批 4 收口，证据化归档）
+
+以下 12 行原为 §4 未处置行：修复均已落地并经 S-12 批 4 第二轮（非作者轨）复验，按 Captain 批 4 收口裁定闭合归档（状态=closed，§1 五状态之一）。本组为审计发现修复项、未转正 BUG 编号，依 MF-04 转正双向约定（closed 行须带 BUG 编号）置于主表之外；逐行证据见 out/exec-m1m2-fix/b4-t67-handoff.md。
+
+| ID | 状态 | batch | owner | opened_at | deadline | audit_link | risk |
+|---|---|---|---|---|---|---|---|
+| V-01 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-01 行；S-12 批 1.5 A 类＝out/audit-2026-12-01/batch-1-audit.md | 新增指标/新场景静默 exit 0 假绿（实锤）。已闭合（2026-12-02）；证据：commit 1f2cf90（tools/compare_golden.py fail-closed）＋self-test 26/26 exit 0＋批 4 收口 compare --json exit 0（new_metrics=0） |
+| V-03 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-03 行；S-12 批 1.5 B/C 类＝out/audit-2026-12-01/batch-1-audit.md | 日志无 provenance＋--write 可洗回归（实锤）。已闭合（2026-12-02）；证据：commit 1f2cf90（tools/stamp_logs.py manifest v2）＋批 4 收口 stamp_logs exit 0（collected_commit=HEAD、sha256 可复算） |
+| V-05 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-05 行；S-12 批 1.5 H 类＝out/audit-2026-12-01/batch-1-audit.md | autoload/ 不进宪法扫描，违规脚本静默漏检。已闭合（2026-12-02）；证据：commit 1f2cf90（tools/check_constitution.py SCAN_DIRS 含 autoload）＋check_constitution exit 0（9 项 PASS、91 文件） |
+| V-07 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-07 行；S-12 批 1.5 E 类＝out/audit-2026-12-01/batch-1-audit.md | 无场景覆盖完整性检查，新场景漏登记不报缺。已闭合（2026-12-02）；证据：commit 1f2cf90（tools/check_coverage.py 新增）＋真仓 26/26 exit 0（golden 19＋runtime 10＋白名单 1） |
+| V-08 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-08 行；S-12 批 1.5 B/H 类＝out/audit-2026-12-01/batch-1-audit.md | --allow-stale 仅人读标记（low）；UNRELIABLE_RESULT 前缀 grep 红绿对＋CI 禁用。已闭合（2026-12-02）；证据：commit 1f2cf90（tools/compare_golden.py --allow-stale 输出 UNRELIABLE_RESULT 前缀）＋workflow 无 --allow-stale（git grep 0 命中）＋t62 反证工件已披露 |
+| V-10 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-10 行；S-12 批 1.5 G 类＝out/audit-2026-12-01/batch-1-audit.md | 本地/CI GUT 入口分叉（low）；CI 改 godot --headless gut_runner.tscn＋断言同步。已闭合（2026-12-02）；证据：commit 1f2cf90（workflow GUT 入口 headless gut_runner.tscn＋单一计数断言）＋GUT 实跑 exit 0 |
+| V-11 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-11 行；S-12 批 1.5 F 类＝out/audit-2026-12-01/batch-1-audit.md | SKIP/BLOCKED exit 0，未验证行假绿（绿≠验证过）。已闭合（2026-12-02）；证据：commit 1f2cf90（tools/run_checks.py --require-verified）＋复跑 exit 0（9 PASS＋未验证 2 条 BLOCKED 登记） |
+| V-12 | closed | 批 1 | 验证轨（repair-tech） | 2026-12-01 | 批 1 出口前 | 33 §5.6 V-12 行；S-12 批 1.5 E 类＝out/audit-2026-12-01/batch-1-audit.md | 运行时场景清单硬编码（medium-low）；单向包含断言红绿对。已闭合（2026-12-02）；证据：commit 1f2cf90（tools/stamp_logs.py 清单随采集＋tools/check_coverage.py 单向包含）＋check_coverage 26/26 exit 0 |
+| S12-P0 | closed | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计 §9 S12-P0；ledger S-12 指针行 | CI GUT step 旧断言 grep [gut] fail=0 永不匹配 runner 输出 → CI 恒红。已闭合（2026-12-02）；证据：commit 8871302（workflow GUT step 改单一计数断言）＋S-12 批 4 第二轮复跑 GUT [gut] pass=1 fail=0 exit 0＋py re 假绿反例注入拒绝 |
+| S12-P2a | closed | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计 §9 S12-P2a；ledger S-12 指针行 | CI run_checks 未挂 --require-verified → V-11 在 CI 不生效。已闭合（2026-12-02）；证据：commit 8871302（workflow 挂 --require-verified）＋S-12 批 4 第二轮行级复验 exit 0 |
+| S12-P2b | closed | 批 1 | repair-tech | 2026-12-02 | 批 1 修复收口前 | S-12 批 1.5 审计 §9 S12-P2b；ledger S-12 指针行 | run_checks.py 令牌子串匹配假绿（登记 M10 时「M100」误命中，F-5 实证）。已闭合（2026-12-02）；证据：commit 8871302（tools/run_checks.py 边界匹配）＋self-test 9/9 exit 0（含 M100 前缀碰撞用例）＋worktree M100 注入 exit 1 |
+| S12-P3 | closed | 批 3 | impl-docs | 2026-12-02 | 批 3 出口前 | S-12 批 1.5 审计 §9 S12-P3；ledger S-12 指针行；t44 O-2 | workflow 注释「8 项静态…9 行」陈旧。已闭合（2026-12-02）；证据：commit 54998a6（workflow 注释更新）＋S-12 批 4 第二轮行级复验 |

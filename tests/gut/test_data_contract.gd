@@ -17,6 +17,8 @@ const GOLDEN_JSON: String = "res://tests/golden/scene_metrics.json"
 const GUT_RUNNER: String = "res://tests/gut_runner.gd"
 ## 字段清单唯一来源：断言文案用 FIELDS.size()，不在测试里复制字段数
 const PlayerTuningScript = preload("res://scripts/resources/player_tuning.gd")
+## 敌人桩字段清单唯一来源（M3 批 2 交付）：断言文案用 FIELDS.size()，不在测试里复制字段数
+const MossguardStatsScript = preload("res://scripts/resources/mossguard_stats.gd")
 
 ## 在 tracked 文档里找含 marker 的表格行（begins_with("| ")）。
 func _table_row_line(doc_path: String, marker: String) -> String:
@@ -42,10 +44,22 @@ func test_mossguard_stats_contract_declared() -> void:
 	assert_eq(found.get("shockwave_damage"), 20.0, "shockwave_damage 合同值 20")
 	assert_eq(found.get("stone_damage"), 12.0, "stone_damage 合同值 12")
 
-## ①哨兵（探针先红）：tres 尚未交付（M3 首个实现批次，owner=repair-tech）。
-## M3 交付后此断言必红，强制 M3 批次把上方合同断言升级为 load() 值等价断言。
-func test_mossguard_stats_absent_until_m3() -> void:
-	assert_false(ResourceLoader.exists(MOSSGUARD_STATS), "敌人桩数据尚未交付（M3 交付后本断言升级为值等价）")
+## ①哨兵已交付（M3 批 2）：tres 存在且 10 字段与 A1 合同值等价（load 后断言，防只判存在）。
+func test_mossguard_stats_values_follow_data() -> void:
+	assert_true(ResourceLoader.exists(MOSSGUARD_STATS), "mossguard_stats.tres 已交付")
+	var stats = load(MOSSGUARD_STATS)
+	assert_not_null(stats, "mossguard_stats 可加载")
+	assert_eq(MossguardStatsScript.FIELDS.size(), 10, "FIELDS 数量 = 10")
+	assert_eq(stats.max_hp, 40, "max_hp 数据值 40")
+	assert_eq(stats.sweep_damage, 18, "sweep_damage 数据值 18")
+	assert_almost_eq(stats.sweep_windup, 0.55, 0.0001, "sweep_windup 数据值 0.55 s")
+	assert_eq(stats.sweep_kind, "horizontal", "sweep_kind = horizontal（可格挡可弹反）")
+	assert_eq(stats.shockwave_damage, 20, "shockwave_damage 数据值 20")
+	assert_eq(stats.shockwave_kind, "vertical", "shockwave_kind = vertical（只能格挡）")
+	assert_eq(stats.stone_damage, 12, "stone_damage 数据值 12")
+	assert_eq(stats.stone_kind, "projectile", "stone_kind = projectile（只能格挡）")
+	assert_true(stats.hurtbox_size.x > 0 and stats.hurtbox_size.y > 0, "hurtbox_size 为正尺寸")
+	assert_eq(stats.missing_fields().size(), 0, "missing_fields 为空（10 字段全齐）")
 
 ## ②玩家 tuning 数据完整：tres 可加载且 missing_fields() 为空（FIELDS 全部非零）。
 func test_player_tuning_loads_complete() -> void:

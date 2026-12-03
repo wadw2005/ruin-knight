@@ -1,0 +1,37 @@
+extends Area2D
+## 攻击框组件（M3 批 2）：只带伤害数据，不主动判定（monitoring=false 被动）。
+## 由受击框 Hurtbox 检测后转交角色 take_hit；命中簿记（once_per_swing）批 5/6 才消费。
+
+signal hit_landed(target: Node)
+
+@export var damage: int = 0
+@export var kind: String = ""          ## horizontal/vertical/projectile（敌人侧，RK-029）
+@export var knockback: float = 0.0
+@export var once_per_swing: bool = true
+
+var _hit_ids: Dictionary = {}
+
+
+func _ready() -> void:
+	monitoring = false
+	monitorable = true
+
+
+func get_damage() -> int:
+	return damage
+
+
+func get_kind() -> String:
+	return kind
+
+
+## 一次挥击只记一次命中：同目标重复命中被忽略（批 5/6 消费）。
+func register_hit(target: Node) -> void:
+	if once_per_swing and _hit_ids.has(target.get_instance_id()):
+		return
+	_hit_ids[target.get_instance_id()] = true
+	hit_landed.emit(target)
+
+
+func reset_swing() -> void:
+	_hit_ids.clear()

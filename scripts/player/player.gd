@@ -15,6 +15,10 @@ const WeaponDataRes = preload("res://scripts/resources/weapon_data.gd")
 ## 帧率允许集（BUG-112）：唯一来源 scripts/shared/anim_consts.gd，运行时不再保存字面量副本。
 const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
 
+## 受击组件（M3 批 2，P3 裁定）：HealthComponent 管血量/无敌，Hurtbox 检测攻击框。
+const HealthComponentRes = preload("res://scripts/components/health_component.gd")
+const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
+
 ## 玩家唯一武器：data/weapon_rusted_blade.tres
 @export var weapon: WeaponDataRes = preload("res://data/weapon_rusted_blade.tres")
 
@@ -73,6 +77,12 @@ var _facing_left: bool = false
 ## 通关即锁（BUG-081）：true 后不再读任何输入，只吃摩擦与重力（结算期间站定）。
 var _control_locked: bool = false
 
+## ── 受击组件（M3 批 2）：血量/无敌由 HealthComponent 管，受击框 Hurtbox 检测攻击框 ──
+var _health: HealthComponentRes
+var _hurt_timer: float = 0.0
+## 无敌闪烁相位计时（s）：每 0.05 s 切一次身体层可见性
+var _flash_timer: float = 0.0
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -80,6 +90,27 @@ func _ready() -> void:
 	_validate_weapon()
 	_apply_graybox_visibility()
 	_play_state("idle")
+	_setup_combat_components()
+
+
+## 装配受击组件（M3 批 2）：HealthComponent 管血/无敌，Hurtbox 检测攻击框。
+## 程序化装配，不改 golden 的 scenes/player.tscn；两个组件 _ready 全程静默（不产日志/指标）。
+func _setup_combat_components() -> void:
+	_health = HealthComponentRes.new()
+	_health.stats = tuning
+	add_child(_health)
+	var hurtbox: Area2D = HurtboxRes.new()
+	hurtbox.name = "Hurtbox"
+	hurtbox.collision_layer = 2  # player 层：与物理身体同层，敌方攻击框按层识别
+	## 只与敌方攻击框/弹体相交：enemy_attack=16 + projectile=32（8 层碰撞层）
+	hurtbox.collision_mask = 48
+	var shape: CollisionShape2D = CollisionShape2D.new()
+	var rect: RectangleShape2D = RectangleShape2D.new()
+	rect.size = Vector2(8.0, 14.0)  # 与物理碰撞盒一致
+	shape.shape = rect
+	shape.position = Vector2(0.0, -7.0)
+	hurtbox.add_child(shape)
+	add_child(hurtbox)
 
 
 ## 灰盒可见性：默认关（看精灵），调试时把 show_graybox 打开做位置对照。
@@ -159,6 +190,8 @@ func _is_fps_allowed(fps: float) -> bool:
 func _physics_process(delta: float) -> void:
 	## 落地硬直计时先推进（哪怕通关锁定），否则 land 永冻
 	_land_timer = maxf(_land_timer - delta, 0.0)
+	## 受击硬直计时同步推进（M3 批 2）
+	_hurt_timer = maxf(_hurt_timer - delta, 0.0)
 	## P1=A：起跳帧仍站在地上，不能算 grounded（否则 _jump_used 被清 → 一帧二段跳）
 	var grounded: bool = is_on_floor() and not _is_jumping
 	if grounded:
@@ -186,6 +219,7 @@ func _physics_process(delta: float) -> void:
 	_apply_gravity(delta * 0.5, is_on_floor())
 	_post_move(pre_move_vy)
 	_sync_animation()
+	_update_flash(delta)
 
 
 ## 通关即锁（BUG-081）：停输入、停战斗态、清跳跃缓冲，之后只由 _physics_locked() 推进。
@@ -218,6 +252,10 @@ func _physics_locked(delta: float, grounded: bool) -> void:
 func _sync_animation() -> void:
 	if _body_sprite == null:
 		return
+	## 受击硬直优先（M3 批 2）：hurt 打断攻击/格挡/落地表现
+	if _hurt_timer > 0.0:
+		_play_state("hurt")
+		return
 	if _combat_state == "attack" and _attack_index >= 0 and _attack_index < weapon.steps.size():
 		_play_state(weapon.steps[_attack_index].state_name)
 		return
@@ -234,6 +272,20 @@ func _sync_animation() -> void:
 		_play_state("run")
 	else:
 		_play_state("idle")
+
+
+## 受击无敌闪烁（M3 批 2）：无敌期间每 0.05 s 切身体层可见性，结束即恢复。
+## 只切 _body_sprite.visible，不动动画/武器层，也不打任何日志（不产指标）。
+func _update_flash(delta: float) -> void:
+	if _body_sprite == null:
+		return
+	if _health != null and _health.is_invulnerable():
+		_flash_timer += delta
+		if _flash_timer >= 0.05:
+			_flash_timer = 0.0
+			_body_sprite.visible = not _body_sprite.visible
+	elif not _body_sprite.visible:
+		_body_sprite.visible = true
 
 
 ## 播放指定状态；身体与武器层同帧序（style-bible §6.7），朝向用 flip_h（§1.22）。
@@ -272,6 +324,12 @@ func _update_buffer(delta: float) -> void:
 
 
 func _handle_horizontal(delta: float, grounded: bool) -> void:
+	## 受击硬直：锁水平输入（地面吃摩擦、空中保持惯性），同攻击锁模式（M3 批 2）
+	if _hurt_timer > 0.0:
+		if grounded:
+			velocity.x = move_toward(velocity.x, 0.0, tuning.friction * delta)
+		_sliding = velocity.x != 0.0
+		return
 	var dir: float = Input.get_axis("move_left", "move_right")
 	if dir != 0.0:
 		_facing_left = dir < 0.0
@@ -320,6 +378,11 @@ func _apply_gravity(delta: float, grounded: bool) -> void:
 
 
 func _handle_jump_input(grounded: bool) -> void:
+	## 受击硬直不可取消（M3 批 2）：跳跃键直接丢弃
+	if _hurt_timer > 0.0:
+		if Input.is_action_just_pressed("jump"):
+			print("[player] state event=locked state=hurt")
+		return
 	## land 硬直不可取消（GDD:196 必须等满 0.08 s），按键直接丢弃
 	if _land_timer > 0.0:
 		if Input.is_action_just_pressed("jump"):
@@ -409,6 +472,11 @@ func reset_motion_state() -> void:
 	_block_hold = 0.0
 	_block_walk_logged = false
 	_was_on_floor = true
+	## 受击/闪烁复位（R8：血量归 HealthComponent，传送不重置血量）
+	_hurt_timer = 0.0
+	_flash_timer = 0.0
+	if _body_sprite != null:
+		_body_sprite.visible = true
 	if _dropping:
 		set_collision_mask_value(8, true)
 		_dropping = false
@@ -474,6 +542,9 @@ func _post_move(pre_move_vy: float) -> void:
 
 ## 每帧推进攻击计时与格挡入口，并读取 attack / block 两个键位。
 func _update_combat(delta: float) -> void:
+	## 受击硬直：不读攻击/格挡输入（M3 批 2）
+	if _hurt_timer > 0.0:
+		return
 	if _combat_state == "attack":
 		_attack_elapsed += delta
 		if _attack_elapsed >= _attack_step_total(_attack_index):
@@ -556,6 +627,26 @@ func _end_combat(reason: String) -> void:
 	_combo_buffered = false
 	_block_hold = 0.0
 	print("[player] combat event=%s" % reason)
+
+
+## 受击唯一入口（M3 批 2，player-combat.md §3）：由敌人 Hurtbox 转交，敌人不判断玩家状态。
+## 无敌/已死时忽略；扣血在 HealthComponent.apply_damage（数值读 .tres），本函数只负责
+## 打断战斗态 → 进 hurt 硬直 → 打结算日志。格挡减伤（C06）批 3 接入 apply_damage 的 mult。
+func take_hit(damage: int, kind: String) -> void:
+	if _health == null or _health.is_invulnerable():
+		return
+	var actual: int = _health.apply_damage(damage, 1.0)
+	if actual <= 0:
+		return
+	_hurt_timer = tuning.hurt_stun
+	_land_timer = 0.0
+	_combat_state = "none"
+	_attack_index = -1
+	_attack_elapsed = 0.0
+	_combo_buffered = false
+	_block_hold = 0.0
+	_enter_state("hurt")
+	print("[player] combat event=hurt damage=%d hp=%d kind=%s" % [actual, _health.current_hp(), kind])
 
 
 func _attack_step_total(index: int) -> float:

@@ -46,6 +46,14 @@
 - 代码提交：`ec30b3d`。
 - 根因：④ 判据只覆盖一部分（`tests/` 整目录受监视，未区分不改变场景日志的 GUT 用例）。
 
+## 2.2c BUG-117（M3-09 转正，2026-12-04）
+
+- 产生批次：M3 批 2 修（2026-12-03）。
+- 现象：hurt 期间落地时，`_post_move` 的落地沿仍按普通落地处理，`last_state` 从 hurt 被改写成 land，hurt 结束前状态被污染。
+- 修法：`scripts/player/player.gd` 的 `_post_move` 落地沿增加 `_hurt_timer <= 0.0` 门；`take_hit()` 清 `_buffer_timer`，hurt 期间不消费缓冲、不设 `_land_timer`。
+- 证据：批 2 修提交 `241e7ad`；处置与实跑记录见 `out/exec-m1m2-fix/M3-batch02-dev.md` §10.1/§10.3（该记录不在本条重跑）。
+- 影响：批 4 迁移表仍须把 hurt/dead 的落地规则写死并加非法迁移用例。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

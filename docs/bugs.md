@@ -321,17 +321,17 @@ BUG-001..003、005..013 全修，验收数字见档案（M2 石族 0.9531 / M3 E
 
 ## 4. 缺口（不是 BUG，别顺手改）
 
-| ID | 缺口 | 现状 | 归属 |
-|---|---|---|---|
-| G-01 | 敌人关卡场景 | `scenes/enemies/mossguard.tscn`、`boss.tscn` 是**预览场景**（`scripts/debug/anim_preview.gd`，position 160,150，scale 2），`weeping_idol` / `moss_crow` 无场景 | RK-022 二期 |
-| G-02 | L2 不可玩 | `scenes/levels/l2_temple.tscn` 只有 `TileMapLayer`（冷色 TileSet），无玩家/背景/脚本/终点 | M4 关卡任务 |
-| G-03 | 60 FPS 只覆盖 L1 | 证据为 L1 全正式素材窗口实测；L2/Boss 无内容化压测 | 关卡建立后补测 |
-| G-04 | ~~204 处人工签核无逐项签字~~ | **2026-11-15 已整体签收**（用户裁定 `Q5=A`），凭据 `tools/human_signoff.txt`，`docs/rk023_audit.md` §2.3 已填 | 已闭合 |
-| G-05 | 无音频 | `assets/audio/{music,sfx}` 只有 `.gitkeep`；`AudioStreamPlayer*` 在 gameplay 代码 0 处（仅 `autoload/mcp_interaction_server.gd` 工具桥引用） | M3 之后 |
-| G-06 | 苔鸦 telegraph 首帧多停 1 tick（M10） | `data/anim_table.tres` 已记 `frames=3 / fps=8.0 / note 首帧多停`；`scripts/` 无落点 → M10 现为 BLOCKED | RK-022 二期 |
-| G-07 | 灰盒模式道具是纯色块 | `art_skin=false` 时 checkpoint/goal/stele 画 Polygon2D；`art_skin=true` 才贴图 | 设计如此 |
-| G-09 | ~~关卡数据 dump 不认 `hole`~~ **2026-11-29 已修** | `tools/level_data_check.gd` 的 segment 行补 `hole=%s`；几何判据与 `scripts/shared/level_geometry.gd` 共用；常驻探针 `tests/respawn_fallback_test.gd`。**覆盖面同时补强**：默认扫描 `res://data/levels/` 全部布局（`test_room_layout` 由此纳入，不再依赖 `paths` 枚举），新增关卡自动受检；目录内坏 `.tres` / 非布局资源判 `layout_load_failed` / `layout_wrong_type`（fail-closed） | 已闭合（2026-11-29） |
-| G-08 | 数据契约判据只覆盖「资源脚本」 | `check_data_contract.py` 判据 A 只扫 `scripts/resources/*.gd`；`feel_test.gd` 的 `GROUND_TOP=160`/`TILE`/8 个 `COLOR_*`（:16-23）这类**关卡布局常量**仍写死在脚本里，不被判据覆盖 | 关卡布局常量是否也要外置，等 M4 关卡任务时裁定 |
+| ID | 缺口 | 现状 | 标注 | 责任人 | 依据 | 时点 |
+|---|---|---|---|---|---|---|
+| G-01 | 敌人关卡场景 | `scenes/enemies/mossguard.tscn`、`boss.tscn` 是**预览场景**（`scripts/debug/anim_preview.gd`，position 160,150，scale 2），`weeping_idol` / `moss_crow` 无场景 | M3 内（F1 方案甲最小敌人桩） | 关卡轨 | F1 裁定记录（audit-B1 grep）；方案甲=backlog 增补敌人桩条目 | M3 敌人桩批次 |
+| G-02 | L2 不可玩 | `scenes/levels/l2_temple.tscn` 只有 `TileMapLayer`（冷色 TileSet），无玩家/背景/脚本/终点 | M3 外 | 内容轨 | RK 表 M4 条目（L2 可玩判定） | M4 |
+| G-03 | 60 FPS 只覆盖 L1 | 证据为 L1 全正式素材窗口实测；L2/Boss 无内容化压测 | M3 外 | 验证轨＋内容轨 | CI 不出现 art_full 采集；全关卡 FPS 随 M4（60FPS 判定按 H-06） | M4 |
+| G-04 | ~~204 处人工签核无逐项签字~~ | **2026-11-15 已整体签收**（用户裁定 `Q5=A`），凭据 `tools/human_signoff.txt`，`docs/rk023_audit.md` §2.3 已填 | 已闭合 | — | 用户裁定 Q5=A 整体签收（凭据见现状列） | 2026-11-15 |
+| G-05 | 无音频 | `assets/audio/{music,sfx}` 只有 `.gitkeep`；`AudioStreamPlayer*` 在 gameplay 代码 0 处（仅 `autoload/mcp_interaction_server.gd` 工具桥引用） | M3 外 | 内容轨 | RK 表 M5（音频资源入库＋播放）；M3 验收不得含音效 | M5 |
+| G-06 | 苔鸦 telegraph 首帧多停 1 tick（M10） | `data/anim_table.tres` 已记 `frames=3 / fps=8.0 / note 首帧多停`；`scripts/` 无落点 → M10 现为 BLOCKED | M3 外 | 用户（U-01 已裁定） | U-01 裁定行命中裁定区且含「裁定」；M3-D3 按 BLOCKED 登记一致 | RK-033（RK-022 二期） |
+| G-07 | 灰盒模式道具是纯色块 | `art_skin=false` 时 checkpoint/goal/stele 画 Polygon2D；`art_skin=true` 才贴图 | M3 外（设计如此） | — | 设计如此（art_skin=false 画 Polygon2D、true 贴图） | — |
+| G-09 | ~~关卡数据 dump 不认 `hole`~~ **2026-11-29 已修** | `tools/level_data_check.gd` 的 segment 行补 `hole=%s`；几何判据与 `scripts/shared/level_geometry.gd` 共用；常驻探针 `tests/respawn_fallback_test.gd`。**覆盖面同时补强**：默认扫描 `res://data/levels/` 全部布局（`test_room_layout` 由此纳入，不再依赖 `paths` 枚举），新增关卡自动受检；目录内坏 `.tres` / 非布局资源判 `layout_load_failed` / `layout_wrong_type`（fail-closed） | 已闭合 | — | level_data_check fail-closed 双重复核 | 2026-11-29 |
+| G-08 | 数据契约判据只覆盖「资源脚本」 | `check_data_contract.py` 判据 A 只扫 `scripts/resources/*.gd`；`feel_test.gd` 的 `GROUND_TOP=160`/`TILE`/8 个 `COLOR_*`（第 16–23 行）这类**关卡布局常量**仍写死在脚本里，不被判据覆盖 | M3 外（M4 前置） | Captain 初审＋用户签字 | G-08b 裁定书签字；不签默认选项 A | 批 5/M4 开工前 |
 
 
 ---

@@ -63,7 +63,7 @@
 | C6 | open | M6 | impl-process | 2026-12-01 | M6 计划落地前 | 33 §6.4；ledger §3 U-03 裁定行 | export 落地（U-03 残留义务的落点）；导出包必须排除桥 |
 | G-02 | open | M4/M5 | repair-tech | 2026-12-01 | M4/M5 计划落地前 | 33 §6.4；bugs.md G-02 行 | L2 可玩性（M3 验收不得含） |
 | G-05 | open | M5 | repair-tech | 2026-12-01 | M5 计划落地前 | 33 §6.4；bugs.md G-05 行 | 音频（M3 验收不得含音效） |
-| D-11 | open | 批 3（提案） | repair-tech | 2026-12-01 | 未定（WARN 三轮误报清零后由监管窗口决定） | 33 §6.4、§9.1 批 3 行 | check_doc_consistency 进 CI 的提案 |
+| D-11 | open | 批 3（提案） | repair-tech | 2026-12-01 | M3 后（监管窗口定；P2 不阻塞 M3） | 33 §6.4、§9.1 批 3 行 | check_doc_consistency 进 CI 的提案 |
 | V-09 | wontfix | 批 3（登记） | 验证轨 | 2026-12-01 | 批 3 出口前 | 33 §5.6 V-09 行、§6.5 V-09 行；tools.md §2.4（批 3 落地） | addons//tests/gut 豁免过宽（medium-low）；第三方 vendored，保持并登记，不做改判 |
 | O-2 | open | 批 4（可带入 M3） | impl-process | 2026-12-02 | M3 准入预检前 | S-12 批 4 第二轮 O-2（out/audit-2026-12-01/batch-4-audit.md §9） | check_open_items J4 按 risk 文本判 P 级：P 级只写在 ID 列时判据不可见（审计建议 P 级项在 risk 列显式标注；本行登记，P3） |
 | O-3 | open | 批 4（可带入 M3） | repair-tech | 2026-12-02 | 下次 --write 前 | S-12 批 4 第二轮 O-3（out/audit-2026-12-01/batch-4-audit.md §9） | compare_golden --write 二次执行会覆盖 previous_captured_commit（t62 已手工改回、入库值复核正确）；下次 --write 前修复（本行登记，P3） |

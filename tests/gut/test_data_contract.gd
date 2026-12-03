@@ -15,6 +15,8 @@ const ANIM_TABLE: String = "res://data/anim_table.tres"
 const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
 const GOLDEN_JSON: String = "res://tests/golden/scene_metrics.json"
 const GUT_RUNNER: String = "res://tests/gut_runner.gd"
+## 字段清单唯一来源：断言文案用 FIELDS.size()，不在测试里复制字段数
+const PlayerTuningScript = preload("res://scripts/resources/player_tuning.gd")
 
 ## 在 tracked 文档里找含 marker 的表格行（begins_with("| ")）。
 func _table_row_line(doc_path: String, marker: String) -> String:
@@ -45,13 +47,13 @@ func test_mossguard_stats_contract_declared() -> void:
 func test_mossguard_stats_absent_until_m3() -> void:
 	assert_false(ResourceLoader.exists(MOSSGUARD_STATS), "敌人桩数据尚未交付（M3 交付后本断言升级为值等价）")
 
-## ②玩家 tuning 数据完整：tres 可加载且 missing_fields() 为空（14 字段全非零）。
+## ②玩家 tuning 数据完整：tres 可加载且 missing_fields() 为空（FIELDS 全部非零）。
 func test_player_tuning_loads_complete() -> void:
 	assert_true(ResourceLoader.exists(PLAYER_TUNING), "player_tuning.tres 存在")
 	var tuning = load(PLAYER_TUNING)
 	assert_not_null(tuning, "player_tuning 可加载")
 	var missing: PackedStringArray = tuning.missing_fields()
-	assert_eq(missing.size(), 0, "14 字段全非零，缺字段：" + str(missing))
+	assert_eq(missing.size(), 0, "%d 字段全非零，缺字段：" % PlayerTuningScript.FIELDS.size() + str(missing))
 
 ## ②玩家 tuning 关键值跟随数据（期望值=docs/specs/player-movement.md 规格值，脚本零硬编码）。
 func test_player_tuning_values_follow_data() -> void:
@@ -63,11 +65,14 @@ func test_player_tuning_values_follow_data() -> void:
 	assert_eq(tuning.coyote_time, 0.1, "coyote_time 数据值 0.1 s")
 	assert_almost_eq(tuning.get_jump_velocity(), 320.0, 0.001, "起跳初速度=2×56/0.35=320（推导自数据）")
 
-## ②弹反窗口合同声明（RK-028：窗口 0.15；尚无 data 落点，RK-028 实现批须补进 data 并扩断言）。
+## ②弹反窗口：合同行仍在，且 data 落点已存在（M3 唯一真源）。
 func test_parry_window_contract_declared() -> void:
 	var row: String = _table_row_line(DOC_BACKLOG, "RK-028")
 	assert_ne(row, "", "backlog 存在 RK-028 行")
 	assert_true("窗口 0.15" in row, "RK-028 声明弹反窗口 0.15 s")
+	var tuning = load(PLAYER_TUNING)
+	assert_not_null(tuning, "player_tuning 可加载")
+	assert_almost_eq(tuning.parry_window, 0.15, 0.0001, "parry_window 数据值 0.15 s")
 
 ## ③anim_table 结构有效：条目数下限（当前 57）+ 全量坏条目扫描（state 空/frames<1/fps<=0）。
 func test_anim_table_structure_valid() -> void:

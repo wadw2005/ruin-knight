@@ -2,6 +2,9 @@
 """tools/batch_exit_check.py — 批出口 S-03 六判据 + M3-F 三绿（--exit）。
 
 判据（21 S-03；fail-closed，任一红 → exit 1）：
+  0 插件托管   autoload/mcp_interaction_server.gd 相对 HEAD 有改动/缺失 → 红（M3-02：
+             godot_run_project 启动时插件会覆盖成 vendored 版，连带 check_constitution 三项 FAIL；
+             复原命令 git restore --source=HEAD --staged --worktree -- <path>，脚本不自动改树）。
   ① 体积    git diff --numstat <base>..HEAD 加和 ≤400；≤600 且 --manifest 含「overage: 理由」报备行；
              >600 → HALTED。--include-uncommitted 时改用 git diff --numstat <base>（未跟踪文件不计，由⑥兜底）。
   ② 台账区间 git diff -U0 <range> -- docs/bugs.md 的 @@ -a,b +c,d @@ 新侧行号 ⊆ --bugs-range A-B。
@@ -115,10 +118,24 @@ def read_excused_paths(root: Path) -> set[str]:
     return paths
 
 
+def plugin_managed_dirty(root: Path) -> list[str]:
+    """插件托管文件相对 HEAD 是否改动/缺失（M3-02；空列表=干净）。"""
+    rel = "autoload/mcp_interaction_server.gd"
+    proc = run_git(root, ["diff", "--quiet", "HEAD", "--", rel])
+    if proc.returncode == 1:
+        return [rel]
+    return []
+
+
 def check_batch(root: Path, args: argparse.Namespace) -> dict:
     fails: list[str] = []
     halted = False
     spec = args.base if args.include_uncommitted else f"{args.base}..HEAD"
+
+    # 0 插件托管文件（M3-02）：窗口跑覆盖 autoload 是插件行为，必须复原再判定
+    dirty_plugin = plugin_managed_dirty(root)
+    if dirty_plugin:
+        fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}（先 git restore --source=HEAD --staged --worktree -- {dirty_plugin[0]}）")
 
     # ① 体积
     num_cmd = ["git", "-C", str(root), "diff", "--numstat", spec]
@@ -249,6 +266,9 @@ def check_batch(root: Path, args: argparse.Namespace) -> dict:
 def check_exit(root: Path) -> dict:
     """--exit（M3-F 三绿）：④＋归档绿。"""
     fails: list[str] = []
+    dirty_plugin = plugin_managed_dirty(root)
+    if dirty_plugin:
+        fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}（先 git restore --source=HEAD --staged --worktree -- {dirty_plugin[0]}）")
     cmp_proc = subprocess.run(
         [sys.executable, str(root / "tools" / "compare_golden.py"), "--json"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",

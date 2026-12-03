@@ -87,7 +87,7 @@
 | RK-026 | 受击链路：`take_hit()` 单一入口、无敌 0.90、硬直 0.22、闪烁 | P0 | M3 | 09 | C04；0.50 s 内不重复扣血；敌人不判断玩家状态 |
 | RK-027 | 格挡：进入 0.06、减伤 ×0.20（floor）、慢走 31.5、硬直 0.18 + 击退 60 | P0 | M3 | 09 | C05–C11 通过；18 → 3、22 → 4、26 → 5 |
 | RK-028 | 弹反：窗口 0.15、敌人硬直 1.10、收招 0.10 | P0 | M3 | 09 | C12–C14 通过；0.16 s 后不得触发。可弹反招前摇须 ≥0.31 s（player-combat Q6），Boss 横扫靠第 2 帧 hold 0.35 s 补齐 0.55 s 前摇（GDD §5.2 对齐口径） |
-| RK-029 | 攻击种类 `kind`（horizontal/vertical/projectile）+ 判定收窄 2 px | P0 | M3 | 09 | C15/C16 通过；每个判定必带 kind，无默认值 |
+| RK-029 | 攻击种类 `kind`（horizontal/vertical/projectile，仅敌人侧；玩家攻击 kind 留 M4 敌人可格挡时） | P0 | M3 | 09 | C15/C16 通过；每个判定必带 kind，无默认值（允许集白名单，不接受只判非空） |
 | RK-030 | GUT 单测 ≥10 条（伤害取整 / 连段窗口 / parry 窗口 / 土狼 / 缓冲 / 13 态非法迁移） | P1 | M3 | 09 | `gut` 本机与 CI 均退出 0；18→3、22→4、26→5 各 1 条用例；非法状态迁移必判失败 |
 
 **M3 退出标准**：`player-combat.md` 的 C01–C16 全部可复现；GUT 全绿；战斗参数探针 100% 通过（A1 数据驱动证明：只改 .tres 数值、断言必须跟随，脚本零硬编码）；弹反窗口在 spec 容差内可复现（±1 帧，player-combat 时间容差口径）；用户试玩签收一次（A3/U-02 口径：签收记录写日期、版本、HEAD、试玩内容、结论、签字人，签收人为用户本人）；golden 收口重采授权点（B7-c）：重采须走 A8 授权，「重采」与「授权」记录同段入档。原「四拍击杀苔甲卫」移 M4 首课（第 10 课 RK-031 苔甲卫 AI 验收，含 HP 40、4 刀死）；「连按 10 次成功率」由弹反窗口容差复现替代。
@@ -98,6 +98,7 @@
 
 **作业守则三条（F2/F3/F4 前清）**：
 
+- S0 批出口第 0 步：`autoload/mcp_interaction_server.gd` 由 DSH godot 插件托管，**禁止提交其改动**（godot_run_project 启动时会把它覆盖成 vendored 版，连带 check_constitution 三项 FAIL）。每次窗口跑之后、跑检查/盖章/commit 之前先复原：`git restore --source=HEAD --staged --worktree -- autoload/mcp_interaction_server.gd`（不要用 `git checkout .`，会误伤在途改动）；如需改 fork，先提交再跑窗口。`tools/run_checks.py` 与 `tools/batch_exit_check.py` 已内置 preflight 拦这条；
 - F3 本机 GUT 必须用 gut_runner.tscn 跑，门禁以 CI [gut] 断言为准；
 - F4 运行时证据只用 godot_* 工具输出（如 godot_run_headless 的 fails=0）或 CI run 链接；本机 run_checks 运行时「未验证」行不得当证据；
 - F2 RK-027 开工说明引用 scripts/player/player.gd:396-449「增量实现」：战斗动画层只做键位→动画灰盒换皮，数值全取 .tres，脚本内不写死数值，伤害/判定/受击/弹反由 RK-024/025 接管。

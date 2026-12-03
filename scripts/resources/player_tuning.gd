@@ -15,6 +15,8 @@ const FIELDS: Array[String] = [
 	"jump_height", "time_to_apex", "fall_gravity_multiplier",
 	"coyote_time", "jump_buffer_time", "corner_correction", "denial_reason_grace",
 	"block_enter_delay", "block_move_mult",
+	"max_hp", "hurt_invuln", "hurt_stun", "block_damage_mult", "block_hitstun",
+	"block_knockback", "parry_window", "parry_recover", "parry_stagger", "land_duration",
 ]
 
 @export_group("水平移动")
@@ -67,9 +69,41 @@ const FIELDS: Array[String] = [
 ## @required
 @export_range(0.0, 1.0, 0.05, "suffix:倍") var block_move_mult: float = 0.0
 
+@export_group("战斗（M3）")
+## 玩家最大生命值（点）：M3 受击与 dead 的唯一扣血真源
+## @required
+@export var max_hp: int = 0
+## 受击后无敌时间（s）：GDD §3.2 全局规则
+## @required
+@export var hurt_invuln: float = 0.0
+## 受击硬直时间（s）：hurt 状态时长
+## @required
+@export var hurt_stun: float = 0.0
+## 格挡减伤倍率（×）：实际伤害 = int(damage × 该值)
+## @required
+@export var block_damage_mult: float = 0.0
+## 格挡被击中后的硬直时间（s）：block_recover 时长
+## @required
+@export var block_hitstun: float = 0.0
+## 格挡被击中后的击退速度（px/s）
+## @required
+@export var block_knockback: float = 0.0
+## 弹反窗口（s）：从进入 block 起算，不含 block_enter_delay
+## @required
+@export var parry_window: float = 0.0
+## 弹反收招时间（s）：parry 状态时长
+## @required
+@export var parry_recover: float = 0.0
+## 弹反成功后敌人硬直时间（s）
+## @required
+@export var parry_stagger: float = 0.0
+## 落地硬直时间（s）：land 状态时长（0.08 s ≈ 60fps 下 5 帧）
+## @required
+@export var land_duration: float = 0.0
+
 
 ## 缺失或不合法的字段名（空数组 = 数据完整）。
-## 这 14 个参数在玩法上都不允许为 0：速度为 0 走不动，时间为 0 会除零。
+## 这 24 个字段（含 10 个战斗字段）在玩法上都不允许为 0：速度为 0 走不动，时间为 0 会除零。
 func missing_fields() -> PackedStringArray:
 	var missing: PackedStringArray = PackedStringArray()
 	for field: String in FIELDS:

@@ -54,6 +54,16 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
 
 UNVERIFIED_PREFIX = "未验证"
 
+# preflight（M3-02）：插件托管的 autoload 脚本。godot_run_project 启动时插件会把它覆盖成
+# vendored 版本（print_debug→print、去显式类型、加 ParallaxBackground），一覆盖 check_constitution
+# 就连带 FAIL 3 项（§5 类型标注 / §5 日志前缀 / §6 禁用写法）。脚本只判定、不改树：
+# 静默改写会让「谁改了什么」无从追溯。CI 干净树自然通过。
+PLUGIN_MANAGED_PATHS: tuple[str, ...] = ("autoload/mcp_interaction_server.gd",)
+RESTORE_HINT = (
+    "git restore --source=HEAD --staged --worktree -- autoload/mcp_interaction_server.gd"
+)
+
+
 # 运行时探针（C 批，缺陷单 D1）：headless 跑 tests 的探针场景与回归场景。
 # 探针靠退出码与「[probe] summary fails=0」判定；回归场景要求退出码 0。
 # Godot 发现顺序：环境变量 RK_GODOT → PATH 上的 godot / godot4；找不到时打「未验证」行
@@ -308,6 +318,29 @@ def unregistered_lines(unverified: list[str], tokens: list[str]) -> list[str]:
     return [line for line in unverified if not any(pat.search(line) for pat in patterns)]
 
 
+def preflight_plugin_managed() -> list[str]:
+    """插件托管文件相对 HEAD 是否被改动/缺失（M3-02）。
+
+    返回问题行列表；空列表=干净。git 不可用时返回空（不阻塞无 git 环境），
+    退出码非 0/1 也按「无法判定」放行——preflight 只拦确定脏的情况。
+    """
+    problems: list[str] = []
+    for rel in PLUGIN_MANAGED_PATHS:
+        proc = subprocess.run(
+            ["git", "diff", "--quiet", "HEAD", "--", rel],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0:
+            continue
+        if proc.returncode != 1:
+            print(f"[run_checks] preflight 无法判定 {rel}（git exit={proc.returncode}），放行", file=sys.stderr)
+            continue
+        problems.append(f"[run_checks] preflight：插件托管文件被改动/缺失 → {rel}")
+    return problems
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="run_checks.py", description="RK-023 入库检查统一入口（全量）")
     p.add_argument("--quiet", action="store_true", help="只输出汇总表与「未验证」行")
@@ -350,6 +383,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not TOOLS.is_dir():
         print(f"[run_checks] 找不到 tools/：{TOOLS}", file=sys.stderr)
         return EXIT_ARGS
+
+    dirty = preflight_plugin_managed()
+    if dirty:
+        for line in dirty:
+            print(line, file=sys.stderr)
+        print(f"[run_checks] preflight FAIL：{len(dirty)} 个插件托管文件相对 HEAD 有改动/缺失；"
+              f"先复原再跑：{RESTORE_HINT}", file=sys.stderr)
+        return EXIT_FAIL
 
     rows: list[tuple[str, str, int]] = []
     unverified: list[str] = []

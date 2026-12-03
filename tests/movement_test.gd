@@ -80,7 +80,7 @@ func _add_floor(x: float, w: float, top: float) -> void:
 func _reset(x: float, top: float) -> void:
 	_release_all()
 	_player.global_position = Vector2(x, top)
-	_player.velocity = Vector2.ZERO
+	_player.call("reset_motion_state")
 	await _step(3)
 
 

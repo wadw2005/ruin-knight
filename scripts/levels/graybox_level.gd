@@ -144,7 +144,7 @@ func _physics_process(_delta: float) -> void:
 		print("[level] respawn reason=fell x=%.1f fallback=%s"
 			% [_checkpoint_position.x, "false" if target.is_equal_approx(_checkpoint_position) else "true"])
 		_player.global_position = target
-		_player.velocity = Vector2.ZERO
+		_player.call("reset_motion_state")
 		_camera.call("reset_look_ahead")
 
 
@@ -172,7 +172,7 @@ func _keep_in_arena() -> void:
 	## 与重生同一条判据：终点落点若被数据改成不可站立，也要回退并留日志（R5-03）。
 	var target: Vector2 = _resolved_respawn(_goal_center, "goal")
 	_player.global_position = target
-	_player.velocity = Vector2.ZERO
+	_player.call("reset_motion_state")
 	## 打印实际落点（回退时 x 会偏离 _goal_center.x，日志要说真话）。
 	print("[level] settle_guard x=%.0f" % target.x)
 

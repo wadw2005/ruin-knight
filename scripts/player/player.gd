@@ -36,6 +36,8 @@ var last_land_dx: float = 0.0
 var last_coyote_elapsed: float = 0.0
 var last_buffered_elapsed: float = 0.0
 var last_denied_reason: String = ""
+## 最近一次进入的状态名（M3 RK-024 观测，由 _enter_state 写入）
+var last_state: String = "idle"
 var jump_count: int = 0
 
 var _coyote_timer: float = 0.0
@@ -54,6 +56,8 @@ var _dropping: bool = false
 var _sliding: bool = false
 var _slide_start_x: float = 0.0
 var _accel_logged: bool = false
+## 落地硬直剩余时间（s）：>0 时拒绝跳/攻/防，动画保持 jump_fall 首帧
+var _land_timer: float = 0.0
 
 ## ── 战斗动画层（灰盒换皮：键位 → 动画）──
 ## 只决定「哪个键播哪条动画 + 期间锁什么」，不含伤害判定/受击（M3 RK-024/025 接管）。
@@ -153,7 +157,10 @@ func _is_fps_allowed(fps: float) -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	var grounded: bool = is_on_floor()
+	## 落地硬直计时先推进（哪怕通关锁定），否则 land 永冻
+	_land_timer = maxf(_land_timer - delta, 0.0)
+	## P1=A：起跳帧仍站在地上，不能算 grounded（否则 _jump_used 被清 → 一帧二段跳）
+	var grounded: bool = is_on_floor() and not _is_jumping
 	if grounded:
 		_coyote_timer = tuning.coyote_time
 		_air_elapsed = 0.0
@@ -217,7 +224,11 @@ func _sync_animation() -> void:
 	if _combat_state == "block":
 		_play_state("block")
 		return
-	if not is_on_floor():
+	## P5：land 复用 jump_fall 首帧（该动画仅 1 帧），不加新帧
+	if _land_timer > 0.0:
+		_play_state("jump_fall")
+		return
+	if not is_on_floor() or _is_jumping:
 		_play_state("jump_rise" if velocity.y < 0.0 else "jump_fall")
 	elif absf(velocity.x) > 5.0:
 		_play_state("run")
@@ -240,6 +251,14 @@ func _play_state(state: String) -> void:
 	_body_sprite.flip_h = _facing_left
 	if _weapon_sprite != null:
 		_weapon_sprite.flip_h = _facing_left
+
+
+## 统一状态观测（M3 RK-024）：只打印 enter 并记录 last_state，不改任何状态行为。
+## 覆盖 land / hurt / dead / attack_1..3 / block_recover / parry；idle/run/jump_* 由既有
+## jump_start / apex / land 等日志观测，不在此重复打点。
+func _enter_state(state_name: String) -> void:
+	last_state = state_name
+	print("[player] state event=enter state=%s" % state_name)
 
 
 func _update_buffer(delta: float) -> void:
@@ -301,6 +320,11 @@ func _apply_gravity(delta: float, grounded: bool) -> void:
 
 
 func _handle_jump_input(grounded: bool) -> void:
+	## land 硬直不可取消（GDD:196 必须等满 0.08 s），按键直接丢弃
+	if _land_timer > 0.0:
+		if Input.is_action_just_pressed("jump"):
+			print("[player] state event=locked state=land")
+		return
 	## 攻击/格挡期间不能起跳（docs/specs/player-combat.md C03、C09）
 	if _combat_state != "none":
 		if Input.is_action_just_pressed("jump"):
@@ -363,6 +387,27 @@ func _do_jump(kind: String) -> void:
 		print("[player] jump_coyote elapsed=%.3f" % _air_elapsed)
 
 
+## 传送 / 重生后复位运动与跳跃中间态。位置由调用方设置，速度在此清零。
+## 传送点视为「已着地」：否则传送后的首次接触会被当成落地沿，凭空进入 land 硬直并吞输入。
+## 必须清速度与空中计时：否则传送后沿旧速度继续上升，空中时间/弹跳判定全被污染。
+func reset_motion_state() -> void:
+	velocity = Vector2.ZERO
+	_is_jumping = false
+	_jump_used = false
+	_apex_logged = false
+	_jump_frames = 0
+	_air_elapsed = 0.0
+	_coyote_timer = 0.0
+	_buffer_timer = 0.0
+	_buffer_denial_logged = false
+	_land_timer = 0.0
+	_was_on_floor = true
+	if _dropping:
+		set_collision_mask_value(8, true)
+		_dropping = false
+	print("[player] reset_motion_state")
+
+
 func _correct_ceiling() -> void:
 	if not is_on_ceiling():
 		return
@@ -400,6 +445,16 @@ func _post_move(pre_move_vy: float) -> void:
 		_is_jumping = false
 		_jump_used = false
 		velocity.y = 0.0
+		## P1=A：落地沿优先消费跳跃缓冲（同帧起跳，不进入 land）；无缓冲才进 land 硬直
+		if _buffer_timer > 0.0:
+			var buffered_elapsed: float = tuning.jump_buffer_time - _buffer_timer
+			_do_jump("buffered")
+			last_buffered_elapsed = buffered_elapsed
+			print("[player] jump_buffered elapsed=%.3f" % buffered_elapsed)
+			_buffer_timer = 0.0
+		else:
+			_land_timer = tuning.land_duration
+			_enter_state("land")
 	_was_on_floor = grounded_now
 
 
@@ -432,9 +487,13 @@ func _update_combat(delta: float) -> void:
 			print("[player] state event=block_exit")
 
 	if Input.is_action_just_pressed("attack"):
-		_on_attack_pressed()
+		## land 硬直不可取消（GDD:196），攻击键直接丢弃
+		if _land_timer > 0.0:
+			print("[player] state event=locked state=land")
+		else:
+			_on_attack_pressed()
 	## 空中不能格挡（C10）：只认落地后新按下的 block，不含延迟期间松手
-	if _combat_state == "none" and is_on_floor() and Input.is_action_just_pressed("block"):
+	if _combat_state == "none" and is_on_floor() and _land_timer <= 0.0 and Input.is_action_just_pressed("block"):
 		_combat_state = "block_pending"
 		_block_hold = 0.0
 		print("[player] state event=block_hold")

@@ -1,8 +1,8 @@
 {
-  "captured_at": "2026-12-03T03:47:08+08:00",
-  "captured_commit": "b2ba923cb1c7d798dfb8a842285fa1b3237d969c",
+  "captured_at": "2026-12-03T22:01:06+08:00",
+  "captured_commit": "11efe18d1911ad7150d931903d3678c696ccf750",
   "captured_dirty": [],
-  "previous_captured_commit": "ae48ec90d85d7a1f5a4d75d9a425fb496053b6f1",
+  "previous_captured_commit": "b2ba923cb1c7d798dfb8a842285fa1b3237d969c",
   "note": "CI golden 快照基线：由本地基线 tests/golden/scene_metrics.json 确定性导出（删除 scenes/tests/art_full_test.tscn；该场景依赖窗口渲染，不在 headless CI 采集）。生成命令：py -3.12 out/exec-m1m2-fix/b5-t74-ci-export.py（批 5 收口重采后重导出，键数 559-59=500）。",
   "scenes": {
     "scenes/backgrounds/parallax_bg.tscn": {
@@ -474,7 +474,7 @@
         "test|name=S07|y": "30.6",
         "test|name=S08|elapsed": "0.083",
         "test|name=S09|jumps": "0",
-        "test|name=S10|elapsed": "0.083",
+        "test|name=S10|elapsed": "0.067",
         "test|name=S11|jumps": "0",
         "test|name=S12|jumps": "0",
         "test|name=corner|corrected_x": "95.0",

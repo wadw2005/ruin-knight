@@ -26,10 +26,16 @@ func _on_area_entered(area: Area2D) -> void:
 	if not CombatConsts.KINDS.has(kind):
 		push_error("[hurtbox] invalid_kind kind=%s" % kind)
 		return
-	## once_per_swing 记账在 Hitbox：同一次挥击的重复 overlap 在这里被挡掉
-	if area.has_method("register_hit") and not area.register_hit(target):
-		return
+	## 先预检、后结算：目标无敌/已死时 take_hit 返回 false，不消费这次挥击
+	if area.has_method("register_hit"):
+		if not area.has_method("can_hit") or not area.can_hit(target):
+			return
 	var knockback: float = 0.0
 	if area.has_method("get_knockback"):
 		knockback = area.get_knockback()
-	target.take_hit(area.get_damage(), kind, area, knockback)
+	var applied: Variant = target.take_hit(area.get_damage(), kind, area, knockback)
+	if not bool(applied):
+		return
+	## 只有实际命中才记账，避免无敌/已死目标吃掉 once_per_swing 窗口
+	if area.has_method("register_hit"):
+		area.register_hit(target)

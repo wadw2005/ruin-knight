@@ -644,16 +644,17 @@ func _end_combat(reason: String) -> void:
 ## 受击唯一入口（M3 批 2，player-combat.md §3）：由敌人 Hurtbox 转交，敌人不判断玩家状态。
 ## 无敌/已死时忽略；扣血在 HealthComponent.apply_damage（数值读 .tres），本函数只负责
 ## 打断战斗态 → 进 hurt 硬直 → 打结算日志。格挡减伤（C06）批 3 接入 apply_damage 的 mult。
-func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> void:
+## 返回 true 表示实际进入 hurt；非法 kind/无敌/已死/0 伤害返回 false，调用方据此记账。
+func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> bool:
 	## kind 白名单：空串/拼写错误（如 horizonal）直接拒绝，不让无效种类进入受击结算
 	if not CombatConsts.KINDS.has(kind):
 		push_error("[player] invalid_kind kind=%s" % kind)
-		return
+		return false
 	if _health == null or _health.is_invulnerable():
-		return
+		return false
 	var actual: int = _health.apply_damage(damage, 1.0)
 	if actual <= 0:
-		return
+		return false
 	_hurt_timer = tuning.hurt_stun
 	_land_timer = 0.0
 	## 受击打断空中缓冲：否则 hurt 结束时残留的缓冲会在落地沿起跳（M3-09 同源问题）
@@ -677,6 +678,7 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 		velocity.x = dir * knockback
 	_enter_state("hurt")
 	print("[player] combat event=hurt damage=%d hp=%d kind=%s" % [actual, _health.current_hp(), kind])
+	return true
 
 
 func _attack_step_total(index: int) -> float:

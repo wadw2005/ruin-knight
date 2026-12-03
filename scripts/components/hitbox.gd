@@ -33,10 +33,15 @@ func get_knockback() -> float:
 	return knockback
 
 
+## 预检：当前挥击是否还能命中该目标；只读，不记账。
+func can_hit(target: Node) -> bool:
+	return not once_per_swing or not _hit_ids.has(target.get_instance_id())
+
+
 ## 一次挥击只记一次命中：同目标重复命中返回 false（调用方据此跳过伤害）。
 ## 返回 true 表示本次命中已记账并发出 hit_landed。
 func register_hit(target: Node) -> bool:
-	if once_per_swing and _hit_ids.has(target.get_instance_id()):
+	if not can_hit(target):
 		return false
 	_hit_ids[target.get_instance_id()] = true
 	hit_landed.emit(target)

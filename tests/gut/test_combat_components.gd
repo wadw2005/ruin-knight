@@ -6,13 +6,16 @@ const HealthComponent = preload("res://scripts/components/health_component.gd")
 const Hitbox = preload("res://scripts/components/hitbox.gd")
 const Hurtbox = preload("res://scripts/components/hurtbox.gd")
 const PLAYER_TUNING: String = "res://data/player_tuning.tres"
+const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 
 class FakeTarget extends Node:
 	var calls: Array = []
+	var accept_hit: bool = true
 
-	func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> void:
+	func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> bool:
 		calls.append([damage, kind, source, knockback])
+		return accept_hit
 
 class FakeHitbox extends Area2D:
 	var damage: int = 18
@@ -27,6 +30,9 @@ class FakeHitbox extends Area2D:
 
 	func get_knockback() -> float:
 		return knockback
+
+	func can_hit(_target: Node) -> bool:
+		return true
 
 	func register_hit(_target: Node) -> bool:
 		return true
@@ -70,6 +76,26 @@ func test_health_invalid_stats_fail_closed() -> void:
 	assert_eq(health.current_hp(), 0, "无效组件不治疗")
 
 
+func test_health_set_stats_clamps_and_preserves_on_invalid() -> void:
+	var health: HealthComponent = HealthComponent.new()
+	health.stats = load(PLAYER_TUNING)
+	add_child_autofree(health)
+	assert_eq(health.apply_damage(18), 18, "先扣到 82")
+	assert_true(health.set_stats(load(MOSSGUARD_STATS)), "mossguard stats 可切换")
+	assert_eq(health.max_hp(), 40, "max_hp 刷新为 40")
+	assert_eq(health.current_hp(), 40, "82 被夹到新上限 40")
+	assert_false(health.is_invulnerable(), "切到无 hurt_invuln 的 stats 清掉旧无敌")
+	assert_false(health.set_stats(Resource.new()), "无效 stats 拒绝")
+	assert_true(health.is_valid(), "无效 stats 不破坏有效状态")
+	assert_eq(health.max_hp(), 40, "无效 stats 保留旧 max_hp")
+	assert_eq(health.current_hp(), 40, "无效 stats 保留旧 hp")
+	assert_true(health.set_stats(load(PLAYER_TUNING)), "切回玩家 stats")
+	assert_eq(health.max_hp(), 100, "max_hp 回到 100")
+	assert_eq(health.current_hp(), 40, "当前 hp 不回满")
+	health.heal(60)
+	assert_eq(health.current_hp(), 100, "治疗到 100")
+
+
 func test_player_null_tuning_skips_combat_setup() -> void:
 	var player: Node = PLAYER_SCENE.instantiate()
 	player.set("tuning", null)
@@ -87,9 +113,12 @@ func test_hitbox_once_per_swing_and_knockback() -> void:
 	var target: Node = Node.new()
 	add_child_autofree(target)
 	assert_eq(hitbox.get_knockback(), 40.0, "knockback 可读取")
+	assert_true(hitbox.can_hit(target), "首次可命中")
 	assert_true(hitbox.register_hit(target), "首次命中记账")
+	assert_false(hitbox.can_hit(target), "同一挥击已记账后预检为假")
 	assert_false(hitbox.register_hit(target), "同一次挥击重复命中被拒")
 	hitbox.reset_swing()
+	assert_true(hitbox.can_hit(target), "reset_swing 后预检恢复")
 	assert_true(hitbox.register_hit(target), "reset_swing 后可再次命中")
 
 
@@ -100,13 +129,13 @@ func test_player_take_hit_clears_buffer_and_is_invulnerable() -> void:
 	var hurt_stun: float = float(tuning.get("hurt_stun"))
 	player.set("_buffer_timer", 0.1)
 	player.set("_land_timer", 0.08)
-	player.call("take_hit", 18, "horizontal")
+	assert_true(player.call("take_hit", 18, "horizontal"), "首次受击实际进入 hurt")
 	assert_almost_eq(float(player.get("_buffer_timer")), 0.0, 0.0001, "受击清跳跃缓冲")
 	assert_almost_eq(float(player.get("_land_timer")), 0.0, 0.0001, "受击打断 land")
 	assert_almost_eq(float(player.get("_hurt_timer")), hurt_stun, 0.0001, "hurt 时长来自 .tres")
 	var health: Node = player.get("_health")
 	assert_eq(health.call("current_hp"), 82, "受击 100→82")
-	player.call("take_hit", 18, "horizontal")
+	assert_false(player.call("take_hit", 18, "horizontal"), "无敌期第二次受击返回 false")
 	assert_eq(health.call("current_hp"), 82, "无敌期第二次受击不扣血")
 
 
@@ -114,7 +143,7 @@ func test_player_take_hit_rejects_invalid_kind() -> void:
 	var player: Node = PLAYER_SCENE.instantiate()
 	add_child_autofree(player)
 	var health: Node = player.get("_health")
-	player.call("take_hit", 18, "horizonal")
+	assert_false(player.call("take_hit", 18, "horizonal"), "非法 kind 返回 false")
 	assert_eq(health.call("current_hp"), 100, "非法 kind 不扣血")
 	assert_almost_eq(float(player.get("_hurt_timer")), 0.0, 0.0001, "非法 kind 不进入 hurt")
 
@@ -136,6 +165,37 @@ func test_hurtbox_forwards_damage_kind_source_knockback() -> void:
 	assert_eq(target.calls[0][1], "horizontal", "kind 透传")
 	assert_eq(target.calls[0][2], hitbox, "source 透传")
 	assert_eq(target.calls[0][3], 40.0, "knockback 透传")
+
+
+func test_hurtbox_retries_after_target_rejects() -> void:
+	var root: Node = Node.new()
+	add_child_autofree(root)
+	var target: FakeTarget = FakeTarget.new()
+	target.name = "Target"
+	target.accept_hit = false
+	root.add_child(target)
+	var hurtbox: Hurtbox = Hurtbox.new()
+	hurtbox.target_path = NodePath("../Target")
+	root.add_child(hurtbox)
+	var hitbox: Hitbox = Hitbox.new()
+	hitbox.damage = 18
+	hitbox.kind = "horizontal"
+	hitbox.knockback = 40.0
+	add_child_autofree(hitbox)
+	var landed: Array = []
+	hitbox.hit_landed.connect(func(node: Node) -> void: landed.append(node))
+	hurtbox._on_area_entered(hitbox)
+	assert_eq(target.calls.size(), 1, "拒伤仍调用目标一次")
+	assert_eq(hitbox._hit_ids.size(), 0, "拒伤不记账")
+	assert_eq(landed.size(), 0, "拒伤不发 hit_landed")
+	target.accept_hit = true
+	hurtbox._on_area_entered(hitbox)
+	assert_eq(target.calls.size(), 2, "目标接受后重试成功")
+	assert_eq(hitbox._hit_ids.size(), 1, "接受后才记账")
+	assert_eq(landed.size(), 1, "真实命中发一次 hit_landed")
+	hurtbox._on_area_entered(hitbox)
+	assert_eq(target.calls.size(), 2, "同挥击第三次 overlap 被 can_hit 挡住")
+	assert_eq(landed.size(), 1, "hit_landed 仍只有一次")
 
 
 func test_hurtbox_rejects_invalid_kind_before_bookkeeping() -> void:

@@ -8,6 +8,7 @@ signal health_changed(current: int, max_hp: int)
 signal died
 
 ## 角色数值资源：需提供 get("max_hp")；可选 get("hurt_invuln")（缺省视为 0，无无敌）。
+## 运行期替换请调用 set_stats()；直接赋值 stats 不会刷新缓存的 _max_hp。
 @export var stats: Resource
 
 var _hp: int = 0
@@ -26,25 +27,49 @@ static func reduce_damage(damage: int, mult: float) -> int:
 ## 后续扣血/治疗全部拒绝（fail-closed，不把 0 当合法血量静默放行）。
 func _ready() -> void:
 	_valid = false
-	if stats == null:
-		push_error("[health] stats_missing")
+	if not _apply_stats(stats):
 		return
+	_hp = _max_hp
+
+
+## 校验并应用 stats；全部校验通过后才写字段，失败保留旧状态。
+func _apply_stats(new_stats: Resource) -> bool:
+	if new_stats == null:
+		push_error("[health] stats_missing")
+		return false
 	## Godot 4 的 Object.get() 只收一个参数（无默认值），缺键返回 null
-	var hp_val: Variant = stats.get("max_hp")
+	var hp_val: Variant = new_stats.get("max_hp")
 	if hp_val == null or int(hp_val) <= 0:
 		push_error("[health] max_hp_invalid value=%s" % str(hp_val))
-		return
-	var invuln: Variant = stats.get("hurt_invuln")
+		return false
+	var invuln: Variant = new_stats.get("hurt_invuln")
 	var invuln_time: float = 0.0
 	if invuln != null:
 		invuln_time = float(invuln)
 		if invuln_time < 0.0:
 			push_error("[health] hurt_invuln_invalid value=%s" % str(invuln))
-			return
+			return false
+	stats = new_stats
 	_max_hp = int(hp_val)
-	_hp = _max_hp
 	_invuln_time = invuln_time
 	_valid = true
+	return true
+
+
+## 运行期替换 stats：成功刷新 max_hp/hurt_invuln，并把当前 hp 夹到新上限。
+## 无效 stats 返回 false，保留旧 stats 与旧血量；调用方必须处理 false。
+func set_stats(new_stats: Resource) -> bool:
+	var old_max: int = _max_hp
+	var old_hp: int = _hp
+	if not _apply_stats(new_stats):
+		return false
+	if _hp > _max_hp:
+		_hp = _max_hp
+	if _invuln_timer > _invuln_time:
+		_invuln_timer = _invuln_time
+	if _hp != old_hp or _max_hp != old_max:
+		health_changed.emit(_hp, _max_hp)
+	return true
 
 
 func _physics_process(delta: float) -> void:

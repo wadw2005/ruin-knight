@@ -54,6 +54,25 @@
 - 证据：批 2 修提交 `241e7ad`；处置与实跑记录见 `out/exec-m1m2-fix/M3-batch02-dev.md` §10.1/§10.3（该记录不在本条重跑）。
 - 影响：批 4 迁移表仍须把 hurt/dead 的落地规则写死并加非法迁移用例。
 
+## 2.2d BUG-118（M3-10 转正，2026-12-04）
+
+- 产生批次：M3 批 2 衍生审计。
+- 现象：HealthComponent.max_hp() 返回 _ready 缓存的 _max_hp；运行期替换 stats 后 max_hp 仍是旧值。
+- 修法：新增 set_stats(new_stats: Resource) -> bool，抽 _apply_stats() 校验 max_hp/hurt_invuln；成功刷新 _max_hp/_invuln_time/_valid，hp 超新上限时 clamp，旧无敌超过新 hurt_invuln 时清零，max/hp 变化 emit health_changed；无效 stats 返回 false 并保留旧状态；直接赋值 stats 仍绕过缓存，注释已写明。
+- 测试：GUT test_health_set_stats_clamps_and_preserves_on_invalid 覆盖 100→82、切 mossguard 后 max 40/hp clamp 40/旧无敌清零、无效 Resource 返回 false 且 max/hp 不变、切回 player max 100/hp 仍 40、heal 到 100。
+- 提交：G2（本批）。
+- 影响：M3 后换装/换配置须走 set_stats；GUT 之外暂无生产消费者。
+
+## 2.2e BUG-119（M3-11 转正，2026-12-04）
+
+- 产生批次：M3 批 2 衍生审计。
+- 现象：Hurtbox 先 register_hit(target) 再 target.take_hit()；目标无敌/已死时该次挥击已记为命中，同一 active 窗口内无敌结束也不会再命中。
+- 修法：Hitbox 新增 can_hit(target) 只读预检；Hurtbox 先 can_hit，take_hit 返回 true 后才 register_hit；Player.take_hit 改返回 bool，非法 kind/无敌/已死/0 伤害返回 false；hit_landed 只在真实命中后发一次。
+- 测试：GUT test_hurtbox_retries_after_target_rejects 覆盖拒伤不记账、接受后重试记账、第三次 overlap 被 can_hit 挡住、hit_landed 只发一次；C04 探针 hp_chain=100,82,82,64 不变。
+- 提交：G2（本批）。
+- 影响：调用方若实现 take_hit 必须返回 bool；生产 Hitbox/Hurtbox 已一致，暂无其他调用点。
+
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

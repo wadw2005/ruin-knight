@@ -321,10 +321,12 @@ def unregistered_lines(unverified: list[str], tokens: list[str]) -> list[str]:
 def preflight_plugin_managed() -> list[str]:
     """插件托管文件相对 HEAD 是否被改动/缺失（M3-02）。
 
-    返回问题行列表；空列表=干净。git 不可用时返回空（不阻塞无 git 环境），
-    退出码非 0/1 也按「无法判定」放行——preflight 只拦确定脏的情况。
+    返回问题行列表；空列表=干净。fail-closed：git 缺失或退出码异常时也返回问题行，
+    因为这些正是无法证明 autoload 没有被覆盖的场合。
     """
     problems: list[str] = []
+    if shutil.which("git") is None:
+        return ["[run_checks] preflight：找不到 git，无法核验插件托管文件（fail-closed）"]
     for rel in PLUGIN_MANAGED_PATHS:
         proc = subprocess.run(
             ["git", "diff", "--quiet", "HEAD", "--", rel],
@@ -334,10 +336,10 @@ def preflight_plugin_managed() -> list[str]:
         )
         if proc.returncode == 0:
             continue
-        if proc.returncode != 1:
-            print(f"[run_checks] preflight 无法判定 {rel}（git exit={proc.returncode}），放行", file=sys.stderr)
+        if proc.returncode == 1:
+            problems.append(f"[run_checks] preflight：插件托管文件被改动/缺失 → {rel}")
             continue
-        problems.append(f"[run_checks] preflight：插件托管文件被改动/缺失 → {rel}")
+        problems.append(f"[run_checks] preflight：git 无法判定 {rel}（exit={proc.returncode}）→ fail-closed")
     return problems
 
 

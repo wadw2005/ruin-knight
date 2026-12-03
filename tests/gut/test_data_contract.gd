@@ -74,6 +74,23 @@ func test_parry_window_contract_declared() -> void:
 	assert_not_null(tuning, "player_tuning 可加载")
 	assert_almost_eq(tuning.parry_window, 0.15, 0.0001, "parry_window 数据值 0.15 s")
 
+## ②玩家战斗字段值跟随数据（M3 批 1 新增 10 字段，防止只断言 parry_window）。
+func test_player_combat_values_follow_data() -> void:
+	var tuning = load(PLAYER_TUNING)
+	assert_not_null(tuning, "player_tuning 可加载")
+	assert_eq(PlayerTuningScript.FIELDS.size(), 24, "FIELDS 数量 = 24（14 移动 + 10 战斗）")
+	assert_eq(tuning.max_hp, 100, "max_hp 数据值 100")
+	assert_almost_eq(tuning.hurt_invuln, 0.90, 0.0001, "hurt_invuln 数据值 0.90 s")
+	assert_almost_eq(tuning.hurt_stun, 0.22, 0.0001, "hurt_stun 数据值 0.22 s")
+	assert_almost_eq(tuning.block_damage_mult, 0.20, 0.0001, "block_damage_mult 数据值 0.20")
+	assert_almost_eq(tuning.block_hitstun, 0.18, 0.0001, "block_hitstun 数据值 0.18 s")
+	assert_almost_eq(tuning.block_knockback, 60.0, 0.001, "block_knockback 数据值 60 px/s")
+	assert_almost_eq(tuning.parry_window, 0.15, 0.0001, "parry_window 数据值 0.15 s")
+	assert_almost_eq(tuning.parry_recover, 0.10, 0.0001, "parry_recover 数据值 0.10 s")
+	assert_almost_eq(tuning.parry_stagger, 1.10, 0.0001, "parry_stagger 数据值 1.10 s")
+	assert_almost_eq(tuning.land_duration, 0.08, 0.0001, "land_duration 数据值 0.08 s")
+
+
 ## ③anim_table 结构有效：条目数下限（当前 57）+ 全量坏条目扫描（state 空/frames<1/fps<=0）。
 func test_anim_table_structure_valid() -> void:
 	assert_true(ResourceLoader.exists(ANIM_TABLE), "anim_table.tres 存在")

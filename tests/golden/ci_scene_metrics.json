@@ -3,7 +3,7 @@
   "captured_commit": "11efe18d1911ad7150d931903d3678c696ccf750",
   "captured_dirty": [],
   "previous_captured_commit": "b2ba923cb1c7d798dfb8a842285fa1b3237d969c",
-  "note": "CI golden 快照基线：由本地基线 tests/golden/scene_metrics.json 确定性导出（删除 scenes/tests/art_full_test.tscn；该场景依赖窗口渲染，不在 headless CI 采集）。生成命令：py -3.12 out/exec-m1m2-fix/b5-t74-ci-export.py（批 5 收口重采后重导出，键数 559-59=500）。",
+  "note": "CI golden 快照基线：由本地基线 tests/golden/scene_metrics.json 确定性导出（删除 scenes/tests/art_full_test.tscn；该场景依赖窗口渲染，不在 headless CI 采集）。生成命令：py -3.12 out/exec-m1m2-fix/b5-t74-ci-export.py（2026-12-03 M3 批 1 重采后重导出，键数 559-59=500）。",
   "scenes": {
     "scenes/backgrounds/parallax_bg.tscn": {
       "exit_code": 0,

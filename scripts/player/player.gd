@@ -390,6 +390,7 @@ func _do_jump(kind: String) -> void:
 ## 传送 / 重生后复位运动与跳跃中间态。位置由调用方设置，速度在此清零。
 ## 传送点视为「已着地」：否则传送后的首次接触会被当成落地沿，凭空进入 land 硬直并吞输入。
 ## 必须清速度与空中计时：否则传送后沿旧速度继续上升，空中时间/弹跳判定全被污染。
+## 战斗中间态一并清空：传送后不应保留攻击/格挡的计时与索引。
 func reset_motion_state() -> void:
 	velocity = Vector2.ZERO
 	_is_jumping = false
@@ -401,6 +402,12 @@ func reset_motion_state() -> void:
 	_buffer_timer = 0.0
 	_buffer_denial_logged = false
 	_land_timer = 0.0
+	_combat_state = "none"
+	_attack_index = -1
+	_attack_elapsed = 0.0
+	_combo_buffered = false
+	_block_hold = 0.0
+	_block_walk_logged = false
 	_was_on_floor = true
 	if _dropping:
 		set_collision_mask_value(8, true)
@@ -452,7 +459,9 @@ func _post_move(pre_move_vy: float) -> void:
 			last_buffered_elapsed = buffered_elapsed
 			print("[player] jump_buffered elapsed=%.3f" % buffered_elapsed)
 			_buffer_timer = 0.0
-		else:
+		## 落地帧攻击已在 _update_combat 里先起手；此时保持攻击态、不叠 land，
+		## 否则 last_state=land 而实际行为是 attack，观测自相矛盾。
+		elif _combat_state == "none":
 			_land_timer = tuning.land_duration
 			_enter_state("land")
 	_was_on_floor = grounded_now

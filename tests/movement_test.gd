@@ -39,6 +39,8 @@ func _run_all() -> void:
 	await _test_s10()
 	await _test_s11()
 	await _test_s12()
+	await _test_l01_land_lock()
+	await _test_l02_buffered_land_skip()
 	await _test_corner_correction()
 
 
@@ -336,6 +338,68 @@ func _test_s12() -> void:
 	Input.action_release("jump")
 	await _step(1)
 	_check("S12", _player.jump_count == jumps_before and _player.last_denied_reason == "airborne", "jumps=%d reason=%s" % [_player.jump_count - jumps_before, _player.last_denied_reason])
+
+
+## L01：无缓冲落地进入 land 硬直；land 期间跳跃被拒，硬直结束后恢复。
+func _test_l01_land_lock() -> void:
+	_new_world()
+	_add_floor(-200.0, 600.0, 0.0)
+	await _reset(0.0, 0.0)
+	## 传送后 _was_on_floor=true；先离地，让落地沿重新有效
+	_player.global_position = Vector2(0.0, -120.0)
+	await _step(2)
+	var guard: int = 0
+	while not (_player.is_on_floor() and float(_player.get("_land_timer")) > 0.0) and guard < 180:
+		await _step(1)
+		guard += 1
+	var entered: bool = _player.last_state == "land" and float(_player.get("_land_timer")) > 0.0
+	var jumps_before: int = _player.jump_count
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	var locked: bool = _player.jump_count == jumps_before and float(_player.get("_land_timer")) > 0.0
+	guard = 0
+	while float(_player.get("_land_timer")) > 0.0 and guard < 30:
+		await _step(1)
+		guard += 1
+	Input.action_press("jump")
+	await _step(1)
+	Input.action_release("jump")
+	var recovered: bool = _player.jump_count == jumps_before + 1
+	var ok: bool = entered and locked and recovered
+	_check("L01", ok, "land_enter_locked_recovered" if ok else "land=%s locked=%s recovered=%s" % [entered, locked, recovered])
+
+
+## L02：落地沿有跳跃缓冲时同帧起跳，不进入 land。
+func _test_l02_buffered_land_skip() -> void:
+	_new_world()
+	_add_floor(-200.0, 600.0, 0.0)
+	await _reset(0.0, 0.0)
+	_player.global_position = Vector2(0.0, -100.0)
+	await _step(2)
+	var guard: int = 0
+	var pressed: bool = false
+	while guard < 180:
+		await _step(1)
+		guard += 1
+		if _player.velocity.y > 0.0:
+			var predicted: float = _player.global_position.y + absf(_player.velocity.y) * 0.09
+			if predicted >= 0.0:
+				_player.last_buffered_elapsed = 0.0
+				Input.action_press("jump")
+				pressed = true
+				break
+	Input.action_release("jump")
+	var jumps_before: int = _player.jump_count
+	guard = 0
+	while _player.last_buffered_elapsed == 0.0 and guard < 60:
+		await _step(1)
+		guard += 1
+	var buffered: bool = _player.last_buffered_elapsed > 0.0
+	var skipped_land: bool = float(_player.get("_land_timer")) == 0.0
+	var jumped: bool = _player.jump_count == jumps_before + 1
+	var ok: bool = pressed and buffered and skipped_land and jumped
+	_check("L02", ok, "buffered_land_skipped" if ok else "pressed=%s buffered=%s skipped=%s jumped=%s" % [pressed, buffered, skipped_land, jumped])
 
 
 func _test_corner_correction() -> void:

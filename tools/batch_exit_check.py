@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -119,12 +120,19 @@ def read_excused_paths(root: Path) -> set[str]:
 
 
 def plugin_managed_dirty(root: Path) -> list[str]:
-    """插件托管文件相对 HEAD 是否改动/缺失（M3-02；空列表=干净）。"""
+    """插件托管文件相对 HEAD 是否改动/缺失（M3-02；空列表=干净）。
+
+    fail-closed：git 缺失或退出码异常时同样返回问题行，不能把「无法判定」当干净。
+    """
     rel = "autoload/mcp_interaction_server.gd"
+    if shutil.which("git") is None:
+        return [f"{rel}（找不到 git，无法核验 → fail-closed）"]
     proc = run_git(root, ["diff", "--quiet", "HEAD", "--", rel])
+    if proc.returncode == 0:
+        return []
     if proc.returncode == 1:
-        return [rel]
-    return []
+        return [f"{rel}（先 git restore --source=HEAD --staged --worktree -- {rel}）"]
+    return [f"{rel}（git diff exit={proc.returncode}，无法判定 → fail-closed）"]
 
 
 def check_batch(root: Path, args: argparse.Namespace) -> dict:
@@ -135,7 +143,7 @@ def check_batch(root: Path, args: argparse.Namespace) -> dict:
     # 0 插件托管文件（M3-02）：窗口跑覆盖 autoload 是插件行为，必须复原再判定
     dirty_plugin = plugin_managed_dirty(root)
     if dirty_plugin:
-        fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}（先 git restore --source=HEAD --staged --worktree -- {dirty_plugin[0]}）")
+        fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}")
 
     # ① 体积
     num_cmd = ["git", "-C", str(root), "diff", "--numstat", spec]
@@ -268,7 +276,7 @@ def check_exit(root: Path) -> dict:
     fails: list[str] = []
     dirty_plugin = plugin_managed_dirty(root)
     if dirty_plugin:
-        fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}（先 git restore --source=HEAD --staged --worktree -- {dirty_plugin[0]}）")
+        fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}")
     cmp_proc = subprocess.run(
         [sys.executable, str(root / "tools" / "compare_golden.py"), "--json"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",

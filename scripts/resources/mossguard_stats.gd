@@ -4,13 +4,14 @@ extends Resource
 ## kind 三选一（horizontal/vertical/projectile）：horizontal 可格挡可弹反；
 ## vertical/projectile 均不可格挡、不可弹反（player-combat.md §2）。
 ## 攻击判定盒（26×20 横扫 / 48×24 震波 / 6×6 石弹）属 M4 敌人行为数据，本 .tres 暂不落，见 D4 裁定。
+## kind 允许集唯一来源：scripts/shared/combat_consts.gd。
 
+const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 const FIELDS: Array[String] = [
 	"max_hp", "sweep_damage", "sweep_windup", "sweep_kind",
 	"shockwave_damage", "shockwave_kind", "stone_damage", "stone_kind",
 	"hurt_stun", "knockback", "hurtbox_size", "hurtbox_offset",
 ]
-const KINDS: Array[String] = ["horizontal", "vertical", "projectile"]
 
 ## 最大生命值（点）
 ## @required
@@ -69,15 +70,15 @@ func missing_fields() -> PackedStringArray:
 		missing.append("sweep_damage")
 	if sweep_windup <= 0.0:
 		missing.append("sweep_windup")
-	if not KINDS.has(sweep_kind):
+	if not CombatConsts.KINDS.has(sweep_kind):
 		missing.append("sweep_kind")
 	if shockwave_damage <= 0:
 		missing.append("shockwave_damage")
-	if not KINDS.has(shockwave_kind):
+	if not CombatConsts.KINDS.has(shockwave_kind):
 		missing.append("shockwave_kind")
 	if stone_damage <= 0:
 		missing.append("stone_damage")
-	if not KINDS.has(stone_kind):
+	if not CombatConsts.KINDS.has(stone_kind):
 		missing.append("stone_kind")
 	if hurt_stun <= 0.0:
 		missing.append("hurt_stun")

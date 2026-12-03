@@ -18,6 +18,8 @@ const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
 ## 受击组件（M3 批 2，P3 裁定）：HealthComponent 管血量/无敌，Hurtbox 检测攻击框。
 const HealthComponentRes = preload("res://scripts/components/health_component.gd")
 const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
+## kind 允许集唯一来源：scripts/shared/combat_consts.gd
+const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 
 ## 玩家唯一武器：data/weapon_rusted_blade.tres
 @export var weapon: WeaponDataRes = preload("res://data/weapon_rusted_blade.tres")
@@ -96,6 +98,9 @@ func _ready() -> void:
 ## 装配受击组件（M3 批 2）：HealthComponent 管血/无敌，Hurtbox 检测攻击框。
 ## 程序化装配，不改 golden 的 scenes/player.tscn；两个组件 _ready 全程静默（不产日志/指标）。
 func _setup_combat_components() -> void:
+	## 非法配置（tuning 为空）不在缺失资源上继续解引用；_validate_tuning 已报错
+	if tuning == null:
+		return
 	_health = HealthComponentRes.new()
 	_health.stats = tuning
 	add_child(_health)
@@ -189,6 +194,9 @@ func _is_fps_allowed(fps: float) -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	## 非法配置：tuning 为空时不再进入重力/移动，避免在缺失资源上反复报错
+	if tuning == null:
+		return
 	## 落地硬直计时先推进（哪怕通关锁定），否则 land 永冻
 	_land_timer = maxf(_land_timer - delta, 0.0)
 	## 受击硬直计时同步推进（M3 批 2）
@@ -637,6 +645,10 @@ func _end_combat(reason: String) -> void:
 ## 无敌/已死时忽略；扣血在 HealthComponent.apply_damage（数值读 .tres），本函数只负责
 ## 打断战斗态 → 进 hurt 硬直 → 打结算日志。格挡减伤（C06）批 3 接入 apply_damage 的 mult。
 func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> void:
+	## kind 白名单：空串/拼写错误（如 horizonal）直接拒绝，不让无效种类进入受击结算
+	if not CombatConsts.KINDS.has(kind):
+		push_error("[player] invalid_kind kind=%s" % kind)
+		return
 	if _health == null or _health.is_invulnerable():
 		return
 	var actual: int = _health.apply_damage(damage, 1.0)

@@ -70,6 +70,14 @@ func test_health_invalid_stats_fail_closed() -> void:
 	assert_eq(health.current_hp(), 0, "无效组件不治疗")
 
 
+func test_player_null_tuning_skips_combat_setup() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	player.set("tuning", null)
+	add_child_autofree(player)
+	assert_null(player.get("_health"), "null tuning 不装配 HealthComponent")
+	assert_null(player.get_node_or_null("Hurtbox"), "null tuning 不装配 Hurtbox")
+
+
 func test_hitbox_once_per_swing_and_knockback() -> void:
 	var hitbox: Hitbox = Hitbox.new()
 	hitbox.damage = 18
@@ -102,6 +110,15 @@ func test_player_take_hit_clears_buffer_and_is_invulnerable() -> void:
 	assert_eq(health.call("current_hp"), 82, "无敌期第二次受击不扣血")
 
 
+func test_player_take_hit_rejects_invalid_kind() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	var health: Node = player.get("_health")
+	player.call("take_hit", 18, "horizonal")
+	assert_eq(health.call("current_hp"), 100, "非法 kind 不扣血")
+	assert_almost_eq(float(player.get("_hurt_timer")), 0.0, 0.0001, "非法 kind 不进入 hurt")
+
+
 func test_hurtbox_forwards_damage_kind_source_knockback() -> void:
 	var root: Node = Node.new()
 	add_child_autofree(root)
@@ -119,3 +136,21 @@ func test_hurtbox_forwards_damage_kind_source_knockback() -> void:
 	assert_eq(target.calls[0][1], "horizontal", "kind 透传")
 	assert_eq(target.calls[0][2], hitbox, "source 透传")
 	assert_eq(target.calls[0][3], 40.0, "knockback 透传")
+
+
+func test_hurtbox_rejects_invalid_kind_before_bookkeeping() -> void:
+	var root: Node = Node.new()
+	add_child_autofree(root)
+	var target: FakeTarget = FakeTarget.new()
+	target.name = "Target"
+	root.add_child(target)
+	var hurtbox: Hurtbox = Hurtbox.new()
+	hurtbox.target_path = NodePath("../Target")
+	root.add_child(hurtbox)
+	var hitbox: Hitbox = Hitbox.new()
+	hitbox.damage = 18
+	hitbox.kind = "horizonal"
+	add_child_autofree(hitbox)
+	hurtbox._on_area_entered(hitbox)
+	assert_eq(target.calls.size(), 0, "非法 kind 不透传")
+	assert_eq(hitbox._hit_ids.size(), 0, "非法 kind 不记账")

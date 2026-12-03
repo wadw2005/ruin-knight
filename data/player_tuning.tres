@@ -28,3 +28,5 @@ parry_window = 0.15
 parry_recover = 0.1
 parry_stagger = 1.1
 land_duration = 0.08
+hurtbox_size = Vector2(10, 16)
+hurtbox_offset = Vector2(0, -8)

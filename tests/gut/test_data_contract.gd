@@ -43,23 +43,28 @@ func test_mossguard_stats_contract_declared() -> void:
 	assert_eq(found.get("sweep_windup"), 0.55, "sweep_windup 合同值 0.55")
 	assert_eq(found.get("shockwave_damage"), 20.0, "shockwave_damage 合同值 20")
 	assert_eq(found.get("stone_damage"), 12.0, "stone_damage 合同值 12")
+	assert_eq(found.get("hurt_stun"), 0.12, "hurt_stun 合同值 0.12")
+	assert_eq(found.get("knockback"), 40.0, "knockback 合同值 40")
 
-## ①哨兵已交付（M3 批 2）：tres 存在且 10 字段与 A1 合同值等价（load 后断言，防只判存在）。
+## ①哨兵已交付（M3 批 2）：tres 存在且 12 字段与 A1 合同值等价（load 后断言，防只判存在）。
 func test_mossguard_stats_values_follow_data() -> void:
 	assert_true(ResourceLoader.exists(MOSSGUARD_STATS), "mossguard_stats.tres 已交付")
 	var stats = load(MOSSGUARD_STATS)
 	assert_not_null(stats, "mossguard_stats 可加载")
-	assert_eq(MossguardStatsScript.FIELDS.size(), 10, "FIELDS 数量 = 10")
+	assert_eq(MossguardStatsScript.FIELDS.size(), 12, "FIELDS 数量 = 12")
 	assert_eq(stats.max_hp, 40, "max_hp 数据值 40")
 	assert_eq(stats.sweep_damage, 18, "sweep_damage 数据值 18")
 	assert_almost_eq(stats.sweep_windup, 0.55, 0.0001, "sweep_windup 数据值 0.55 s")
 	assert_eq(stats.sweep_kind, "horizontal", "sweep_kind = horizontal（可格挡可弹反）")
 	assert_eq(stats.shockwave_damage, 20, "shockwave_damage 数据值 20")
-	assert_eq(stats.shockwave_kind, "vertical", "shockwave_kind = vertical（只能格挡）")
+	assert_eq(stats.shockwave_kind, "vertical", "shockwave_kind = vertical（不可格挡/不可弹反）")
 	assert_eq(stats.stone_damage, 12, "stone_damage 数据值 12")
-	assert_eq(stats.stone_kind, "projectile", "stone_kind = projectile（只能格挡）")
-	assert_true(stats.hurtbox_size.x > 0 and stats.hurtbox_size.y > 0, "hurtbox_size 为正尺寸")
-	assert_eq(stats.missing_fields().size(), 0, "missing_fields 为空（10 字段全齐）")
+	assert_eq(stats.stone_kind, "projectile", "stone_kind = projectile（不可格挡/不可弹反）")
+	assert_almost_eq(stats.hurt_stun, 0.12, 0.0001, "hurt_stun 数据值 0.12 s")
+	assert_almost_eq(stats.knockback, 40.0, 0.0001, "knockback 数据值 40 px/s")
+	assert_eq(stats.hurtbox_size, Vector2i(16, 22), "hurtbox_size = 16×22（GDD §2.6）")
+	assert_eq(stats.hurtbox_offset, Vector2i(0, -11), "hurtbox_offset = (0,-11)（GDD §2.6）")
+	assert_eq(stats.missing_fields().size(), 0, "missing_fields 为空（12 字段全齐）")
 
 ## ②玩家 tuning 数据完整：tres 可加载且 missing_fields() 为空（FIELDS 全部非零）。
 func test_player_tuning_loads_complete() -> void:
@@ -88,11 +93,11 @@ func test_parry_window_contract_declared() -> void:
 	assert_not_null(tuning, "player_tuning 可加载")
 	assert_almost_eq(tuning.parry_window, 0.15, 0.0001, "parry_window 数据值 0.15 s")
 
-## ②玩家战斗字段值跟随数据（M3 批 1 新增 10 字段，防止只断言 parry_window）。
+## ②玩家战斗字段值跟随数据（M3 批 1 新增 10 字段 + 批 2 修 2 个受击框字段，防止只断言 parry_window）。
 func test_player_combat_values_follow_data() -> void:
 	var tuning = load(PLAYER_TUNING)
 	assert_not_null(tuning, "player_tuning 可加载")
-	assert_eq(PlayerTuningScript.FIELDS.size(), 24, "FIELDS 数量 = 24（14 移动 + 10 战斗）")
+	assert_eq(PlayerTuningScript.FIELDS.size(), 26, "FIELDS 数量 = 26（14 移动 + 12 战斗/受击）")
 	assert_eq(tuning.max_hp, 100, "max_hp 数据值 100")
 	assert_almost_eq(tuning.hurt_invuln, 0.90, 0.0001, "hurt_invuln 数据值 0.90 s")
 	assert_almost_eq(tuning.hurt_stun, 0.22, 0.0001, "hurt_stun 数据值 0.22 s")
@@ -103,6 +108,17 @@ func test_player_combat_values_follow_data() -> void:
 	assert_almost_eq(tuning.parry_recover, 0.10, 0.0001, "parry_recover 数据值 0.10 s")
 	assert_almost_eq(tuning.parry_stagger, 1.10, 0.0001, "parry_stagger 数据值 1.10 s")
 	assert_almost_eq(tuning.land_duration, 0.08, 0.0001, "land_duration 数据值 0.08 s")
+	assert_eq(tuning.hurtbox_size, Vector2(10, 16), "hurtbox_size = 10×16（GDD §2.6）")
+	assert_eq(tuning.hurtbox_offset, Vector2(0, -8), "hurtbox_offset = (0,-8)（GDD §2.6）")
+
+
+## ①kind 白名单与 (0,0) 偏移：拼写错误必须判缺，合法零偏移不得误判。
+func test_mossguard_kind_whitelist_and_zero_offset() -> void:
+	var stats: MossguardStatsScript = MossguardStatsScript.new()
+	stats.sweep_kind = "horizonal"
+	assert_true(stats.missing_fields().has("sweep_kind"), "拼写错误 horizonal 被判缺")
+	stats.hurtbox_offset = Vector2i.ZERO
+	assert_false(stats.missing_fields().has("hurtbox_offset"), "合法 (0,0) 偏移不被判缺")
 
 
 ## ③anim_table 结构有效：条目数下限（当前 57）+ 全量坏条目扫描（state 空/frames<1/fps<=0）。

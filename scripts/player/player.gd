@@ -106,9 +106,10 @@ func _setup_combat_components() -> void:
 	hurtbox.collision_mask = 48
 	var shape: CollisionShape2D = CollisionShape2D.new()
 	var rect: RectangleShape2D = RectangleShape2D.new()
-	rect.size = Vector2(8.0, 14.0)  # 与物理碰撞盒一致
+	## 受击盒尺寸/偏移来自 data/player_tuning.tres（GDD §2.6：10×16，上浮 2 px）
+	rect.size = tuning.hurtbox_size
 	shape.shape = rect
-	shape.position = Vector2(0.0, -7.0)
+	shape.position = tuning.hurtbox_offset
 	hurtbox.add_child(shape)
 	add_child(hurtbox)
 
@@ -245,6 +246,8 @@ func _physics_locked(delta: float, grounded: bool) -> void:
 	_apply_gravity(delta * 0.5, is_on_floor())
 	_post_move(pre_move_vy)
 	_sync_animation()
+	## 通关锁定期间仍推进无敌闪烁，避免无敌尾巴永久停在半透明/隐身
+	_update_flash(delta)
 
 
 ## 动画选择（RK-022 最小接线）：空中按升降分两帧，地面按速度分 idle/run。
@@ -520,8 +523,9 @@ func _post_move(pre_move_vy: float) -> void:
 		_is_jumping = false
 		_jump_used = false
 		velocity.y = 0.0
-		## P1=A：落地沿优先消费跳跃缓冲（同帧起跳，不进入 land）；无缓冲才进 land 硬直
-		if _buffer_timer > 0.0:
+		## P1=A：落地沿优先消费跳跃缓冲（同帧起跳，不进入 land）；无缓冲才进 land 硬直。
+		## hurt 期间两者都跳过：受击硬直不可取消，落地不消费缓冲、也不把 last_state 改写成 land。
+		if _buffer_timer > 0.0 and _hurt_timer <= 0.0:
 			var buffered_elapsed: float = tuning.jump_buffer_time - _buffer_timer
 			_do_jump("buffered")
 			last_buffered_elapsed = buffered_elapsed
@@ -529,7 +533,7 @@ func _post_move(pre_move_vy: float) -> void:
 			_buffer_timer = 0.0
 		## 落地帧攻击已在 _update_combat 里先起手；此时保持攻击态、不叠 land，
 		## 否则 last_state=land 而实际行为是 attack，观测自相矛盾。
-		elif _combat_state == "none":
+		elif _combat_state == "none" and _hurt_timer <= 0.0:
 			_land_timer = tuning.land_duration
 			_enter_state("land")
 	_was_on_floor = grounded_now
@@ -632,7 +636,7 @@ func _end_combat(reason: String) -> void:
 ## 受击唯一入口（M3 批 2，player-combat.md §3）：由敌人 Hurtbox 转交，敌人不判断玩家状态。
 ## 无敌/已死时忽略；扣血在 HealthComponent.apply_damage（数值读 .tres），本函数只负责
 ## 打断战斗态 → 进 hurt 硬直 → 打结算日志。格挡减伤（C06）批 3 接入 apply_damage 的 mult。
-func take_hit(damage: int, kind: String) -> void:
+func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> void:
 	if _health == null or _health.is_invulnerable():
 		return
 	var actual: int = _health.apply_damage(damage, 1.0)
@@ -640,11 +644,25 @@ func take_hit(damage: int, kind: String) -> void:
 		return
 	_hurt_timer = tuning.hurt_stun
 	_land_timer = 0.0
+	## 受击打断空中缓冲：否则 hurt 结束时残留的缓冲会在落地沿起跳（M3-09 同源问题）
+	_buffer_timer = 0.0
+	_buffer_denial_logged = false
 	_combat_state = "none"
 	_attack_index = -1
 	_attack_elapsed = 0.0
 	_combo_buffered = false
 	_block_hold = 0.0
+	## 重新起闪：上一次无敌尾段可能停在不可见，受击时必须先恢复可见
+	_flash_timer = 0.0
+	if _body_sprite != null:
+		_body_sprite.visible = true
+	## 击退方向取攻击源相对位置；源缺失/同 x 时退回朝向反方向
+	if source is Node2D and knockback > 0.0:
+		var source_pos: Vector2 = (source as Node2D).global_position
+		var dir: float = signf(global_position.x - source_pos.x)
+		if dir == 0.0:
+			dir = -1.0 if _facing_left else 1.0
+		velocity.x = dir * knockback
 	_enter_state("hurt")
 	print("[player] combat event=hurt damage=%d hp=%d kind=%s" % [actual, _health.current_hp(), kind])
 

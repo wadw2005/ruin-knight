@@ -11,8 +11,10 @@ signal died
 @export var stats: Resource
 
 var _hp: int = 0
+var _max_hp: int = 0
 var _invuln_timer: float = 0.0
 var _invuln_time: float = 0.0
+var _valid: bool = false
 
 
 ## 截断取整（floor）：C06 约定 actual = int(damage × block_damage_mult)，18×0.20→3。
@@ -20,16 +22,29 @@ static func reduce_damage(damage: int, mult: float) -> int:
 	return int(float(damage) * mult)
 
 
+## 初始化即校验：stats 缺失/max_hp<=0/hurt_invuln<0 时 _valid=false，
+## 后续扣血/治疗全部拒绝（fail-closed，不把 0 当合法血量静默放行）。
 func _ready() -> void:
+	_valid = false
 	if stats == null:
+		push_error("[health] stats_missing")
 		return
 	## Godot 4 的 Object.get() 只收一个参数（无默认值），缺键返回 null
 	var hp_val: Variant = stats.get("max_hp")
-	if hp_val != null:
-		_hp = int(hp_val)
+	if hp_val == null or int(hp_val) <= 0:
+		push_error("[health] max_hp_invalid value=%s" % str(hp_val))
+		return
 	var invuln: Variant = stats.get("hurt_invuln")
+	var invuln_time: float = 0.0
 	if invuln != null:
-		_invuln_time = float(invuln)
+		invuln_time = float(invuln)
+		if invuln_time < 0.0:
+			push_error("[health] hurt_invuln_invalid value=%s" % str(invuln))
+			return
+	_max_hp = int(hp_val)
+	_hp = _max_hp
+	_invuln_time = invuln_time
+	_valid = true
 
 
 func _physics_process(delta: float) -> void:
@@ -37,9 +52,10 @@ func _physics_process(delta: float) -> void:
 		_invuln_timer = maxf(_invuln_timer - delta, 0.0)
 
 
-## 扣血（伤害唯一入口）：无敌中或已死返回 0；否则按 mult 截断扣血并刷新无敌。
+## 扣血（伤害唯一入口）：组件未通过初始化、无敌中或已死返回 0；
+## 否则按 mult 截断扣血并刷新无敌。
 func apply_damage(damage: int, mult: float = 1.0) -> int:
-	if _invuln_timer > 0.0 or _hp <= 0:
+	if not _valid or _invuln_timer > 0.0 or _hp <= 0:
 		return 0
 	var actual: int = reduce_damage(damage, mult)
 	if actual <= 0:
@@ -47,21 +63,26 @@ func apply_damage(damage: int, mult: float = 1.0) -> int:
 	_hp = maxi(_hp - actual, 0)
 	_invuln_timer = _invuln_time
 	damaged.emit(actual, _hp)
-	health_changed.emit(_hp, max_hp())
+	health_changed.emit(_hp, _max_hp)
 	if _hp <= 0:
 		died.emit()
 	return actual
 
 
 func heal(amount: int) -> void:
-	if amount <= 0 or _hp >= max_hp():
+	if not _valid or amount <= 0 or _hp >= _max_hp:
 		return
-	_hp = mini(_hp + amount, max_hp())
-	health_changed.emit(_hp, max_hp())
+	_hp = mini(_hp + amount, _max_hp)
+	health_changed.emit(_hp, _max_hp)
 
 
 func is_invulnerable() -> bool:
 	return _invuln_timer > 0.0
+
+
+## 组件是否通过初始化校验；false 时 apply_damage/heal 均为 no-op。
+func is_valid() -> bool:
+	return _valid
 
 
 func current_hp() -> int:
@@ -69,9 +90,4 @@ func current_hp() -> int:
 
 
 func max_hp() -> int:
-	if stats == null:
-		return 0
-	var hp_val: Variant = stats.get("max_hp")
-	if hp_val == null:
-		return 0
-	return int(hp_val)
+	return _max_hp

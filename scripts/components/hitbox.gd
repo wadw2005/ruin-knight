@@ -4,9 +4,13 @@ extends Area2D
 
 signal hit_landed(target: Node)
 
+## 伤害（点）
 @export var damage: int = 0
-@export var kind: String = ""          ## horizontal/vertical/projectile（敌人侧，RK-029）
+## 攻击种类（horizontal/vertical/projectile，敌人侧，RK-029）
+@export var kind: String = ""
+## 命中后施加给目标的击退速度（px/s）
 @export var knockback: float = 0.0
+## 同一次挥击是否只命中同一目标一次
 @export var once_per_swing: bool = true
 
 var _hit_ids: Dictionary = {}
@@ -25,12 +29,18 @@ func get_kind() -> String:
 	return kind
 
 
-## 一次挥击只记一次命中：同目标重复命中被忽略（批 5/6 消费）。
-func register_hit(target: Node) -> void:
+func get_knockback() -> float:
+	return knockback
+
+
+## 一次挥击只记一次命中：同目标重复命中返回 false（调用方据此跳过伤害）。
+## 返回 true 表示本次命中已记账并发出 hit_landed。
+func register_hit(target: Node) -> bool:
 	if once_per_swing and _hit_ids.has(target.get_instance_id()):
-		return
+		return false
 	_hit_ids[target.get_instance_id()] = true
 	hit_landed.emit(target)
+	return true
 
 
 func reset_swing() -> void:

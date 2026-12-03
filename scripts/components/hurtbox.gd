@@ -2,7 +2,7 @@ extends Area2D
 ## 受击框组件（M3 批 2）：主动检测攻击框（monitoring=true），把 (damage, kind)
 ## 转交给角色根的 take_hit()。本组件不扣血、不改血量——扣血唯一在 HealthComponent。
 
-## 角色根（默认父节点）：须实现 take_hit(damage: int, kind: String)。
+## 角色根（默认父节点）：须实现 take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0)。
 @export var target_path: NodePath = NodePath("..")
 
 
@@ -18,4 +18,10 @@ func _on_area_entered(area: Area2D) -> void:
 	var target: Node = get_node_or_null(target_path)
 	if target == null or not target.has_method("take_hit"):
 		return
-	target.take_hit(area.get_damage(), area.get_kind())
+	## once_per_swing 记账在 Hitbox：同一次挥击的重复 overlap 在这里被挡掉
+	if area.has_method("register_hit") and not area.register_hit(target):
+		return
+	var knockback: float = 0.0
+	if area.has_method("get_knockback"):
+		knockback = area.get_knockback()
+	target.take_hit(area.get_damage(), area.get_kind(), area, knockback)

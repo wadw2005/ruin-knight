@@ -17,6 +17,7 @@ const FIELDS: Array[String] = [
 	"block_enter_delay", "block_move_mult",
 	"max_hp", "hurt_invuln", "hurt_stun", "block_damage_mult", "block_hitstun",
 	"block_knockback", "parry_window", "parry_recover", "parry_stagger", "land_duration",
+	"hurtbox_size", "hurtbox_offset",
 ]
 
 @export_group("水平移动")
@@ -101,13 +102,29 @@ const FIELDS: Array[String] = [
 ## @required
 @export var land_duration: float = 0.0
 
+@export_group("受击框（M3）")
+## 玩家受击框尺寸（px）：GDD §2.6 玩家 10×16
+## @required
+@export var hurtbox_size: Vector2 = Vector2.ZERO
+## 玩家受击框相对脚底中心的偏移（px）：GDD §2.6 受击盒上浮 2 px → (0,-8)
+## @required
+@export var hurtbox_offset: Vector2 = Vector2.ZERO
+
 
 ## 缺失或不合法的字段名（空数组 = 数据完整）。
-## 这 24 个字段（含 10 个战斗字段）在玩法上都不允许为 0：速度为 0 走不动，时间为 0 会除零。
+## 这 26 个字段（含 12 个战斗/受击字段）在玩法上都不允许为 0：速度为 0 走不动，时间为 0 会除零。
+## hurtbox_offset 例外：偏移 (0,0) 合法，键是否存在交给 check_data_contract 判据 B。
 func missing_fields() -> PackedStringArray:
 	var missing: PackedStringArray = PackedStringArray()
 	for field: String in FIELDS:
-		if float(get(field)) <= 0.0:
+		var value: Variant = get(field)
+		if value is Vector2:
+			var vec: Vector2 = value
+			if field == "hurtbox_offset":
+				continue
+			if vec.x <= 0.0 or vec.y <= 0.0:
+				missing.append(field)
+		elif float(value) <= 0.0:
 			missing.append(field)
 	return missing
 

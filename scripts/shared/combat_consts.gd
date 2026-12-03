@@ -5,3 +5,13 @@ extends RefCounted
 ## 统一走 preload 引用，不使用 class_name（与项目内其他脚本一致）。
 
 const KINDS: Array[String] = ["horizontal", "vertical", "projectile"]
+
+## 可格挡/可弹反的攻击种类：只有 horizontal（player-combat.md §2）。
+## vertical（践踏/震波）与 projectile（投射物）穿透格挡，吃满伤害。
+const KIND_HORIZONTAL: String = "horizontal"
+
+## 弹反窗口判定（player-combat.md §1.3 parry_window）：从进入 block 帧起算，
+## 窗口内（含等号）被 horizontal 命中 = 弹反，之后 = 格挡减伤。
+## 单独抽成静态函数，供 GUT 测帧边界（0.15s = 9 帧：第 8/9 帧弹反、第 10 帧格挡）。
+static func parry_window_active(elapsed: float, window: float) -> bool:
+	return elapsed <= window

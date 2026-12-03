@@ -33,7 +33,14 @@ func _on_area_entered(area: Area2D) -> void:
 	var knockback: float = 0.0
 	if area.has_method("get_knockback"):
 		knockback = area.get_knockback()
-	var applied: Variant = target.take_hit(area.get_damage(), kind, area, knockback)
+	## source 取攻击者根而不是 Hitbox：日志/硬直/击退方向都需要敌人根。
+	## 没有 get_attacker 的旧实现（含测试假框）退回 area，保持兼容。
+	var source: Node = area
+	if area.has_method("get_attacker"):
+		var attacker: Node = area.get_attacker()
+		if attacker != null:
+			source = attacker
+	var applied: Variant = target.take_hit(area.get_damage(), kind, source, knockback)
 	if not bool(applied):
 		return
 	## 只有实际命中才记账，避免无敌/已死目标吃掉 once_per_swing 窗口

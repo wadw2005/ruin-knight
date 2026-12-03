@@ -79,14 +79,18 @@ func _physics_process(delta: float) -> void:
 
 ## 扣血（伤害唯一入口）：组件未通过初始化、无敌中或已死返回 0；
 ## 否则按 mult 截断扣血并刷新无敌。
-func apply_damage(damage: int, mult: float = 1.0) -> int:
+## apply_invuln：扣血后是否进入受击无敌（hurt_invuln）。
+## 默认 true（受击路径）；格挡减伤传 false——格挡是持续防御，吃 20% 伤害后
+## 不得进入 0.90s 无敌，否则连扫第二刀被无敌吞掉、格挡/弹反失效（M3 批 3）。
+func apply_damage(damage: int, mult: float = 1.0, apply_invuln: bool = true) -> int:
 	if not _valid or _invuln_timer > 0.0 or _hp <= 0:
 		return 0
 	var actual: int = reduce_damage(damage, mult)
 	if actual <= 0:
 		return 0
 	_hp = maxi(_hp - actual, 0)
-	_invuln_timer = _invuln_time
+	if apply_invuln:
+		_invuln_timer = _invuln_time
 	damaged.emit(actual, _hp)
 	health_changed.emit(_hp, _max_hp)
 	if _hp <= 0:

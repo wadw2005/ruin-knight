@@ -67,13 +67,18 @@ var _land_timer: float = 0.0
 
 ## ── 战斗动画层（灰盒换皮：键位 → 动画）──
 ## 只决定「哪个键播哪条动画 + 期间锁什么」，不含伤害判定/受击（M3 RK-024/025 接管）。
-## 状态机取值：none / attack / block_pending / block
+## 状态机取值：none / attack / block_pending / block / parry / block_recover
 var _combat_state: String = "none"
 var _attack_index: int = -1
 var _attack_elapsed: float = 0.0
 var _combo_buffered: bool = false
 var _block_hold: float = 0.0
 var _block_walk_logged: bool = false
+## 弹反窗口计时（s）：进入 block 帧清零，之后每帧累加（player-combat.md §1.3）
+var _block_elapsed: float = 0.0
+## parry 收招 / block_recover 硬直计时（s）
+var _parry_timer: float = 0.0
+var _block_recover_timer: float = 0.0
 ## 朝向右为 false：攻击后摇里速度归零，不能再用 velocity.x 判断朝向
 var _facing_left: bool = false
 ## 通关即锁（BUG-081）：true 后不再读任何输入，只吃摩擦与重力（结算期间站定）。
@@ -263,6 +268,11 @@ func _physics_locked(delta: float, grounded: bool) -> void:
 func _sync_animation() -> void:
 	if _body_sprite == null:
 		return
+	## 默认不冻结；仅 block_recover 定格 block 首帧（P5）。
+	## 放顶部复位，覆盖 hurt 打断 / 传送 / 状态切出等一切离开 block_recover 的路径。
+	_body_sprite.speed_scale = 1.0
+	if _weapon_sprite != null:
+		_weapon_sprite.speed_scale = 1.0
 	## 受击硬直优先（M3 批 2）：hurt 打断攻击/格挡/落地表现
 	if _hurt_timer > 0.0:
 		_play_state("hurt")
@@ -272,6 +282,18 @@ func _sync_animation() -> void:
 		return
 	if _combat_state == "block":
 		_play_state("block")
+		return
+	if _combat_state == "parry":
+		_play_state("parry")
+		return
+	if _combat_state == "block_recover":
+		## P5：block_recover 复用 block 第 2 帧（frame=1，不新增帧）；speed_scale=0 冻结
+		_play_state("block")
+		_body_sprite.speed_scale = 0.0
+		_body_sprite.frame = 1
+		if _weapon_sprite != null and _weapon_sprite.sprite_frames != null:
+			_weapon_sprite.speed_scale = 0.0
+			_weapon_sprite.frame = 1
 		return
 	## P5：land 复用 jump_fall 首帧（该动画仅 1 帧），不加新帧
 	if _land_timer > 0.0:
@@ -344,10 +366,14 @@ func _handle_horizontal(delta: float, grounded: bool) -> void:
 	var dir: float = Input.get_axis("move_left", "move_right")
 	if dir != 0.0:
 		_facing_left = dir < 0.0
-	if _combat_state == "attack":
-		## 攻击中锁水平输入（C03 后摇不可取消），地面只吃摩擦，空中保持惯性
+	if _combat_state == "attack" or _combat_state == "parry":
+		## 攻击/弹反收招锁水平输入（C03 后摇不可取消），地面只吃摩擦，空中保持惯性
 		if grounded:
 			velocity.x = move_toward(velocity.x, 0.0, tuning.friction * delta)
+		_sliding = velocity.x != 0.0
+		return
+	if _combat_state == "block_recover":
+		## 格挡被击退（C07）：硬直期间保 velocity.x=60 不叠外力（Q3），不吃摩擦/输入
 		_sliding = velocity.x != 0.0
 		return
 	if _combat_state == "block":
@@ -482,12 +508,18 @@ func reset_motion_state() -> void:
 	_combo_buffered = false
 	_block_hold = 0.0
 	_block_walk_logged = false
+	_block_elapsed = 0.0
+	_parry_timer = 0.0
+	_block_recover_timer = 0.0
 	_was_on_floor = true
 	## 受击/闪烁复位（R8：血量归 HealthComponent，传送不重置血量）
 	_hurt_timer = 0.0
 	_flash_timer = 0.0
 	if _body_sprite != null:
 		_body_sprite.visible = true
+		_body_sprite.speed_scale = 1.0
+	if _weapon_sprite != null:
+		_weapon_sprite.speed_scale = 1.0
 	if _dropping:
 		set_collision_mask_value(8, true)
 		_dropping = false
@@ -571,12 +603,25 @@ func _update_combat(delta: float) -> void:
 			_block_hold = 0.0
 		elif _block_hold >= tuning.block_enter_delay:
 			_combat_state = "block"
+			_block_elapsed = 0.0
 			print("[player] state event=block_enter delay=%.2f" % tuning.block_enter_delay)
 	elif _combat_state == "block":
+		_block_elapsed += delta
 		if not Input.is_action_pressed("block") or not is_on_floor():
 			_combat_state = "none"
+			_block_elapsed = 0.0
 			_block_walk_logged = false
 			print("[player] state event=block_exit")
+	elif _combat_state == "parry":
+		## 弹反收招（C12）：0.10s 后回 movement，动画由 _sync_animation 接管
+		_parry_timer -= delta
+		if _parry_timer <= 0.0:
+			_end_combat("parry_end")
+	elif _combat_state == "block_recover":
+		## 格挡硬直（C07）：0.18s 后回 movement；speed_scale 已由 _sync_animation 顶部每帧复位
+		_block_recover_timer -= delta
+		if _block_recover_timer <= 0.0:
+			_end_combat("block_recover_end")
 
 	if Input.is_action_just_pressed("attack"):
 		## land 硬直不可取消（GDD:196），攻击键直接丢弃
@@ -612,6 +657,9 @@ func _on_attack_pressed() -> void:
 			])
 	elif _combat_state == "block" or _combat_state == "block_pending":
 		print("[player] state event=locked state=block")
+	elif _combat_state == "parry" or _combat_state == "block_recover":
+		## 弹反收招 / 格挡硬直期间不能攻击（C07）
+		print("[player] state event=locked state=%s" % _combat_state)
 	else:
 		_start_attack(0)
 
@@ -642,9 +690,9 @@ func _end_combat(reason: String) -> void:
 
 
 ## 受击唯一入口（M3 批 2，player-combat.md §3）：由敌人 Hurtbox 转交，敌人不判断玩家状态。
-## 无敌/已死时忽略；扣血在 HealthComponent.apply_damage（数值读 .tres），本函数只负责
-## 打断战斗态 → 进 hurt 硬直 → 打结算日志。格挡减伤（C06）批 3 接入 apply_damage 的 mult。
-## 返回 true 表示实际进入 hurt；非法 kind/无敌/已死/0 伤害返回 false，调用方据此记账。
+## 无敌/已死时忽略；扣血在 HealthComponent.apply_damage（数值读 .tres），本函数负责
+## 打断战斗态 → hurt/parry/block_recover 结算 → 打日志。格挡减伤（C06/C07/C12）走
+## _resolve_parry / _resolve_block_hit；返回 true 表示实际结算，非法 kind/无敌/已死/0 伤害返回 false。
 func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> bool:
 	## kind 白名单：空串/拼写错误（如 horizonal）直接拒绝，不让无效种类进入受击结算
 	if not CombatConsts.KINDS.has(kind):
@@ -652,6 +700,11 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 		return false
 	if _health == null or _health.is_invulnerable():
 		return false
+	## 格挡中的 horizontal 命中走格挡/弹反结算（C06/C07/C12/C13），不进受击硬直
+	if _combat_state == "block" and kind == CombatConsts.KIND_HORIZONTAL:
+		if CombatConsts.parry_window_active(_block_elapsed, tuning.parry_window):
+			return _resolve_parry(source)
+		return _resolve_block_hit(damage, source)
 	var actual: int = _health.apply_damage(damage, 1.0)
 	if actual <= 0:
 		return false
@@ -678,6 +731,57 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 		velocity.x = dir * knockback
 	_enter_state("hurt")
 	print("[player] combat event=hurt damage=%d hp=%d kind=%s" % [actual, _health.current_hp(), kind])
+	return true
+
+
+## 日志用：source 为空统一 none，避免 str(source) 带类名/实例 ID。
+func _source_name(source: Node) -> String:
+	return str(source.name) if source != null else "none"
+
+
+## 弹反成功（C12）：不吃伤害、进 0.10s parry 收招，敌人进入 stagger（源须有 stagger 方法，
+## 批 3 只落钩子，苔甲卫硬直实现留批 6）。不调 apply_damage，天然不触发受击无敌。
+func _resolve_parry(source: Node) -> bool:
+	_combat_state = "parry"
+	_parry_timer = tuning.parry_recover
+	_block_elapsed = 0.0
+	_block_hold = 0.0
+	_block_walk_logged = false
+	var stagger_suffix: String = ""
+	if source != null and source.has_method("stagger"):
+		source.stagger(tuning.parry_stagger)
+		stagger_suffix = " stagger=%.2f" % tuning.parry_stagger
+	_enter_state("parry")
+	print("[player] combat event=parry target=%s%s" % [
+		_source_name(source), stagger_suffix,
+	])
+	return true
+
+
+## 格挡减伤（C06/C07）：吃 int(damage × block_damage_mult) 后进 block_recover 硬直并击退。
+## apply_invuln=false：格挡吃伤后不得进 0.90s 受击无敌（见 health_component 注释）。
+func _resolve_block_hit(damage: int, source: Node) -> bool:
+	var actual: int = _health.apply_damage(damage, tuning.block_damage_mult, false)
+	if actual <= 0:
+		return false
+	_combat_state = "block_recover"
+	_block_recover_timer = tuning.block_hitstun
+	_block_elapsed = 0.0
+	_block_hold = 0.0
+	_block_walk_logged = false
+	## 击退方向取攻击源相对位置；源缺失/同 x 时退回朝向反方向
+	var dir: float = 1.0
+	if source is Node2D:
+		dir = signf(global_position.x - (source as Node2D).global_position.x)
+		if dir == 0.0:
+			dir = -1.0 if _facing_left else 1.0
+	else:
+		dir = -1.0 if _facing_left else 1.0
+	velocity.x = dir * tuning.block_knockback
+	_enter_state("block_recover")
+	print("[player] combat event=block_hit damage=%d source=%s" % [
+		actual, _source_name(source),
+	])
 	return true
 
 

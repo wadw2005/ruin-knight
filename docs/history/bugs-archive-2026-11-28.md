@@ -73,6 +73,15 @@
 - 影响：调用方若实现 take_hit 必须返回 bool；生产 Hitbox/Hurtbox 已一致，暂无其他调用点。
 
 
+## 2.2f BUG-122（M3-20 转正，2026-12-04）
+
+- 产生批次：M3 批 4 修复查（2026-12-04，批 4 修第 3 轮审计）。
+- 现象：致死时 `take_hit()` 与 `_resolve_block_hit()` 在打 hurt / block_hit 日志之前就 `return true`，死亡当次只剩 `[player] state event=enter state=dead` 与 `[player] combat event=dead` 两条纯字符串行——没有伤害数值与来源，试玩接入敌人后无法回溯"被什么打死、掉多少血"。
+- 修法：`scripts/player/player.gd` 新增 `_print_lethal(damage, kind, source, guard)`；两条致死分支在 `_enter_dead()` 之前打印 `[player] combat event=lethal damage=… kind=… source=… guard=none 或 block`（guard=none 为裸伤、block 为格挡减伤后致死）；死亡主日志保持纯字符串，不新增指标。
+- 测试：`out/scratch/batch4_regress.gd` 新增 R7 裸伤致死用例（换新玩家实例，因 reset_motion_state 不复活）；headless 实测 R5（格挡致命）输出 `damage=30 kind=horizontal guard=block`、R7 输出 `damage=8 kind=vertical guard=none`，14 例 `summary fails=0`；GUT 46 tests / 215 asserts 全绿；movement_test S10=0.067、L01/L02 PASS。
+- 提交：批 4 修（本批）。
+- 影响：golden 19 场景无命中，lethal 行不会被采集；未来 golden 若出现命中场景，此行为新指标，按 M3-13 走 `--accept-new`。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

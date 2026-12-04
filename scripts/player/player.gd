@@ -44,6 +44,9 @@ var last_buffered_elapsed: float = 0.0
 var last_denied_reason: String = ""
 ## 最近一次进入的状态名（M3 RK-024 观测，由 _enter_state 写入）
 var last_state: String = "idle"
+## 13 态迁移 guard 的 from：由 _sync_animation 各分支 + _enter_state 静默更新，
+## 不打印、不改 last_state 语义；idle/run/jump_* 不经 _enter_state，故需独立跟踪。
+var _current_state: String = "idle"
 var jump_count: int = 0
 
 var _coyote_timer: float = 0.0
@@ -89,6 +92,44 @@ var _health: HealthComponentRes
 var _hurt_timer: float = 0.0
 ## 无敌闪烁相位计时（s）：每 0.05 s 切一次身体层可见性
 var _flash_timer: float = 0.0
+## 死亡终态（M3 批 4，P2=A）：只交 dead 不接重生；true 后停输入、不可迁出
+var _dead: bool = false
+
+
+## ── 13 态迁移表（M3 批 4，GDD §3.2）──────────────────────────────
+## from → 允许迁入的 to（hurt/dead 按 GDD:189/191 任意态可入，由 is_transition_allowed
+## 特判，不入行）。idle/run/jump_* 为「派生态」，不经 _enter_state，但 _current_state 会静默更新。
+## 空中攻击（jump_rise/jump_fall → attack_1）：GDD §3.2 表未列，M3 现状允许（spec 未禁止），
+## 表内显式放行避免真实路径被判非法；是否禁止留 M4 定稿。
+const STATE_TRANSITIONS: Dictionary = {
+	"idle": ["run", "jump_rise", "attack_1", "block"],
+	"run": ["idle", "jump_rise", "attack_1", "block"],
+	"jump_rise": ["jump_fall", "attack_1"],
+	"jump_fall": ["land", "attack_1"],
+	"land": ["idle", "run"],
+	"attack_1": ["attack_2", "idle", "run"],
+	"attack_2": ["attack_3", "idle", "run"],
+	"attack_3": ["idle", "run"],
+	"block": ["idle", "parry", "block_recover"],
+	"parry": ["idle"],
+	"hurt": ["idle", "jump_fall"],
+	"block_recover": ["idle"],
+	"dead": [],
+}
+
+## 迁移合法性（纯函数，GUT 直测）：hurt/dead 任意态可入；同态幂等；未知 from 放行（只拦已知非法）。
+static func is_transition_allowed(from: String, to: String) -> bool:
+	## dead 是终态（GDD:191 不可打断）：除自身幂等外一律不许迁出
+	## （放在 hurt/dead 特判之前，否则 dead→hurt 会被放行）
+	if from == "dead":
+		return to == "dead"
+	if to == "hurt" or to == "dead":
+		return true
+	if from == to:
+		return true
+	if not STATE_TRANSITIONS.has(from):
+		return true
+	return (STATE_TRANSITIONS[from] as Array).has(to)
 
 
 func _ready() -> void:
@@ -217,6 +258,9 @@ func _physics_process(delta: float) -> void:
 		_air_elapsed += delta
 
 	_update_buffer(delta)
+	if _dead:
+		_physics_locked(delta, grounded)
+		return
 	if _control_locked:
 		_physics_locked(delta, grounded)
 		return
@@ -273,21 +317,33 @@ func _sync_animation() -> void:
 	_body_sprite.speed_scale = 1.0
 	if _weapon_sprite != null:
 		_weapon_sprite.speed_scale = 1.0
+	## dead 判定最前（m00390 §6）：身体播 death、武器层显式隐藏（不藏=停在上个姿态）
+	if _dead:
+		_current_state = "dead"
+		_play_state("death")
+		if _weapon_sprite != null:
+			_weapon_sprite.visible = false
+		return
 	## 受击硬直优先（M3 批 2）：hurt 打断攻击/格挡/落地表现
 	if _hurt_timer > 0.0:
+		_current_state = "hurt"
 		_play_state("hurt")
 		return
 	if _combat_state == "attack" and _attack_index >= 0 and _attack_index < weapon.steps.size():
+		_current_state = str(weapon.steps[_attack_index].state_name)
 		_play_state(weapon.steps[_attack_index].state_name)
 		return
 	if _combat_state == "block":
+		_current_state = "block"
 		_play_state("block")
 		return
 	if _combat_state == "parry":
+		_current_state = "parry"
 		_play_state("parry")
 		return
 	if _combat_state == "block_recover":
 		## P5：block_recover 复用 block 第 2 帧（frame=1，不新增帧）；speed_scale=0 冻结
+		_current_state = "block_recover"
 		_play_state("block")
 		_body_sprite.speed_scale = 0.0
 		_body_sprite.frame = 1
@@ -297,20 +353,31 @@ func _sync_animation() -> void:
 		return
 	## P5：land 复用 jump_fall 首帧（该动画仅 1 帧），不加新帧
 	if _land_timer > 0.0:
+		_current_state = "land"
 		_play_state("jump_fall")
 		return
+	_current_state = _movement_state()
+	_play_state(_current_state)
+
+
+## 派生态（idle/run/jump_*）：按地面/跳跃/速度即时推导，不经迁移表。
+## _sync_animation 与 _end_combat 共用，保证收招/落地沿的观测态都是真实派生态。
+func _movement_state() -> String:
 	if not is_on_floor() or _is_jumping:
-		_play_state("jump_rise" if velocity.y < 0.0 else "jump_fall")
-	elif absf(velocity.x) > 5.0:
-		_play_state("run")
-	else:
-		_play_state("idle")
+		return "jump_rise" if velocity.y < 0.0 else "jump_fall"
+	if absf(velocity.x) > 5.0:
+		return "run"
+	return "idle"
 
 
 ## 受击无敌闪烁（M3 批 2）：无敌期间每 0.05 s 切身体层可见性，结束即恢复。
 ## 只切 _body_sprite.visible，不动动画/武器层，也不打任何日志（不产指标）。
 func _update_flash(delta: float) -> void:
 	if _body_sprite == null:
+		return
+	if _dead:
+		if not _body_sprite.visible:
+			_body_sprite.visible = true
 		return
 	if _health != null and _health.is_invulnerable():
 		_flash_timer += delta
@@ -339,9 +406,12 @@ func _play_state(state: String) -> void:
 
 
 ## 统一状态观测（M3 RK-024）：只打印 enter 并记录 last_state，不改任何状态行为。
-## 覆盖 land / hurt / dead / attack_1..3 / block_recover / parry；idle/run/jump_* 由既有
+## 覆盖 land / hurt / dead / attack_1..3 / block / block_recover / parry；idle/run/jump_* 由既有
 ## jump_start / apex / land 等日志观测，不在此重复打点。
 func _enter_state(state_name: String) -> void:
+	if not is_transition_allowed(_current_state, state_name):
+		push_error("[player] state event=illegal_transition from=%s to=%s" % [_current_state, state_name])
+	_current_state = state_name
 	last_state = state_name
 	print("[player] state event=enter state=%s" % state_name)
 
@@ -492,6 +562,11 @@ func _do_jump(kind: String) -> void:
 ## 必须清速度与空中计时：否则传送后沿旧速度继续上升，空中时间/弹跳判定全被污染。
 ## 战斗中间态一并清空：传送后不应保留攻击/格挡的计时与索引。
 func reset_motion_state() -> void:
+	## dead 是终态（GDD:191）：尸体不复活。位置仍由调用方设置（掉出边界会回拉），
+	## 但不清 _dead/血量/动画，避免 0 血僵尸站起来走动。
+	if _dead:
+		velocity = Vector2.ZERO
+		return
 	velocity = Vector2.ZERO
 	_is_jumping = false
 	_jump_used = false
@@ -515,11 +590,14 @@ func reset_motion_state() -> void:
 	## 受击/闪烁复位（R8：血量归 HealthComponent，传送不重置血量）
 	_hurt_timer = 0.0
 	_flash_timer = 0.0
+	## dead 不在此复位（本函数已对 _dead 提前返回）；M4 重生须显式清状态。
+	_current_state = "idle"
 	if _body_sprite != null:
 		_body_sprite.visible = true
 		_body_sprite.speed_scale = 1.0
 	if _weapon_sprite != null:
 		_weapon_sprite.speed_scale = 1.0
+		_weapon_sprite.visible = true
 	if _dropping:
 		set_collision_mask_value(8, true)
 		_dropping = false
@@ -541,6 +619,8 @@ func _correct_ceiling() -> void:
 
 
 func _post_move(pre_move_vy: float) -> void:
+	if _dead:
+		return
 	if _is_jumping and not _apex_logged:
 		_jump_frames += 1
 		if velocity.y >= -0.001:
@@ -575,6 +655,9 @@ func _post_move(pre_move_vy: float) -> void:
 		## 否则 last_state=land 而实际行为是 attack，观测自相矛盾。
 		elif _combat_state == "none" and _hurt_timer <= 0.0:
 			_land_timer = tuning.land_duration
+			## 落地前一帧的派生态必为 jump_fall；hurt 刚结束同帧落地时 _current_state
+			## 仍残留 hurt，先归位再进 land，避免假式 illegal_transition。
+			_current_state = "jump_fall"
 			_enter_state("land")
 	_was_on_floor = grounded_now
 
@@ -589,6 +672,10 @@ func _update_combat(delta: float) -> void:
 	## 受击硬直：不读攻击/格挡输入（M3 批 2）
 	if _hurt_timer > 0.0:
 		return
+	## 硬直刚结束的这一帧：观测态仍停在 hurt / land（_sync_animation 尚未跑），
+	## 先归位到真实派生态，避免同帧起手被判非法迁移（hurt 由上面的早退保证计时已归零）。
+	if _current_state == "hurt" or (_current_state == "land" and _land_timer <= 0.0):
+		_current_state = _movement_state()
 	if _combat_state == "attack":
 		_attack_elapsed += delta
 		if _attack_elapsed >= _attack_step_total(_attack_index):
@@ -604,6 +691,7 @@ func _update_combat(delta: float) -> void:
 		elif _block_hold >= tuning.block_enter_delay:
 			_combat_state = "block"
 			_block_elapsed = 0.0
+			_enter_state("block")
 			print("[player] state event=block_enter delay=%.2f" % tuning.block_enter_delay)
 	elif _combat_state == "block":
 		_block_elapsed += delta
@@ -611,6 +699,8 @@ func _update_combat(delta: float) -> void:
 			_combat_state = "none"
 			_block_elapsed = 0.0
 			_block_walk_logged = false
+			## 归位派生态：否则同帧接着按攻击会从残留的 block 起手，被判非法迁移
+			_current_state = _movement_state()
 			print("[player] state event=block_exit")
 	elif _combat_state == "parry":
 		## 弹反收招（C12）：0.10s 后回 movement，动画由 _sync_animation 接管
@@ -676,6 +766,7 @@ func _start_attack(index: int) -> void:
 	print("[player] combat event=combo_index index=%d state=%s total_s=%.2f" % [
 		index + 1, step.state_name, _attack_step_total(index),
 	])
+	_enter_state(String(step.state_name))
 	_play_state(step.state_name)
 
 
@@ -686,6 +777,8 @@ func _end_combat(reason: String) -> void:
 	_attack_elapsed = 0.0
 	_combo_buffered = false
 	_block_hold = 0.0
+	## 收招即回到真实派生态：否则 _current_state 残留 attack_N，同帧再起手会被判非法迁移。
+	_current_state = _movement_state()
 	print("[player] combat event=%s" % reason)
 
 
@@ -698,7 +791,7 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 	if not CombatConsts.KINDS.has(kind):
 		push_error("[player] invalid_kind kind=%s" % kind)
 		return false
-	if _health == null or _health.is_invulnerable():
+	if _dead or _health == null or _health.is_invulnerable():
 		return false
 	## 格挡中的 horizontal 命中走格挡/弹反结算（C06/C07/C12/C13），不进受击硬直
 	if _combat_state == "block" and kind == CombatConsts.KIND_HORIZONTAL:
@@ -708,6 +801,10 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 	var actual: int = _health.apply_damage(damage, 1.0)
 	if actual <= 0:
 		return false
+	if _health.current_hp() <= 0:
+		_print_lethal(actual, kind, source, "none")
+		_enter_dead()
+		return true
 	_hurt_timer = tuning.hurt_stun
 	_land_timer = 0.0
 	## 受击打断空中缓冲：否则 hurt 结束时残留的缓冲会在落地沿起跳（M3-09 同源问题）
@@ -739,6 +836,15 @@ func _source_name(source: Node) -> String:
 	return str(source.name) if source != null else "none"
 
 
+## 致死支路日志（M3-20）：致死时在 hurt/block_hit 日志之前就 return，死亡当次只剩
+## state/combat event=dead 两条纯字符串行，试玩无法回溯伤害值与来源。这里补一条带数字的
+## lethal 行（guard=none 为裸伤、block 为格挡后致死）；死亡主日志仍保持纯字符串。
+func _print_lethal(damage: int, kind: String, source: Node, guard: String) -> void:
+	print("[player] combat event=lethal damage=%d kind=%s source=%s guard=%s" % [
+		damage, kind, _source_name(source), guard,
+	])
+
+
 ## 弹反成功（C12）：不吃伤害、进 0.10s parry 收招，敌人进入 stagger（源须有 stagger 方法，
 ## 批 3 只落钩子，苔甲卫硬直实现留批 6）。不调 apply_damage，天然不触发受击无敌。
 func _resolve_parry(source: Node) -> bool:
@@ -764,6 +870,10 @@ func _resolve_block_hit(damage: int, source: Node) -> bool:
 	var actual: int = _health.apply_damage(damage, tuning.block_damage_mult, false)
 	if actual <= 0:
 		return false
+	if _health.current_hp() <= 0:
+		_print_lethal(actual, CombatConsts.KIND_HORIZONTAL, source, "block")
+		_enter_dead()
+		return true
 	_combat_state = "block_recover"
 	_block_recover_timer = tuning.block_hitstun
 	_block_elapsed = 0.0
@@ -783,6 +893,32 @@ func _resolve_block_hit(damage: int, source: Node) -> bool:
 		actual, _source_name(source),
 	])
 	return true
+
+
+## 死亡终态（M3 批 4，P2=A）：HP≤0 立即进入，停输入、不可迁出；身体播 death（非循环自动停末帧），
+## 武器层显式隐藏。日志纯字符串，避免未来 golden 重采时新增指标。
+func _enter_dead() -> void:
+	_dead = true
+	## 清掉落体余速：死亡当帧的击退/下落惯性不再带动尸体滑走（空中仍靠重力下坠）
+	velocity = Vector2.ZERO
+	_combat_state = "none"
+	_attack_index = -1
+	_attack_elapsed = 0.0
+	_combo_buffered = false
+	_block_hold = 0.0
+	_block_elapsed = 0.0
+	_parry_timer = 0.0
+	_block_recover_timer = 0.0
+	_hurt_timer = 0.0
+	_land_timer = 0.0
+	_buffer_timer = 0.0
+	_flash_timer = 0.0
+	if _body_sprite != null:
+		_body_sprite.visible = true
+	if _weapon_sprite != null:
+		_weapon_sprite.visible = false
+	_enter_state("dead")
+	print("[player] combat event=dead")
 
 
 func _attack_step_total(index: int) -> float:

@@ -88,18 +88,21 @@ func apply_damage(damage: int, mult: float = 1.0, apply_invuln: bool = true) -> 
 	var actual: int = reduce_damage(damage, mult)
 	if actual <= 0:
 		return 0
-	_hp = maxi(_hp - actual, 0)
+	## M3-14：致命伤返回实际扣血量（min(actual, _hp)），damaged.amount 同步；溢出部分不返回
+	var applied: int = mini(actual, _hp)
+	_hp -= applied
 	if apply_invuln:
 		_invuln_timer = _invuln_time
-	damaged.emit(actual, _hp)
+	damaged.emit(applied, _hp)
 	health_changed.emit(_hp, _max_hp)
 	if _hp <= 0:
 		died.emit()
-	return actual
+	return applied
 
 
+## 治疗（M3-15）：死亡（_hp<=0）后不可回血；M4 重生走满血初始化，本批不开 revive API。
 func heal(amount: int) -> void:
-	if not _valid or amount <= 0 or _hp >= _max_hp:
+	if not _valid or amount <= 0 or _hp <= 0 or _hp >= _max_hp:
 		return
 	_hp = mini(_hp + amount, _max_hp)
 	health_changed.emit(_hp, _max_hp)

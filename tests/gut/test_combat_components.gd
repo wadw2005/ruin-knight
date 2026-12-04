@@ -8,6 +8,7 @@ const Hurtbox = preload("res://scripts/components/hurtbox.gd")
 const PLAYER_TUNING: String = "res://data/player_tuning.tres"
 const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+const PLAYER_SCRIPT: Script = preload("res://scripts/player/player.gd")
 
 class FakeTarget extends Node:
 	var calls: Array = []
@@ -68,9 +69,109 @@ func test_health_damage_invuln_and_heal() -> void:
 	assert_eq(health.current_hp(), 70, "治疗 6")
 	## 第二次命中会重新刷新 0.9 s 无敌，先等它结束再测致命伤
 	health._physics_process(1.0)
-	health.apply_damage(1000)
+	assert_eq(health.apply_damage(1000), 70, "致命伤返回实际扣血 70")
 	assert_eq(health.current_hp(), 0, "致命伤后血量归零且不为负")
 	assert_eq(seen["died"], 1, "血量归零发 died")
+	health.heal(10)
+	assert_eq(health.current_hp(), 0, "死亡后不可治疗（M3-15）")
+
+
+func test_player_death_hides_weapon_and_freezes_input() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	var source: StaggerSource = StaggerSource.new()
+	source.name = "mossguard"
+	add_child_autofree(source)
+	var health: Node = player.get("_health")
+	var body: AnimatedSprite2D = player.get("_body_sprite")
+	var weapon: AnimatedSprite2D = player.get("_weapon_sprite")
+	assert_true(player.call("take_hit", 200, "horizontal", source, 0.0), "致死伤被结算")
+	assert_eq(health.call("current_hp"), 0, "hp 归零")
+	assert_true(player.get("_dead"), "进入 dead")
+	assert_eq(player.get("last_state"), "dead", "last_state=dead")
+	assert_eq(player.get("_current_state"), "dead", "_current_state=dead")
+	player.call("_sync_animation")
+	assert_eq(str(body.animation), "death", "身体播 death")
+	assert_false(weapon.visible, "武器层显式隐藏")
+	assert_false(player.call("take_hit", 18, "horizontal", source, 0.0), "死后不再受击")
+	assert_eq(health.call("current_hp"), 0, "死后 hp 保持 0")
+
+
+func test_player_dead_corpse_survives_reset_motion_state() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	var health: Node = player.get("_health")
+	var source: StaggerSource = StaggerSource.new()
+	source.name = "mossguard"
+	add_child_autofree(source)
+	assert_true(player.call("take_hit", 200, "horizontal", source, 0.0), "致死伤被结算")
+	assert_eq(player.velocity, Vector2.ZERO, "死亡当帧清落体/击退速度")
+	player.velocity = Vector2(40.0, 120.0)
+	player.call("reset_motion_state")
+	assert_true(player.get("_dead"), "reset 不复活尸体")
+	assert_eq(player.get("_current_state"), "dead", "观测态仍 dead")
+	assert_eq(player.get("last_state"), "dead", "last_state 仍 dead")
+	assert_eq(health.call("current_hp"), 0, "血量仍 0")
+	assert_eq(player.velocity, Vector2.ZERO, "reset 清残余速度")
+
+
+func test_player_attack_entry_and_recover_derived_state() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	player.call("_start_attack", 0)
+	assert_eq(player.get("_current_state"), "attack_1", "起手写入观测态")
+	assert_eq(player.get("last_state"), "attack_1", "起手落 last_state")
+	## 收招即回真实派生态：残留 attack_3 会让同帧再起手被判非法迁移
+	player.set("_current_state", "attack_3")
+	player.call("_end_combat", "attack_recover_end")
+	var derived: String = player.get("_current_state")
+	assert_ne(derived, "attack_3", "收招不再残留 attack_3")
+	assert_true(PLAYER_SCRIPT.is_transition_allowed(derived, "attack_1"), "收招后可再起手")
+
+func test_block_release_derives_state_before_attack() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	player.set("_combat_state", "block")
+	player.set("_current_state", "block")
+	## 松手与按攻击落在同一物理帧：block_exit 分支必须先归位派生态，否则起手被判非法迁移
+	Input.action_release("block")
+	player.call("_update_combat", 0.016)
+	assert_eq(player.get("_combat_state"), "none", "松手退出 block")
+	assert_ne(player.get("_current_state"), "block", "block_exit 不残留 block 观测态")
+	player.call("_on_attack_pressed")
+	assert_eq(player.get("_combat_state"), "attack", "同帧可起手")
+	assert_eq(player.get("_current_state"), "attack_1", "起手写入观测态")
+
+
+func test_land_expiry_frame_derives_state_before_attack() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	player.set("_current_state", "land")
+	player.set("_land_timer", 0.0)
+	## 硬直已到 0、_sync_animation 尚未跑：观测态仍停在 land，同帧起手必须仍合法
+	player.call("_update_combat", 0.016)
+	var derived: String = player.get("_current_state")
+	assert_ne(derived, "land", "land 硬直结束当帧不残留 land")
+	assert_true(PLAYER_SCRIPT.is_transition_allowed(derived, "attack_1"), "同帧可起手")
+
+
+func test_player_block_death_enters_dead() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	var source: StaggerSource = StaggerSource.new()
+	source.name = "mossguard"
+	source.global_position = Vector2(20.0, 0.0)
+	add_child_autofree(source)
+	var health: Node = player.get("_health")
+	assert_eq(health.call("apply_damage", 97), 97, "先扣到 3 血")
+	health.call("_physics_process", 1.0)
+	player.set("_combat_state", "block")
+	player.set("_current_state", "block")
+	player.set("_block_elapsed", 0.16)
+	assert_true(player.call("take_hit", 18, "horizontal", source, 0.0), "格挡致死被结算")
+	assert_eq(health.call("current_hp"), 0, "格挡减伤后 hp 归零")
+	assert_true(player.get("_dead"), "格挡致死进入 dead")
+	assert_eq(player.get("_combat_state"), "none", "不残留 block_recover")
 
 
 func test_health_invalid_stats_fail_closed() -> void:
@@ -267,6 +368,7 @@ func test_player_parry_uses_source_name_and_stagger() -> void:
 	add_child_autofree(source)
 	var health: Node = player.get("_health")
 	player.set("_combat_state", "block")
+	player.set("_current_state", "block")
 	player.set("_block_elapsed", 0.10)
 	assert_true(player.call("take_hit", 18, "horizontal", source, 0.0), "弹反把命中接住")
 	assert_eq(health.call("current_hp"), 100, "弹反不吃伤害")
@@ -284,6 +386,7 @@ func test_player_block_hit_routes_to_recover_without_invuln() -> void:
 	add_child_autofree(source)
 	var health: Node = player.get("_health")
 	player.set("_combat_state", "block")
+	player.set("_current_state", "block")
 	player.set("_block_elapsed", 0.16)
 	assert_true(player.call("take_hit", 18, "horizontal", source, 0.0), "格挡后实际受击")
 	assert_eq(health.call("current_hp"), 97, "18 点格挡后 100→97")

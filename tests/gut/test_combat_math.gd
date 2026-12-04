@@ -6,6 +6,33 @@ const HealthComponent = preload("res://scripts/components/health_component.gd")
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 const PLAYER_TUNING: String = "res://data/player_tuning.tres"
 
+## 连段窗口纯函数（M3 批 5，D3）：PlayerScript.in_combo_window 的 [active_end,
+## active_end+combo_window] 含等号判定。不实例化玩家，直测 static 纯函数。
+const PlayerScript = preload("res://scripts/player/player.gd")
+
+## 连段/判定窗口数值一律从 data/weapon_rusted_blade.tres 读（M3 批 5 R1）：
+## 只改 .tres 时断言自动跟随，不在测试里复刻 windup_s/active_s/combo_window。
+const WEAPON: String = "res://data/weapon_rusted_blade.tres"
+
+
+func _weapon() -> Resource:
+	var w: Resource = load(WEAPON)
+	assert_not_null(w, "weapon_rusted_blade 可加载")
+	return w
+
+
+func _step0() -> Resource:
+	return _weapon().steps[0]
+
+
+func _active_end() -> float:
+	var step: Resource = _step0()
+	return step.windup_s + step.active_s
+
+
+func _combo_window() -> float:
+	return _weapon().combo_window
+
 
 ## 弹反窗口帧边界（D3）：0.15s = 9 帧 @60fps。第 8/9 帧判弹反（含等号），第 10 帧判普通格挡。
 func _frame(sec: float) -> float:
@@ -40,3 +67,44 @@ func test_parry_window_frame_9() -> void:
 
 func test_parry_window_frame_10() -> void:
 	assert_false(CombatConsts.parry_window_active(_frame(10.0), 0.15), "第 10 帧出窗判格挡")
+
+
+func test_combo_window_inside_late() -> void:
+	## 判定结束后 0.19 s（窗口内）可接下一段
+	assert_true(PlayerScript.in_combo_window(_active_end() + 0.19, _active_end(), _combo_window()))
+
+
+func test_combo_window_outside() -> void:
+	## 判定结束后 0.21 s（超窗口）断连
+	assert_false(PlayerScript.in_combo_window(_active_end() + 0.21, _active_end(), _combo_window()))
+
+
+func test_combo_window_boundary_equal() -> void:
+	## 窗口末帧（含等号）仍可接
+	assert_true(PlayerScript.in_combo_window(_active_end() + _combo_window(), _active_end(), _combo_window()))
+
+
+func test_combo_window_before_active_end() -> void:
+	## active 结束前（前摇/判定期）不可接
+	assert_false(PlayerScript.in_combo_window(_active_end() - 0.01, _active_end(), _combo_window()))
+
+
+## active 判定窗口（M3 批 5 R8）：[windup, windup+active)，下沿含等号、上沿不含。
+func test_active_window_before_windup() -> void:
+	var step: Resource = _step0()
+	assert_false(PlayerScript.is_active_window(step.windup_s - 0.01, step.windup_s, step.active_s), "前摇中不判")
+
+
+func test_active_window_lower_edge() -> void:
+	var step: Resource = _step0()
+	assert_true(PlayerScript.is_active_window(step.windup_s, step.windup_s, step.active_s), "前摇结束当刻开判")
+
+
+func test_active_window_inside() -> void:
+	var step: Resource = _step0()
+	assert_true(PlayerScript.is_active_window(step.windup_s + step.active_s * 0.5, step.windup_s, step.active_s), "窗内")
+
+
+func test_active_window_upper_edge() -> void:
+	var step: Resource = _step0()
+	assert_false(PlayerScript.is_active_window(step.windup_s + step.active_s, step.windup_s, step.active_s), "active 结束帧即关（R6）")

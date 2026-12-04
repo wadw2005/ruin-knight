@@ -18,6 +18,7 @@ const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
 ## 受击组件（M3 批 2，P3 裁定）：HealthComponent 管血量/无敌，Hurtbox 检测攻击框。
 const HealthComponentRes = preload("res://scripts/components/health_component.gd")
 const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
+const HitboxRes = preload("res://scripts/components/hitbox.gd")
 ## kind 允许集唯一来源：scripts/shared/combat_consts.gd
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 
@@ -89,6 +90,9 @@ var _control_locked: bool = false
 
 ## ── 受击组件（M3 批 2）：血量/无敌由 HealthComponent 管，受击框 Hurtbox 检测攻击框 ──
 var _health: HealthComponentRes
+## 攻击判定框（M3 批 5，RK-025）：玩家三段攻击共用同一 Hitbox，按段重配尺寸/伤害/击退。
+var _hitbox: Area2D
+var _hitbox_shape: CollisionShape2D
 var _hurt_timer: float = 0.0
 ## 无敌闪烁相位计时（s）：每 0.05 s 切一次身体层可见性
 var _flash_timer: float = 0.0
@@ -163,6 +167,26 @@ func _setup_combat_components() -> void:
 	shape.position = tuning.hurtbox_offset
 	hurtbox.add_child(shape)
 	add_child(hurtbox)
+	## 攻击判定框（M3 批 5，RK-025）：程序化装配不改 golden scenes/player.tscn。
+	## kind=horizontal 是 D4 裁定的语义常量（M4 出口给 attack_step 加 kind 后改按段读，见
+	## out/exec-m1m2-fix/M4-kickoff.md），不落 .tres、不违 §5（类别标签非可调数值）。
+	_hitbox = HitboxRes.new()
+	_hitbox.name = "AttackHitbox"
+	_hitbox.collision_layer = 4  # player_attack 层（layer 3）：供敌方 Hurtbox 按层识别
+	_hitbox.collision_mask = 0  # 被动攻击框（monitoring=false），不检测任何层
+	_hitbox.kind = CombatConsts.KIND_HORIZONTAL
+	_hitbox.attacker_path = NodePath("..")
+	_hitbox_shape = CollisionShape2D.new()
+	var hit_rect: RectangleShape2D = RectangleShape2D.new()
+	hit_rect.size = Vector2(1.0, 1.0)
+	_hitbox_shape.shape = hit_rect
+	_hitbox_shape.position = Vector2.ZERO
+	_hitbox_shape.disabled = true
+	_hitbox.add_child(_hitbox_shape)
+	_hitbox.hit_landed.connect(_on_hit_landed)
+	add_child(_hitbox)
+	## add_child 触发 _ready 把 monitorable 置 true；此处再关，active 窗口才开（R6）
+	_hitbox.monitorable = false
 
 
 ## 灰盒可见性：默认关（看精灵），调试时把 show_graybox 打开做位置对照。
@@ -562,6 +586,9 @@ func _do_jump(kind: String) -> void:
 ## 必须清速度与空中计时：否则传送后沿旧速度继续上升，空中时间/弹跳判定全被污染。
 ## 战斗中间态一并清空：传送后不应保留攻击/格挡的计时与索引。
 func reset_motion_state() -> void:
+	## 传送/回拉先关攻击判定（批 5 R9）：本函数清 _combat_state 但不走 _end_combat，
+	## 不关会让攻击框停在上一段伤害、在落点旁误伤（实测 40→32）。
+	_close_attack_hitbox()
 	## dead 是终态（GDD:191）：尸体不复活。位置仍由调用方设置（掉出边界会回拉），
 	## 但不清 _dead/血量/动画，避免 0 血僵尸站起来走动。
 	if _dead:
@@ -678,6 +705,7 @@ func _update_combat(delta: float) -> void:
 		_current_state = _movement_state()
 	if _combat_state == "attack":
 		_attack_elapsed += delta
+		_update_attack_hitbox()
 		if _attack_elapsed >= _attack_step_total(_attack_index):
 			if _combo_buffered and _attack_index + 1 < weapon.steps.size():
 				_start_attack(_attack_index + 1)
@@ -731,7 +759,7 @@ func _on_attack_pressed() -> void:
 	if _combat_state == "attack":
 		var active_end: float = _attack_active_end(_attack_index)
 		var total: float = _attack_step_total(_attack_index)
-		if _attack_elapsed >= active_end and _attack_elapsed <= active_end + weapon.combo_window:
+		if in_combo_window(_attack_elapsed, active_end, weapon.combo_window):
 			_combo_buffered = true
 			print("[player] combat event=combo_buffer index=%d elapsed=%.2f" % [
 				_attack_index + 2, _attack_elapsed,
@@ -763,6 +791,20 @@ func _start_attack(index: int) -> void:
 	_attack_index = index
 	_attack_elapsed = 0.0
 	_combo_buffered = false
+	## 按段重配攻击判定框（M3 批 5，RK-025）：伤害/击退/尺寸/偏移全来自 weapon .tres。
+	if _hitbox != null:
+		_hitbox.damage = step.damage
+		_hitbox.knockback = step.knockback
+		if _hitbox_shape != null:
+			var hit_rect: RectangleShape2D = _hitbox_shape.shape as RectangleShape2D
+			hit_rect.size = Vector2(step.hitbox_size)
+			var off: Vector2 = Vector2(step.hitbox_offset)
+			if _facing_left:
+				off.x = -off.x
+			_hitbox_shape.position = off
+			_hitbox_shape.disabled = false
+		_hitbox.reset_swing()
+		_hitbox.monitorable = false
 	print("[player] combat event=combo_index index=%d state=%s total_s=%.2f" % [
 		index + 1, step.state_name, _attack_step_total(index),
 	])
@@ -777,9 +819,22 @@ func _end_combat(reason: String) -> void:
 	_attack_elapsed = 0.0
 	_combo_buffered = false
 	_block_hold = 0.0
+	_close_attack_hitbox()
 	## 收招即回到真实派生态：否则 _current_state 残留 attack_N，同帧再起手会被判非法迁移。
 	_current_state = _movement_state()
 	print("[player] combat event=%s" % reason)
+
+
+## 关攻击判定框（幂等、静默、无 golden 日志）：monitorable + shape 双关，避免残留 1×1 或
+## 上一段尺寸的判定。凡是「离开 attack 而不走 _end_combat」的路径都必须调它（批 5 R9）：
+## take_hit 打断、_enter_dead、reset_motion_state。漏掉任一条，判定框会停在上一段伤害继续
+## 命中（实测：被打断/死亡/传送后把相邻新敌人 40 打到 32）。
+func _close_attack_hitbox() -> void:
+	if _hitbox == null:
+		return
+	_hitbox.monitorable = false
+	if _hitbox_shape != null:
+		_hitbox_shape.disabled = true
 
 
 ## 受击唯一入口（M3 批 2，player-combat.md §3）：由敌人 Hurtbox 转交，敌人不判断玩家状态。
@@ -803,8 +858,12 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 		return false
 	if _health.current_hp() <= 0:
 		_print_lethal(actual, kind, source, "none")
-		_enter_dead()
+		_enter_dead()  # 内部已关攻击判定框
 		return true
+	## 受击打断攻击（批 5 R9）：hurt 分支直接改写 _combat_state，不走 _end_combat。
+	## 只在本支路关框——无敌/已死/0 伤害都不算打断，不能拆掉正在挥的这段攻击
+	## （否则 shape 停用，本段剩余 active 帧不再命中）。
+	_close_attack_hitbox()
 	_hurt_timer = tuning.hurt_stun
 	_land_timer = 0.0
 	## 受击打断空中缓冲：否则 hurt 结束时残留的缓冲会在落地沿起跳（M3-09 同源问题）
@@ -898,6 +957,8 @@ func _resolve_block_hit(damage: int, source: Node) -> bool:
 ## 死亡终态（M3 批 4，P2=A）：HP≤0 立即进入，停输入、不可迁出；身体播 death（非循环自动停末帧），
 ## 武器层显式隐藏。日志纯字符串，避免未来 golden 重采时新增指标。
 func _enter_dead() -> void:
+	## 尸体不得保留活判定（批 5 R9）：死亡路径不走 _end_combat
+	_close_attack_hitbox()
 	_dead = true
 	## 清掉落体余速：死亡当帧的击退/下落惯性不再带动尸体滑走（空中仍靠重力下坠）
 	velocity = Vector2.ZERO
@@ -930,3 +991,31 @@ func _attack_step_total(index: int) -> float:
 func _attack_active_end(index: int) -> float:
 	var step: Resource = weapon.steps[index]
 	return step.windup_s + step.active_s
+
+
+## 攻击判定框 active 窗口开关（M3 批 5，RK-025）：前摇结束到判定结束之间 monitorable，
+## 其余（windup/recover）关闭。R6：active 结束帧即关，不留尾判定。
+func _update_attack_hitbox() -> void:
+	if _hitbox == null:
+		return
+	var step: Resource = weapon.steps[_attack_index]
+	_hitbox.monitorable = is_active_window(_attack_elapsed, step.windup_s, step.active_s)
+
+
+## 命中日志（M3 批 5，RK-025）：伤害结算在 target.take_hit（Hurtbox 转交），此处仅记录。
+## 用 _hitbox.damage（命中当帧当前段伤害），不查 _attack_index（链段后索引已变）。
+func _on_hit_landed(target: Node) -> void:
+	print("[player] combat event=hit damage=%d" % _hitbox.damage)
+
+
+## 连段窗口纯函数（M3 批 5）：elapsed 落在 [active_end, active_end+combo_window]（含等号）
+## 即判定可接下一段。抽成静态纯函数供 GUT 直测边界，不实例化玩家、不依赖输入帧。
+static func in_combo_window(elapsed: float, active_end: float, combo_window: float) -> bool:
+	return elapsed >= active_end and elapsed <= active_end + combo_window
+
+
+## active 判定窗口纯函数（M3 批 5 R8）：[windup_s, windup_s+active_s) —— 下沿含等号、
+## 上沿不含（R6：active 结束帧即关，不留尾判定）。生产侧 _update_attack_hitbox 调它，
+## GUT 用 .tres 真值直测四条边界，窗口语义不再只藏在物理帧里。
+static func is_active_window(elapsed: float, windup_s: float, active_s: float) -> bool:
+	return elapsed >= windup_s and elapsed < windup_s + active_s

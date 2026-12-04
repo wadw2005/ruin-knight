@@ -115,6 +115,59 @@ func test_player_dead_corpse_survives_reset_motion_state() -> void:
 	assert_eq(player.velocity, Vector2.ZERO, "reset 清残余速度")
 
 
+## 攻击判定框不得在打断路径残留（批 5 R9）：_hitbox 只在 _end_combat 与 active 窗口
+## 更新时关闭，而 take_hit 打断 / 死亡 / reset_motion_state 都不走 _end_combat —— 漏关会让
+## 判定框停在上一段伤害继续命中（实测把相邻新敌人 40 打到 32）。
+func test_attack_hitbox_closes_on_interrupt_paths() -> void:
+	var p1: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(p1)
+	var h1: Area2D = p1.get("_hitbox")
+	assert_not_null(h1, "攻击框已装配")
+	p1.call("_start_attack", 0)
+	h1.monitorable = true
+	p1.call("take_hit", 10, "vertical")
+	assert_false(h1.monitorable, "受击打断关判定框")
+
+	var p2: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(p2)
+	var h2: Area2D = p2.get("_hitbox")
+	var s2: CollisionShape2D = p2.get("_hitbox_shape")
+	p2.call("_start_attack", 0)
+	h2.monitorable = true
+	p2.call("_enter_dead")
+	assert_false(h2.monitorable, "死亡关判定框")
+	assert_true(s2.disabled, "关框同时禁用 shape")
+
+	var p3: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(p3)
+	var h3: Area2D = p3.get("_hitbox")
+	p3.call("_start_attack", 0)
+	h3.monitorable = true
+	p3.call("reset_motion_state")
+	assert_false(h3.monitorable, "传送/回拉 reset 关判定框")
+
+	## 无敌期被扫不算打断：不能拆掉正在挥的攻击（否则本轮剩余 active 帧丢判）
+	var p4: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(p4)
+	var h4: Area2D = p4.get("_hitbox")
+	var s4: CollisionShape2D = p4.get("_hitbox_shape")
+	p4.call("_start_attack", 0)
+	var hp4: Node = p4.get("_health")
+	hp4.call("apply_damage", 5)
+	assert_true(bool(hp4.call("is_invulnerable")), "已进入无敌")
+	assert_false(bool(p4.call("take_hit", 10, "vertical")), "无敌期不结算受击")
+	assert_false(s4.disabled, "无敌期不拆攻击框")
+
+	## 0 伤害命中同样不算打断（apply_damage 返回 0，受击分支未进入）
+	var p5: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(p5)
+	var h5: Area2D = p5.get("_hitbox")
+	var s5: CollisionShape2D = p5.get("_hitbox_shape")
+	p5.call("_start_attack", 0)
+	assert_false(bool(p5.call("take_hit", 0, "vertical")), "0 伤害不结算受击")
+	assert_false(s5.disabled, "0 伤害不拆攻击框")
+
+
 func test_player_attack_entry_and_recover_derived_state() -> void:
 	var player: Node = PLAYER_SCENE.instantiate()
 	add_child_autofree(player)

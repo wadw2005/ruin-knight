@@ -15,7 +15,7 @@ const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 @export var stats: MossguardStatsRes
 
 var _health: HealthComponentRes
-## 弹反硬直剩余时长（s）：玩家 _resolve_parry 调 stagger() 写入；M4 AI 在硬直期间不出招。
+## 硬直剩余时长（s）：受击写 stats.hurt_stun、弹反由玩家 _resolve_parry 调 stagger() 写入（取较大值）；M3 起 _can_attack() 在硬直期间挡住三招，M4 AI 复用同门。
 var _stagger_remaining: float = 0.0
 ## 在飞判定框：{node: Hitbox, elapsed: float, active_s: float}，active 结束即回收（D6-2）。
 var _live_hitboxes: Array[Dictionary] = []
@@ -81,7 +81,20 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 		return false
 	## 日志打 actual 而非请求值（M3 批 5 R4）：溢出伤害时请求 8、实际扣 5，旧日志会写成 8。
 	print("[mossguard] combat event=hurt damage=%d hp=%d kind=%s" % [actual, _health.current_hp(), kind])
+	## 普通受击硬直（A1 子项：0.12 s）：取与弹反硬直较长者，不覆盖 1.10 s。
+	_stagger_remaining = maxf(_stagger_remaining, stats.hurt_stun)
 	return true
+
+
+## 出招门（M3 批 6 修，A1 契约）：0 血不回招（R1）、受击硬直期间不回招（hurt_stun）。
+## 击退 40 px/s 需要物理体，敌人当前是 Node2D，留 M4（M3-27）。
+func _can_attack() -> bool:
+	return (
+		_health != null
+		and stats != null
+		and _health.current_hp() > 0
+		and _stagger_remaining <= 0.0
+	)
 
 
 ## ── 三招（M3 批 6，D6-2：spawn 即 active，前摇/后摇留 M4 AI）──────────────
@@ -90,7 +103,7 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 
 ## 横扫（horizontal，可格挡可弹反）：collision_layer 16 = enemy_attack（layer 5）。
 func sweep() -> HitboxRes:
-	if _health == null or stats == null:
+	if not _can_attack():
 		return null
 	return _spawn_hitbox(
 		"AttackHitboxSweep",
@@ -105,7 +118,7 @@ func sweep() -> HitboxRes:
 
 ## 锈足震波（vertical，不可格挡不可弹反）：collision_layer 16 = enemy_attack（layer 5）。
 func shockwave() -> HitboxRes:
-	if _health == null or stats == null:
+	if not _can_attack():
 		return null
 	return _spawn_hitbox(
 		"AttackHitboxShockwave",
@@ -121,7 +134,7 @@ func shockwave() -> HitboxRes:
 ## 石弹（projectile，不可格挡不可弹反）：collision_layer 32 = projectile（layer 6）。
 ## M3 不模拟飞行，判定盒即弹体；M4 泣石像接入时改为挂到 Projectile 场景上。
 func stone() -> HitboxRes:
-	if _health == null or stats == null:
+	if not _can_attack():
 		return null
 	return _spawn_hitbox(
 		"AttackHitboxStone",

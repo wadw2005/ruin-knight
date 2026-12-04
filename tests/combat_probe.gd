@@ -228,18 +228,32 @@ func _p_c03() -> void:
 			"attack_3 jump=%d→%d state=%s" % [jumps_before, _player.jump_count, _player._combat_state])
 
 
-## C04 受击无敌 0.90 s：-18 → 82；0.50 s 内再中不扣；无敌结束后正常扣。
+## C04 受击无敌：首击 -18 → 82；无敌窗内两次重出刀都不扣血；出窗后正常扣 18。
+## 采样点从 .tres 的 hurt_invuln 派生（0.9 s → 54 帧，取 55%/80%），改数据不用改探针。
 func _p_c04() -> void:
 	await _reset_arena()
+	var inv: float = PlayerTuning.hurt_invuln
+	var frames_mid: int = int(round(inv * 0.55 * 60.0))
+	var frames_late: int = int(round(inv * 0.80 * 60.0))
 	_mossguard.sweep()
 	var hit1: bool = await _wait_until(func() -> bool: return _hp() == 82, 60)
+	## 第一次重出刀（窗内）：框先生成，才谈得上“打上去被无敌挡住”
 	_mossguard.sweep()
-	await _step(10)
-	var mid: int = _hp()
+	var box_mid: bool = _mossguard._live_hitboxes.size() >= 1
+	await _step(frames_mid)
+	var hp_mid: int = _hp()
+	var mid_ok: bool = box_mid and _player._health.is_invulnerable() and hp_mid == 82
+	## 第二次重出刀（更靠窗尾）：仍不扣血
+	_mossguard.sweep()
+	var box_late: bool = _mossguard._live_hitboxes.size() >= 1
+	await _step(frames_late - frames_mid)
+	var hp_late: int = _hp()
+	var late_ok: bool = box_late and _player._health.is_invulnerable() and hp_late == 82
 	await _wait_until(func() -> bool: return not _player._health.is_invulnerable(), 120)
 	_mossguard.sweep()
 	var hit3: bool = await _wait_until(func() -> bool: return _hp() == 64, 60)
-	_check("C04", hit1 and mid == 82 and hit3, "hp=82→%d→%d" % [mid, _hp()])
+	_check("C04", hit1 and mid_ok and late_ok and hit3,
+			"hp=82→%d→%d→%d box=%s%s" % [hp_mid, hp_late, _hp(), str(box_mid), str(box_late)])
 
 
 ## C05 格挡进入延迟 0.06 s：延迟前不得进 block，进 block 时 hold 已 ≥ delay。

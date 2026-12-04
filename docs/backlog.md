@@ -94,7 +94,7 @@
 
 ### M3 作业守则（2026-12-01 批 0 增补，MF-03 落地；不另立新文档）
 
-**A1 敌人桩（方案甲）**：M3 验收所需的敌人内容由无 AI 最小敌人桩提供，5 子项=受击接口（HP 40）/ 横扫（0.55 s 前摇、18 点）/ 锈足震波（20 点）/ 石弹（12 点）/ 普通受击硬直 0.12 s + 击退 40 px/s（弹反硬直 1.10 s 见 RK-028），另加弹反窗口与战斗参数探针挂钩，不含 AI 状态机（估 0.5–1 个 RK 条目）。所有数值只来自 data/*.tres（建议 data/enemies/mossguard_stats.tres，最小字段 max_hp=40、sweep_damage=18、sweep_windup=0.55、shockwave_damage=20、stone_damage=12、hurt_stun=0.12、knockback=40、sweep_kind=horizontal、hurtbox_size=16×22），脚本禁止硬编码；M4 苔甲卫 AI 复用同一 .tres，只加行为，不新建第二套数值表。
+**A1 敌人桩（方案甲）**：M3 验收所需的敌人内容由无 AI 最小敌人桩提供，5 子项=受击接口（HP 40）/ 横扫（0.55 s 前摇、18 点）/ 锈足震波（20 点）/ 石弹（12 点）/ 普通受击硬直 0.12 s + 击退 40 px/s（弹反硬直 1.10 s 见 RK-028），另加弹反窗口与战斗参数探针挂钩，不含 AI 状态机（估 0.5–1 个 RK 条目）。所有数值只来自 data/*.tres（建议 data/enemies/mossguard_stats.tres，最小字段 max_hp=40、sweep_damage=18、sweep_windup=0.55、shockwave_damage=20、stone_damage=12、hurt_stun=0.12、knockback=40、sweep_kind=horizontal、hurtbox_size=16×22），脚本禁止硬编码；M4 苔甲卫 AI 复用同一 .tres，只加行为，不新建第二套数值表。批 6 修注记（2026-12-04）：硬直 0.12 s 已由 `_can_attack()` 消费并在 GUT 可测（M3-26／BUG-127）；击退 40 px/s 因敌人当前为 Node2D、无物理体，M3 只落数据，行为随 M4（M3-27）。
 
 **作业守则三条（F2/F3/F4 前清）**：
 

@@ -51,7 +51,7 @@ func test_mossguard_stats_values_follow_data() -> void:
 	assert_true(ResourceLoader.exists(MOSSGUARD_STATS), "mossguard_stats.tres 已交付")
 	var stats = load(MOSSGUARD_STATS)
 	assert_not_null(stats, "mossguard_stats 可加载")
-	assert_eq(MossguardStatsScript.FIELDS.size(), 21, "FIELDS 数量 = 21（12 战斗数值 + 9 判定盒）")
+	assert_eq(MossguardStatsScript.FIELDS.size(), 21, "FIELDS 数量 = 21（7 数值 + 3 kind + 3 时序 + 8 几何）")
 	assert_eq(stats.max_hp, 40, "max_hp 数据值 40")
 	assert_eq(stats.sweep_damage, 18, "sweep_damage 数据值 18")
 	assert_almost_eq(stats.sweep_windup, 0.55, 0.0001, "sweep_windup 数据值 0.55 s")

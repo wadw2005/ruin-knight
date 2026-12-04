@@ -6,6 +6,8 @@ const HealthComponent = preload("res://scripts/components/health_component.gd")
 const Hitbox = preload("res://scripts/components/hitbox.gd")
 const Hurtbox = preload("res://scripts/components/hurtbox.gd")
 const PLAYER_TUNING: String = "res://data/player_tuning.tres"
+## 读属性用 preload const（与 combat_probe.gd:9 同惯例）：路径字符串 load 出来的 Resource 无静态属性。
+const PLAYER_TUNING_DATA = preload("res://data/player_tuning.tres")
 const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const PLAYER_SCRIPT: Script = preload("res://scripts/player/player.gd")
@@ -63,8 +65,12 @@ func test_health_damage_invuln_and_heal() -> void:
 	assert_eq(health.apply_damage(18), 0, "无敌期拒绝扣血")
 	assert_eq(health.current_hp(), 82, "无敌期血量不变")
 	assert_eq(seen["damaged"], 1, "只发一次 damaged")
-	health._physics_process(1.0)
-	assert_false(health.is_invulnerable(), "1.0 s 后无敌结束")
+	## 无敌时长按 .tres 精确钉住（M3 批 6 修 R2）：差 0.01 s 就必须换判定，不靠 1.0 s 粗判。
+	var inv: float = PLAYER_TUNING_DATA.hurt_invuln
+	health._physics_process(inv - 0.01)
+	assert_true(health.is_invulnerable(), "窗内 inv-0.01 仍无敌")
+	health._physics_process(0.02)
+	assert_false(health.is_invulnerable(), "出窗 inv+0.01 无敌结束")
 	assert_eq(health.apply_damage(18), 18, "无敌结束后再扣 18")
 	assert_eq(health.current_hp(), 64, "82→64")
 	health.heal(6)
@@ -171,6 +177,36 @@ func test_attack_hitbox_closes_on_interrupt_paths() -> void:
 	p5.call("_start_attack", 0)
 	assert_false(bool(p5.call("take_hit", 0, "vertical")), "0 伤害不结算受击")
 	assert_false(s5.disabled, "0 伤害不拆攻击框")
+
+
+func test_attack_hitbox_reopens_after_interrupt() -> void:
+	var player: Node = PLAYER_SCENE.instantiate()
+	add_child_autofree(player)
+	var box: Area2D = player.get("_hitbox")
+	var shape: CollisionShape2D = player.get("_hitbox_shape")
+	var source: StaggerSource = StaggerSource.new()
+	source.name = "mossguard"
+	add_child_autofree(source)
+	var dummy: Node2D = Node2D.new()
+	add_child_autofree(dummy)
+	player.call("_start_attack", 0)
+	box.monitorable = true
+	assert_true(box.register_hit(dummy), "本次挥击已记账")
+	## 受击打断 → 排队关框 → 落盘（M3-24 路径）
+	assert_true(bool(player.call("take_hit", 10, "vertical", source, 0.0)), "受击结算")
+	player.call("_apply_pending_hitbox_close")
+	assert_true(shape.disabled, "打断后关闭判定形状")
+	assert_false(box.monitorable, "打断后 monitorable 关闭")
+	## 硬直走完：生产路径是 _hurt_timer 归零后 _update_combat 先把观测态归位，
+	## 直接 _start_attack 会撞非法迁移 guard（测试假象，非产品缺陷）
+	player.set("_hurt_timer", 0.0)
+	player.call("_update_combat", 0.016)
+	assert_ne(player.get("_current_state"), "hurt", "硬直结束当帧归位派生态")
+	## 重出刀（M3 批 6 修 R6a）：形状重开、命中记账清零、monitorable 等 active 窗再开
+	player.call("_start_attack", 0)
+	assert_false(shape.disabled, "重出刀后判定形状重开")
+	assert_true(box._hit_ids.is_empty(), "reset_swing 清空本轮记账")
+	assert_false(box.monitorable, "_start_attack 先关 monitorable，active 窗由 _update_attack_hitbox 打开")
 
 
 func test_player_attack_entry_and_recover_derived_state() -> void:

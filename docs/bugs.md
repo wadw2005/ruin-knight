@@ -33,8 +33,8 @@
 | 附录 A | 126 张 0「否」；Q12 126/126；**人工 204 处已签收**（`tools/human_signoff.txt`） | `py -3.12 tools/check_appendix_a.py --quiet` |
 | 附录 B | WARN 0；M1–M9 PASS；**M10 BLOCKED**（运行时未接线）；**M11 PASS**（机器判据）；**M12 PASS**（读签核）；M2 石族 0.9531 / M3 E 0.0000 | `py -3.12 tools/check_art_metrics.py --quiet` |
 | 60 FPS | `samples=33 fps_min=60 fps_max=61 fps_avg=60.0 goal=true frames=2108` | 窗口跑 `scenes/tests/art_full_test.tscn` |
-| headless 回归 | 11 个旧回归 `scenes/tests/*.tscn` exit 0；`scenes/tests/` 现 17 个（11 旧回归 + C 批 4 探针 + 2026-11-29 新增 `respawn_fallback_test` + `data_contract_runtime_test`；其中 5 个探针由 `runtime_probes` 跑，无 Godot 时 SKIP）；golden 采集 19 个场景（11 tests + 8 关卡/预览） | `godot_run_headless --scene <scene>` |
-| 数值回归（golden） | **19 场景 / 539 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；2026-11-29 修复轮重采 529 → 539，`f77d662`，采集 HEAD `a07ad9b`；基线自带 `captured_commit`） | `py -3.12 tools/compare_golden.py` |
+| headless 回归 | 11 个旧回归 `scenes/tests/*.tscn` exit 0；`scenes/tests/` 现 19 个（11 旧回归 + `gut_runner` 白名单 + C 批 4 探针 + 2026-11-29 新增 `respawn_fallback_test` + `data_contract_runtime_test` + 2026-12-04 M3 批 6 新增 `combat_probe`；其中 6 个探针由 `runtime_probes` 跑，无 Godot 时 SKIP）；golden 采集 19 个场景（11 tests + 8 关卡/预览） | `godot_run_headless --scene <scene>` |
+| 数值回归（golden） | **19 场景 / 559 个指标**与 `tests/golden/scene_metrics.json` 一致（2026-11-28 F 批重采 528 → 529，见下方 F 批注；E1 后重采绑定 `e6aa8f7`、指标数不变，见 `49859ff`；2026-11-29 修复轮重采 529 → 539，`f77d662`，采集 HEAD `a07ad9b`；M3 入口前重采 539 → 559，2026-12-04 实测 `py -3.12 tools/compare_golden.py --allow-stale` 输出「19 个场景 / 559 个指标」，基线 `captured_commit`=`11efe18`） | `py -3.12 tools/compare_golden.py` |
 
 > 批1 起 `run_checks.py` **能看见** M2/M3 的真实结果（读入库截图 `docs/evidence/rk023_l1_art_320x180.png`），因此上表前 8 项 PASS 现在等于「度量也过」，唯一的不确定项被显式标成 M10 BLOCKED。
 > D 组（2026-11-16，BUG-031..036）只改 `docs/` 与 `data/anim_table.tres` 的 note 字段，**上表数值全部未变**；护栏 `py -3.12 tools/check_doc_refs.py` 的扫描篇数与引用数由脚本自己打印（本文不复制这些数字，避免改一处就过期），**脚本 exit 0** 才算过。
@@ -67,6 +67,8 @@
 > 2026-12-04 追加 BUG-123（480/539 转正），转自:480/539
 > 2026-12-04 追加 BUG-124（M3-24 转正，批5隐藏BUG），转自:M3-24
 > 2026-12-04 追加 BUG-125（M3-23 转正，攻击判定跟随朝向），转自:M3-23
+> 2026-12-04 追加 BUG-126（M3-25 转正，批 6 审计 R1），转自:M3-25
+> 2026-12-04 追加 BUG-127（M3-26 转正，A1 受击硬直），转自:M3-26
 
 ### 2.3 初版编号对照（2026-11-28 对账）
 
@@ -453,7 +455,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | 机制 | 引入阶段 | 用途 | 寿命 | 复查 / 淘汰条件 |
 |---|---|---|---|---|
 | `tools/run_checks.py` | A 组 | 统一自检入口（9 项静态 + `runtime_probes`，B 组起含 `data_contract`，批 1 起含 `coverage`）+ 三态 + 汇总首行「未验证 N 条」 | 永久 | `CHECKS` 项数上限 10（运行时探针是独立的第 10 步，不占该名额），超了先合并再新增；`tools/check_coverage.py`（批 1，永久：目录枚举断言 scenes 场景 ∈ golden∪runtime∪白名单）、`tools/stamp_logs.py`（批 1，永久：out/logs manifest v2 盖章，compare_golden provenance 前置）、`tools/check_open_items.py`（批 2，永久：open_items 四判据 fail-closed＋gate_trust 证伪日期解析）、`tools/batch_exit_check.py`（批 2，永久：S-03 六判据＋M3-F 三绿）、`tools/check_gate_coverage.py`（批 2，永久：覆盖矩阵 M3 行） |
-| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 5 个探针场景（`respawn_fallback_test` + `c1` / `c2a` / `c2b` / `c2c_probe`）+ 5 个回归场景（`movement` / `jump_height` / `l1_traversal` / `data_contract_runtime` / `level_data_check`）；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 已装 Godot 4.7.2 并跑 `--require-godot`（2026-11-30，BUG-102 收口；装前先 `--import` 重建类缓存）；未装引擎的本地环境用 `--skip-runtime` 显式跳过并打印「跳过 1 项」 |
+| `runtime_probes`（`tools/run_checks.py` 内的探针步骤） | C 组 | 用 Godot 跑 6 个探针场景（`respawn_fallback_test` + `c1` / `c2a` / `c2b` / `c2c_probe` + 2026-12-04 M3 批 6 新增 `combat_probe`）+ 5 个回归场景（`movement` / `jump_height` / `l1_traversal` / `data_contract_runtime` / `level_data_check`）；找不到 Godot 时 SKIP 并计入「未验证」汇总 | 永久 | 正常桌面环境有 Godot 时必须 PASS（沙箱内 `user://` 不可写的例外见 §3.7 审计补充）；CI 已装 Godot 4.7.2 并跑 `--require-godot`（2026-11-30，BUG-102 收口；装前先 `--import` 重建类缓存）；未装引擎的本地环境用 `--skip-runtime` 显式跳过并打印「跳过 1 项」 |
 | `tests/gut_runner.gd` + `scenes/tests/gut_runner.tscn` | M3-PREP | 本机 headless 跑 `addons/gut` 用例：加载 `res://addons/gut/gut.gd`、`add_directory("res://tests/gut")`，退出码 = 失败数（pass=0 也判非 0），输出 `[gut] pass=N fail=M` | 永久 | GUT 升级时先跑本 runner 验接口（`end_run` 信号 + `get_pass_count`/`get_fail_count`）；GUT 停用或换测试框架时删除；`tools/m3_entry_check.py`（批 2，阶段:M3：M3 收口后复查保留作 M4 前置或淘汰） |
 | CI 的 Godot 安装 step（`.github/workflows/constitution.yml`） | M3-PREP | CI 真跑 `runtime_probes` 与 GUT：写死版本/URL/sha256 + 缓存 + `--import` + 版本串断言（回显实际值后按正则匹配 `4.7.2.stable`，允许可选的 `Godot Engine v` 前缀；官方 linux 无该横幅） | 永久 | 引擎 minor 变更时同步 `GODOT_VERSION`、`GODOT_ZIP_URL`、`GODOT_ZIP_SHA256` 三处并重采 sha256；GUT 类缓存机制变化时复查 `--import` step |
 | `tools/check_data_contract.py` | B 组 | 数据契约判据 A（`scripts/resources/*.gd` 的 `@export` 默认值必须为空）+ 判据 B（`## @required` 字段必须写进 `.tres`）；`--self-test` 7 例 fixture 防「恒绿 / 恒红」（B 组补证 B-2a；S6 = 注释句子里出现 `@required` 不算标记，BUG-101） | 永久 | 新增资源脚本必须带 `## @required`；换判定口径要先改注释与白名单；必填标记只认行首 `## @required` |
@@ -474,7 +476,7 @@ py -3.12 tools/check_art_metrics.py --screenshot docs/evidence/rk023_l1_art_320x
 | BLOCKED 状态 + 「未验证 N 项」汇总行 | A 组 | 区分「没量过」与「量过没过」（`Q4=A`） | 永久 | — |
 | `tools/check_doc_refs.py` + `tools/doc_refs_allow.txt` | 护栏（`1ae03a6`） | 文档引用：脚本/参数/路径/表格结构/机制登记；每条豁免当轮必须命中（反向判据，BUG-095） | 永久 | 豁免超 40 条或出现误报时复查 |
 | `tools/check_doc_refs.py` 判据 8（正文草稿标记，2026-11-28 增） | 监管（队长自身失误复盘） | `docs/*.md` 正文出现 `-del-` / `-tmp-` / `-wip-` / `BUG-0N…` / `TODO` / `FIXME` / `TBD` / `XXX` 即 FAIL；fenced 块与反引号 span 内不计；`--self-test` 5 例（正文命中必红 / 反引号引述不算 / fenced 不算 / 过期豁免必红 / 真实仓零红） | 永久 | 引述这些词一律放进反引号或 fenced；真实仓误报先改写法，确需放行再扩 allow（当前 0 条） |
-| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 539 指标数值回归（2026-11-29 修复轮重采 529→539；2026-12-01 BUG-116 后 tests/gut/ 豁免，不重采）；基线带 `captured_commit`，受监视路径有改动即 `[stale]` exit 2（tests/gut/ 豁免，BUG-116；其余仍按 BUG-104）；无字符串键指标走 `ALLOWED_UNTAGGED`，稳定指标消失必须 `--accept-disappeared`（BUG-106），支持场景限定键（BUG-110）；二次 `--write` 不把基线自身算来源脏（BUG-111） | 永久 | 场景增删或受监视路径改动后在全绿状态 `--write` 重建；基线必须单独一笔提交；比对还须查**工作树**，受监视文件未提交改动即 `[stale]`（BUG-114，已修 `e381ec0`）；CI 侧同批接入 `tools/collect_ci_logs.sh`（headless 重采 18 场景写 v1 manifest）与 `tools/check_ci_baseline.py`（ci 基线 ⊆ 本地基线、逐键相等、local−ci==art_full，33 §7.9 ①） |
+| `tests/golden/scene_metrics.json` + `tools/compare_golden.py` | 护栏（`1ae03a6`） | 19 场景 / 559 指标数值回归（2026-11-29 修复轮重采 529→539，M3 入口前 539→559；2026-12-01 BUG-116 后 tests/gut/ 豁免，不重采）；基线带 `captured_commit`，受监视路径有改动即 `[stale]` exit 2（tests/gut/ 豁免，BUG-116；其余仍按 BUG-104）；无字符串键指标走 `ALLOWED_UNTAGGED`，稳定指标消失必须 `--accept-disappeared`（BUG-106），支持场景限定键（BUG-110）；二次 `--write` 不把基线自身算来源脏（BUG-111） | 永久 | 场景增删或受监视路径改动后在全绿状态 `--write` 重建；基线必须单独一笔提交；比对还须查**工作树**，受监视文件未提交改动即 `[stale]`（BUG-114，已修 `e381ec0`）；CI 侧同批接入 `tools/collect_ci_logs.sh`（headless 重采 18 场景写 v1 manifest）与 `tools/check_ci_baseline.py`（ci 基线 ⊆ 本地基线、逐键相等、local−ci==art_full，33 §7.9 ①） |
 | `docs/evidence/rk023_l1_art_320x180.png` 等入册证据 | A 组 | M2/M3/M12 读的入库件（不读被忽略的 `out/`） | 永久 | 换图须重拍并记 sha256 |
 | `docs/history/bugs-archive-*.md` | 压缩（本批） | 已修 BUG 详情归档 | 永久（只追加） | 每批新建一个日期文件 |
 | `player.gd` 的 `lock_control()` + `Settlement` 结算层 | G 组 | 通关即锁与结算（M3 死亡/过场复用） | 永久 | M3 接入死亡/过场时复核，不要另开 `_dead` 门闩 |

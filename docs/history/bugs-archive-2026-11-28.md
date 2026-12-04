@@ -110,6 +110,26 @@
 - 提交：批 6（本批）。
 - 影响：无 golden 指标变化（判定几何不进日志）；攻击中反向键现在会改变命中侧，属裁定后的预期行为。
 
+## 2.2l BUG-126（M3-25 转正，批 6 审计 R1，2026-12-04）
+
+- 产生批次：M3 批 6（审计发现，批 6 修处置）。
+- 现象：苔甲卫被打到 0 血后仍能出招。三招守卫只判 `_health == null or stats == null`，与血量无关；scratch 实测 mg_hp=0 后 `sweep()` 仍把玩家 100→82、并生成 2 个判定框。
+- 可达性：M3 敌人桩无 AI、游戏内无自然致死源，实际不可达；但 C14 打完后敌人只剩 5 HP，边界随时会被下一步（M4 AI）踩到。
+- 修法：抽出 `_can_attack() -> bool`（`_health != null and stats != null and _health.current_hp() > 0 and _stagger_remaining <= 0.0`），三招统一走该门；0 血返回 null，不生成判定框。
+- 测试：新建 `tests/gut/test_mossguard_enemy.gd` —— 打死（40 点）后先 `_physics_process(0.2)` 清掉硬直，隔离「0 血」单条门，再断言三招均返回 null 且 `_live_hitboxes` 为空。
+- 提交：批 6 修（本批）。
+- 影响：无 golden 指标变化（`mossguard_enemy` 无任何 .tscn/黄金场景引用，仅探针与 GUT 用脚本实体）。
+
+## 2.2m BUG-127（M3-26 转正，A1 受击硬直，2026-12-04）
+
+- 产生批次：M3 批 6（审计发现，批 6 修处置；用户裁定「硬直走 M3」）。
+- 现象：A1 契约五子项里的「普通受击硬直 0.12 s」有数据无行为——`data/enemies/mossguard_stats.tres` 的 `hurt_stun = 0.12` 没有任何消费者：`take_hit` 不写 `_stagger_remaining`，三招守卫也不看它（实测受击后 `_stagger_remaining = 0.000`）。
+- 修法：`take_hit` 实际扣血后 `_stagger_remaining = maxf(_stagger_remaining, stats.hurt_stun)`（`maxf` 保证不缩短弹反的 1.10 s）；`_can_attack()` 增加 `_stagger_remaining <= 0.0`，硬直期间三招均返回 null。
+- 测试：GUT 三段 —— 硬直内三招 null 且不生成判定框；`_physics_process(hurt_stun - 0.01)` 仍不出、再 `+0.02` 恢复；`stagger(1.10)` 后再受击仍是 1.10。
+- 未做：击退 40 px/s 需要物理体，敌人当前是 `Node2D`，M3 只落数据，行为留 M4（open_items M3-27）。
+- 提交：批 6 修（本批）。
+- 影响：弹反用例不受影响（C12/C14 断言 `_stagger_remaining > 0.9` 仍成立）；C13 断言 `<= 0` 的场景玩家不攻击敌人，硬直为 0。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

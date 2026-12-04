@@ -159,6 +159,60 @@
 - 提交：批 7 修（本批，门禁修复 commit）。
 - 影响：无 golden 指标变化；`--exit` 退出码新增体积维度——单笔 400–600 行须显式 `--manifest` 报备，>600 直接 HALTED。反馈发生在提交后（迟到），未 push 时超限可用 `git reset --soft` 拆笔。
 
+## 2.2q BUG-131（M3-01 转正，传送/重生复位运动中间态，2026-12-05）
+
+- 产生批次：M3 批 1（2026-12-03，排查见 `out/exec-m1m2-fix/M3-batch01-dev.md` §6.2）。
+- 现象：传送/重生不清跳跃中间态（`_is_jumping`/`_jump_used`/`_land_timer` 残留）→ 重生点帧首按跳判 airborne（S11 首跑失败）；曾按裁定回档 `_was_on_floor` 一行补丁。
+- 处置：统一走 `reset_motion_state()`（`scripts/player/player.gd:591-634`）——清速度、跳跃/空中/土狼/缓冲/落地计时、9 项战斗中间态、受击与闪烁计时、`_was_on_floor = true`、`_dropping` 时恢复碰撞层 8；`_dead` 提前返回（只清速度，不复活）。生产调用点 4 处：`scripts/levels/graybox_level.gd:147`、`:175`、`scripts/levels/feel_test.gd:69`、`scripts/levels/test_room.gd:54`；测试/探针另 4 处：`tests/jump_height_test.gd:110`、`tests/movement_test.gd:85`、`tests/m3_probe.gd:132`、`tests/gut/test_combat_components.gd:131`。
+- 证据（本批只做代码核对，未重跑 GUT）：`grep reset_motion_state` 命中上述定义与调用点；函数体逐行读过。
+- 提交：批 7 修（本批，仅台账转正；代码自批 1 与批 4 修起在树）。
+- 影响：无代码变化；残余义务＝A8 收口复核。
+
+## 2.2r BUG-132（M3-03 转正，land 断言与战斗中间态复位，2026-12-05）
+
+- 产生批次：M3 批 1 复查 #1/#3/#4（`out/exec-m1m2-fix/M3-batch01-dev.md` §6.2）。
+- 现象：① land 零断言；② `reset_motion_state` 不清战斗中间态；③ 落地帧攻击先于 land 使 `last_state` 与实际行为不一致。
+- 处置：① `tests/movement_test.gd:343-370` L01（无缓冲落地进 land、land 内跳跃被拒、硬直后恢复）、`:373-402` L02（落地沿有缓冲时同帧起跳、不进 land）；② `scripts/player/player.gd:610-618` 清 9 项战斗中间态（含批 3/4 新增 `_block_elapsed`/`_parry_timer`/`_block_recover_timer`）；③ `scripts/player/player.gd:686` 落地沿改为 `elif _combat_state == "none" and _hurt_timer <= 0.0`（攻击/受击保持原态，不叠 land）。
+- 证据：代码与用例文本核对；movement_test 在本批出口的 compare_golden 中 19 场景 559 指标一致（该用例每批重跑）。
+- 提交：批 7 修（本批，仅台账转正）。
+- 影响：无代码变化。
+
+## 2.2s BUG-133（M3-04 转正，S10 观测值 0.080→0.067，2026-12-05）
+
+- 产生批次：M3 批 1 复查 #2。
+- 现象：spec S10 观测值写 `elapsed=0.080`，但 elapsed = `jump_buffer_time(0.10) − _buffer_timer`，每物理帧减 1/60≈0.01667，只可能是 1/60 网格值（0/0.017/0.033/0.050/0.067/0.083/0.100），0.080 不可达。
+- 处置：`docs/specs/player-movement.md:124` 改 `elapsed=0.067` 并注明帧网格；`docs/backlog.md:49` RK-008 同步；`docs/GDD.md:196` 补缓冲路径跳过 land 的脚注。
+- 证据：`out/logs/tests__movement_test.log` 的 `[player] jump_buffered elapsed=0.067` 与 S10 detail=elapsed=0.067（历史采集）。
+- 提交：批 7 修（本批，仅台账转正）。
+- 影响：纯文档。
+
+## 2.2t BUG-134（M3-06 转正，插件预检 fail-closed，2026-12-05）
+
+- 产生批次：M3 批 1 复查 #6。
+- 现象：`tools/run_checks.py` 的 `preflight_plugin_managed` 与 `tools/batch_exit_check.py` 的 `plugin_managed_dirty` 在 git 缺失或裸 `git status` 退出码异常时放行（fail-open）——正是无法证明 `autoload/mcp_interaction_server.gd` 未被覆盖的场合。
+- 处置：改 fail-closed——找不到 git 或退出码非 0 时直接判红并给出原因（`batch_exit_check.py:126-136`）。
+- 证据：代码文本核对；`batch_exit_check.py --self-test` 19/19（含 fail-closed 用例）。
+- 提交：批 7 修（本批，仅台账转正）。
+- 影响：门禁口径收紧，无 golden 变化。
+
+## 2.2u BUG-135（M3-07 转正，ci 快照 note 旧口径，2026-12-05）
+
+- 产生批次：M3 批 1 复查 #7。
+- 现象：`tests/golden/ci_scene_metrics.json` 的 note 仍写「批 5 收口重采后重导出」，实际是 M3 批 1 重采（500 键）后重导出。
+- 处置：note 改为批 1 重采口径。
+- 证据：`tools/check_ci_baseline.py` 实跑 PASS（本地 559 键 / ci 500 键 / art_full 排除 59 键，ci ⊆ local 且 local−ci==art_full）。
+- 提交：批 7 修（本批，仅台账转正）。
+- 影响：纯文档 + 基线说明。
+
+## 2.2v BUG-136（M3-08 转正，战斗字段值断言，2026-12-05）
+
+- 产生批次：M3 批 1 复查 #8。
+- 现象：批 1 新增 10 个战斗字段中只有 `parry_window` 有值断言，其余字段改值不会被 GUT 抓到。
+- 处置：`tests/gut/test_data_contract.gd` 补 `max_hp`/`hurt_invuln`/`hurt_stun`/`block_damage_mult`/`block_hitstun`/`block_knockback`/`parry_window`/`parry_recover`/`parry_stagger`/`land_duration` 全量值断言（对照 `data/player_tuning.tres`）。
+- 证据：GUT 每批出口实跑；本批未重跑（`godot_*` 代跑记录见 `out/exec-m1m2-fix/M3-batch07-dev.md`）。
+- 提交：批 7 修（本批，仅台账转正）。
+- 影响：无产品代码变化；数据字段改动从此会被门禁抓到。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

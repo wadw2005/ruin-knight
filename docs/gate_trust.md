@@ -13,6 +13,6 @@
 | `tools/compare_golden.py` | 19 场景 559 指标回归 | `py -3.12 tools/compare_golden.py --self-test`（2026-12-01；26/26 注入红） | 是（--self-test） | 缺日志/基线时 exit 2 | 基线随采随改失去锚 |
 | `tools/stamp_logs.py` | out/logs manifest v2 盖章 | `py -3.12 tools/stamp_logs.py`（2026-12-01；脏树拒盖 exit 2） | 否（批出口手跑） | 无日志时 exit 2 | 盖章后日志被改 |
 | `tools/check_open_items.py` | open_items 判据 J1–J9 fail-closed | `py -3.12 tools/check_open_items.py --self-test`（2026-12-02；22 例，J9 四类注入红） | 否（批出口/M3 准入手跑） | 无 | 台账结构漂移 |
-| `tools/batch_exit_check.py` | S-03 六判据 + M3-F 三绿 | `py -3.12 tools/batch_exit_check.py --self-test`（2026-12-02；越界文件注入 exit 1） | 否（批出口手跑） | 无 | ②③ 派生集口径漂移 |
+| `tools/batch_exit_check.py` | S-03 六判据 + M3-F 三绿（三绿含①体积） | `py -3.12 tools/batch_exit_check.py --self-test`（2026-12-05；`--exit` 450 行无报备红 / 450 行有报备绿 / 650 行 HALTED，19/19） | 否（批出口手跑） | 无 | ②③ 派生集口径漂移；`--exit` 体积默认只查 `HEAD~1..HEAD`，批出口须显式 `--base` 才覆盖整批 |
 | `tools/check_gate_coverage.py` | 覆盖矩阵 M3 行 | `py -3.12 tools/check_gate_coverage.py --self-test`（2026-12-02；M3 行空白红） | 否（M3 准入手跑） | 无 | NOT-COVERED 格式退化 |
 | `tools/m3_entry_check.py` | M3 准入八判据聚合 | `py -3.12 tools/m3_entry_check.py --self-test`（2026-12-02；子脚本 exit 1 聚合红） | 否（M3 准入手跑） | 无 | 子脚本 stdout 谎报 |

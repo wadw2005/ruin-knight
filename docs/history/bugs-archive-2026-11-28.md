@@ -149,6 +149,16 @@
 - 提交：批 7 修（本批）。
 - 影响：纯 docs，无 golden 指标变化；不改变探针判定逻辑（判定口径变更在 BUG-128）。
 
+## 2.2p BUG-130（M3-34 转正，体积红线并入 --exit，2026-12-05）
+
+- 产生批次：M3 批 7 修（用户 m04382 三点遗留问题之一，批 7 修处置）。
+- 现象：体积判据 ① 只在 `tools/batch_exit_check.py` 的 `check_batch()` 里执行（>600 → HALTED；400–600 需 overage 报备行），而 `--exit`（修窗口提交后必跑）只跑 ⓪ 插件托管 + G1/G2/G3 三绿，从不校验体积。结果：批 6 探针 `3a69d43` 428 行、批 7 修 `8cee342` 618 行均超 400 红线且无报备，门禁全程绿。
+- 修法：抽 `volume_check(root, spec, manifest_path) -> (fails, halted, note)`（阈值 400/600、overage 读 manifest、git 无法判定时 fail-closed），`check_batch()` 改为调用它；`check_exit()` 增体积判据——默认 `HEAD~1..HEAD`，显式 `--base` 改查 `base..HEAD`（批出口整批）；`--manifest` 仅在显式给出时才读 overage（避免误读批 2 的 b2-t49 清单），batch 模式未给时仍回落到该历史默认；`main()` 让 `--exit` 接受 `--base`/`--manifest`；self-test 16→19（`--exit` 450 行无报备红 / 450 行有报备绿 / 650 行 HALTED）。
+- 不追溯：本笔 `8cee342`（618 行）为门禁修复前已提交的历史超额，不拆笔、不回查；拆笔后 `tests/m3_probe.gd` 431 行仍需 overage，故登记既成事实。自门禁修复 commit 起，每笔提交后 `--exit` 都校验 `HEAD~1..HEAD`。
+- 测试：`--self-test` 19/19；门禁修复 commit 提交后 `--exit`（`HEAD~1..HEAD` 约 50 行）绿；问题 2 的 docs commit 后 `--exit`（约 100 行）绿。
+- 提交：批 7 修（本批，门禁修复 commit）。
+- 影响：无 golden 指标变化；`--exit` 退出码新增体积维度——单笔 400–600 行须显式 `--manifest` 报备，>600 直接 HALTED。反馈发生在提交后（迟到），未 push 时超限可用 `git reset --soft` 拆笔。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

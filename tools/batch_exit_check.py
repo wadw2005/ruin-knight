@@ -16,8 +16,9 @@
   ⑤ 报告原文 --report 文件里 grep 每个 --report-tokens（以 ; 或 ；分隔）。
   ⑥ 范围    git status --porcelain -uall 路径 ⊆ --admission 准入清单 ∪ open_items excused 段；越界 exit 1。
 S-08：fail_count≥2 或 ①>600 → HALTED（停批拆分提示）。
---exit（M3-F 三绿，33 §3.8）：只跑④＋归档绿（out/logs/_manifest.json v2：collected_commit==HEAD 且
-  sha256 可复算），不跑①②③⑤⑥。
+--exit（M3-F 三绿 + 体积，33 §3.8）：跑 0 插件 + ①体积 + ④＋归档绿（out/logs/_manifest.json v2：
+  collected_commit==HEAD 且 sha256 可复算）。①默认查 HEAD~1..HEAD；--base 可改查 base..HEAD（批出口整批）；
+  400–600 需显式 --manifest 的「overage: 理由」报备，>600 → HALTED。不跑②③⑤⑥。
 
 用法：
   py -3.12 tools/batch_exit_check.py --json --base <批基> --include-uncommitted --bugs-range 439-478 \
@@ -135,6 +136,37 @@ def plugin_managed_dirty(root: Path) -> list[str]:
     return [f"{rel}（git diff exit={proc.returncode}，无法判定 → fail-closed）"]
 
 
+def volume_check(root: Path, spec: str, manifest_path: Path | None) -> tuple[list[str], bool, str]:
+    """① 体积：numstat 合计 ≤400 绿；400<合计≤600 需 overage 报备；>600 → HALTED。
+
+    manifest_path=None 表示不读报备（--exit 未显式给 --manifest 时）；git 无法判定时 fail-closed。
+    """
+    proc = subprocess.run(
+        ["git", "-C", str(root), "diff", "--numstat", spec],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    if proc.returncode != 0:
+        note = f"git diff --numstat {spec} exit {proc.returncode}，无法判定（fail-closed）"
+        return [f"① {note}"], False, note
+    total = 0
+    for line in proc.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            total += int(parts[0]) + int(parts[1])
+    overage = False
+    if manifest_path is not None:
+        _, _, overage = read_manifest(manifest_path)
+    fails: list[str] = []
+    halted = False
+    if total > 600:
+        fails.append(f"① numstat 合计 {total} > 600 → HALTED")
+        halted = True
+    elif total > 400 and not overage:
+        fails.append(f"① numstat 合计 {total} > 400 且无 overage 报备行")
+    note = f"numstat 合计 {total}（{'含 overage 报备' if overage else '无 overage 报备'}）"
+    return fails, halted, note
+
+
 def check_batch(root: Path, args: argparse.Namespace) -> dict:
     fails: list[str] = []
     halted = False
@@ -145,22 +177,11 @@ def check_batch(root: Path, args: argparse.Namespace) -> dict:
     if dirty_plugin:
         fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}")
 
-    # ① 体积
-    num_cmd = ["git", "-C", str(root), "diff", "--numstat", spec]
-    proc = subprocess.run(num_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    total = 0
-    for line in proc.stdout.splitlines():
-        parts = line.split()
-        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
-            total += int(parts[0]) + int(parts[1])
-    manifest_tokens, ignores, overage = read_manifest(args.manifest)
-    if total > 600:
-        fails.append(f"① numstat 合计 {total} > 600 → HALTED")
-        halted = True
-    elif total > 400:
-        if not overage:
-            fails.append(f"① numstat 合计 {total} > 400 且无 overage 报备行")
-    volume_note = f"numstat 合计 {total}（{'含 overage 报备' if overage else '无 overage 报备'}）"
+    # ① 体积（与 --exit 共用 volume_check）
+    volume_fails, volume_halted, volume_note = volume_check(root, spec, args.manifest)
+    fails += volume_fails
+    halted = halted or volume_halted
+    manifest_tokens, ignores, _overage = read_manifest(args.manifest)
 
     # ② 台账区间
     bugs_diff = diff_output(root, spec, ["docs/bugs.md"])
@@ -271,12 +292,15 @@ def check_batch(root: Path, args: argparse.Namespace) -> dict:
     }
 
 
-def check_exit(root: Path) -> dict:
-    """--exit（M3-F 三绿）：④＋归档绿。"""
+def check_exit(root: Path, base: str | None = None, manifest_path: Path | None = None) -> dict:
+    """--exit（M3-F 三绿 + 体积）：0 插件 + ①体积 + ④/G1–G3。"""
     fails: list[str] = []
     dirty_plugin = plugin_managed_dirty(root)
     if dirty_plugin:
         fails.append(f"0 插件托管文件被改动/缺失：{dirty_plugin[0]}")
+    spec = f"{base}..HEAD" if base else "HEAD~1..HEAD"
+    volume_fails, volume_halted, volume_note = volume_check(root, spec, manifest_path)
+    fails += volume_fails
     cmp_proc = subprocess.run(
         [sys.executable, str(root / "tools" / "compare_golden.py"), "--json"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -332,7 +356,9 @@ def check_exit(root: Path) -> dict:
         "script": "batch_exit_check",
         "mode": "exit",
         "ok": ok,
+        "halted": volume_halted,
         "fails": fails,
+        "notes": {"volume": volume_note},
         "exit_code": EXIT_OK if ok else EXIT_FAIL,
     }
 
@@ -343,11 +369,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--quiet", action="store_true", help="只输出错误")
     parser.add_argument("--self-test", action="store_true", help="运行注入自检")
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="仓库根（默认脚本上两级）")
-    parser.add_argument("--base", default=None, help="批基 commit（--exit 模式可省略）")
+    parser.add_argument("--base", default=None, help="批基 commit（--exit 模式可省略；给了则体积查 base..HEAD）")
     parser.add_argument("--include-uncommitted", action="store_true", help="diff 含未提交工作树改动")
     parser.add_argument("--admission", type=Path, default=None, help="本批准入清单（每行一个路径，# 注释）")
     parser.add_argument("--bugs-range", default="439-478", help="本批 docs/bugs.md 允许区间 A-B")
-    parser.add_argument("--manifest", type=Path, default=Path("out/exec-m1m2-fix/b2-t49-manifest.txt"), help="本批引用清单（token/ignore:/overage:）")
+    parser.add_argument("--manifest", type=Path, default=None, help="本批引用清单（token/ignore:/overage:）；--exit 省略则不读 overage 报备")
     parser.add_argument("--report", default=None, help="本批报告文件（⑤ token 对账）")
     parser.add_argument("--report-tokens", default="", help="报告必须含有的 tokens（; 或 ；分隔）")
     parser.add_argument("--exit", dest="exit_mode", action="store_true", help="M3-F 三绿模式")
@@ -357,13 +383,16 @@ def main(argv: list[str] | None = None) -> int:
         return self_test()
 
     if args.exit_mode:
-        result = check_exit(args.root)
+        result = check_exit(args.root, args.base, args.manifest)
     else:
         if not args.base:
             print("[batch_exit_check] batch 模式必须给 --base", file=sys.stderr)
             if args.json:
                 print(json.dumps({"script": "batch_exit_check", "ok": False, "error": "missing --base", "exit_code": EXIT_ARGS}, ensure_ascii=False))
             return EXIT_ARGS
+        if args.manifest is None:
+            # 保持 batch 模式历史默认（b2-t49 引用清单）；--exit 模式不设默认，避免误读旧报备
+            args.manifest = Path("out/exec-m1m2-fix/b2-t49-manifest.txt")
         if not args.admission:
             print("[batch_exit_check] batch 模式必须给 --admission", file=sys.stderr)
             if args.json:
@@ -453,6 +482,25 @@ def make_repo(root: Path) -> tuple[str, str]:
     return base, head
 
 
+def write_exit_manifest(root: Path, head: str) -> None:
+    """写 out/logs/_manifest.json v2（sha256 与 compare_golden.compute_logs_sha256 同口径）。"""
+    import hashlib
+    logs_dir = root / "out" / "logs"
+    hasher = hashlib.sha256()
+    names: list[str] = []
+    for log in sorted(logs_dir.glob("*.log")):
+        names.append(log.name)
+        hasher.update(log.name.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(log.read_bytes())
+        hasher.update(b"\0")
+    (logs_dir / "_manifest.json").write_text(json.dumps({
+        "version": 2, "collected_commit": head,
+        "collected_at": "2026-12-01T00:00:00", "scenes": names,
+        "sha256": hasher.hexdigest(),
+    }), encoding="utf-8")
+
+
 def commit_bugs(root: Path, old: str, new: str, msg: str) -> None:
     bugs_path = root / "docs" / "bugs.md"
     text = bugs_path.read_text(encoding="utf-8")
@@ -483,6 +531,14 @@ def run_st_case(root: Path, argv: list[str], env_extra: dict[str, str] | None = 
                 os.environ[k] = v
 
 
+def run_st_case_capture(root: Path, argv: list[str]) -> tuple[int, str]:
+    proc = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "tools" / "batch_exit_check.py"), "--json", *argv],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    return proc.returncode, proc.stdout
+
+
 def self_test() -> int:
     results: list[tuple[str, bool, str]] = []
 
@@ -490,6 +546,10 @@ def self_test() -> int:
         ok = got == want
         results.append((name, ok, f"want {want} got {got} {note}"))
         print(("PASS " if ok else "[FAIL] ") + f"case {name}: want exit {want}, got {got} {note}")
+
+    def case_bool(name: str, ok: bool, note: str = ""):
+        results.append((name, ok, note))
+        print(("PASS " if ok else "[FAIL] ") + f"case {name}: {note}")
 
     def aux_of(root: Path) -> Path:
         p = root.parent / "aux"
@@ -639,17 +699,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="bec_st_") as td:
         root = Path(td)
         base, head = make_repo(root)
-        import hashlib
-        h = hashlib.sha256()
-        h.update(b"s1.log")
-        h.update(b"\0")
-        h.update((root / "out" / "logs" / "s1.log").read_bytes())
-        h.update(b"\0")
-        (root / "out" / "logs" / "_manifest.json").write_text(json.dumps({
-            "version": 2, "collected_commit": head,
-            "collected_at": "2026-12-01T00:00:00", "scenes": ["s1"],
-            "sha256": h.hexdigest(),
-        }), encoding="utf-8")
+        write_exit_manifest(root, head)
         got = run_st_case(root, ["--root", str(root), "--exit"])
         case("--exit全绿", 0, got)
 
@@ -699,6 +749,41 @@ def self_test() -> int:
         (aux / "admission.txt").write_text("docs/bugs.md\n", encoding="utf-8")
         got = run_st_case(root, ["--root", str(root), "--admission", str(aux / "admission.txt")])
         case("缺--base exit2", 2, got)
+
+    # 17 --exit ① 超 400 无报备 → 红
+    with tempfile.TemporaryDirectory(prefix="bec_st_") as td:
+        root = Path(td)
+        base, head = make_repo(root)
+        (root / "docs" / "big.md").write_text("\n".join("填充行乙" for _ in range(450)), encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "c17")
+        write_exit_manifest(root, git(root, "rev-parse", "HEAD").stdout.strip())
+        got = run_st_case(root, ["--root", str(root), "--exit"])
+        case("--exit超400无报备", 1, got)
+
+    # 18 --exit ① 超 400 有 overage 报备 → 绿
+    with tempfile.TemporaryDirectory(prefix="bec_st_") as td:
+        root = Path(td)
+        base, head = make_repo(root)
+        (root / "docs" / "big.md").write_text("\n".join("填充行乙" for _ in range(450)), encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "c18")
+        write_exit_manifest(root, git(root, "rev-parse", "HEAD").stdout.strip())
+        aux = aux_of(root)
+        (aux / "manifest_overage.txt").write_text("overage: 单文件体量必需\n", encoding="utf-8")
+        got = run_st_case(root, ["--root", str(root), "--exit", "--manifest", str(aux / "manifest_overage.txt")])
+        case("--exit超400有报备", 0, got)
+
+    # 19 --exit ① >600 → HALTED
+    with tempfile.TemporaryDirectory(prefix="bec_st_") as td:
+        root = Path(td)
+        base, head = make_repo(root)
+        (root / "docs" / "huge.md").write_text("\n".join("填充行丙" for _ in range(650)), encoding="utf-8")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "c19")
+        write_exit_manifest(root, git(root, "rev-parse", "HEAD").stdout.strip())
+        got, out = run_st_case_capture(root, ["--root", str(root), "--exit"])
+        case_bool("--exit超600HALTED", got == 1 and '"halted": true' in out, f"exit {got}")
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)

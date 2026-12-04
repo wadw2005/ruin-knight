@@ -7,8 +7,8 @@
                  反向：bugs.md 每条「转自:<ID>」必须指向 closed 行
   J3 带入 M3 行  batch 列含「M3」的行 risk 必须非空
   J4 待分诊     状态 open 且 batch 为空/以「无」开头的行 ≤ 10；未关行（open/in_progress/blocked）risk 不得含 P0/P1
-  J5 U 项超期    U-* 行：opened_at 必须可解析；deadline 可解析或 audit_link 含「裁定」；
-                 超期（deadline 已过，或不可解析时按 opened_at+7 天）标红上报，不自动降级（本脚本只读）
+  J5 U 项超期    U-* 行：opened_at 必须可解析；deadline 可解析，或不可解析而 audit_link 含「裁定」（期限由裁定行定义）；
+                 超期（deadline 已过；不可解析且无裁定时按 opened_at+7 天兜底）标红上报，不自动降级（本脚本只读）
   J6 CAND 对账   open_items 的 CAND ∈ docs/supervision_ledger.md §5 清单；清单非终态 CAND 必须进 open_items；清单 ≥11 个
   J7 gate_trust  docs/gate_trust.md 最近证伪列日期 >30 天 → [stale-trust] 红，上报进 open_items 一条 P2
   J8 excused 段  open_items §3 excused 行 ≤5，每行 路径/理由/批准人 非空且批准人含 Captain
@@ -222,8 +222,12 @@ def check(root: Path) -> dict:
         judgements[-1]["detail"] += "；" + "；".join(j4_bad)
 
     # J5 U 项超期（标红上报，不自动降级：本脚本只读）
+    # BUG-137：① closed 行不计超期（终止态没有「待动作」语义）；
+    #          ② deadline 不可解析但 audit_link 含「裁定」时，期限由裁定行定义
+    #             （如 U-01 随 RK-033 收口），不再套 opened_at+7 天兜底——
+    #             原实现会让 U-01/U-02/U-03 在 opened_at+7 天后集体误红。
     j5_bad: list[str] = []
-    u_rows = [r for r in rows if r["ID"].startswith("U-")]
+    u_rows = [r for r in rows if r["ID"].startswith("U-") and r["状态"] != "closed"]
     for r in u_rows:
         try:
             opened = datetime.date.fromisoformat(r["opened_at"].strip())
@@ -234,18 +238,14 @@ def check(root: Path) -> dict:
         deadline_txt = r["deadline"].strip()
         if RE_DATE.fullmatch(deadline_txt):
             deadline = datetime.date.fromisoformat(deadline_txt)
-        ruled = "裁定" in r["audit_link"]
-        if deadline is None and not ruled:
+        if deadline is None:
+            if "裁定" in r["audit_link"]:
+                continue
             j5_bad.append(f"{r['ID']} deadline 不可解析且 audit_link 无「裁定」")
             continue
-        overdue = False
-        if deadline is not None:
-            overdue = deadline < today
-        else:
-            overdue = opened + datetime.timedelta(days=7) < today
-        if overdue:
+        if deadline < today:
             j5_bad.append(f"{r['ID']} 超期（opened_at={opened}；不自动降级，保持 {r['状态']}，标红上报）")
-    add("J5 U 项超期", f"U 行 {len(u_rows)} 条；问题 {len(j5_bad)} 条", bool(j5_bad))
+    add("J5 U 项超期", f"U 行 {len(u_rows)} 条（closed 不计）；问题 {len(j5_bad)} 条", bool(j5_bad))
     if j5_bad:
         judgements[-1]["detail"] += "：" + j5_bad[0] + (" 等" if len(j5_bad) > 1 else "")
 
@@ -528,6 +528,11 @@ def self_test() -> int:
         ("J4 P0 未关", green_oi.replace("| 战斗参数数据驱动 |", "| P0 阻塞 M3 |", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J4"),
         ("J5 超期 U 不降级", green_oi.replace("2026-12-01 | RK-033 收口时点 | ledger §3 U-01 裁定行", "2026-11-01 | 未定 | ledger §3 U-01 行", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J5"),
         ("J5 deadline 已过", green_oi.replace("RK-033 收口时点", "2026-11-01", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J5"),
+        ("J5 已裁定无期不判超期", green_oi.replace("2026-12-01 | RK-033 收口时点", "2026-11-01 | 未定", 1), GREEN_BUGS, green_ledger, green_gt, 0, ""),
+        ("J5 closed 不判超期", green_oi.replace(
+            "| U-01 | blocked | 无（随 RK-033） | repair-tech | 2026-12-01 | RK-033 收口时点 | ledger §3 U-01 裁定行 |",
+            "| U-01 | closed | BUG-901 | repair-tech | 2026-11-01 | 未定 | ledger §3 U-01 行 |",
+            1), GREEN_BUGS + "\n| BUG-901 | A 组 | 转自:U-01 | 永久 | 无 |\n", green_ledger, green_gt, 0, ""),
         ("J6 幽灵 CAND", green_oi.replace("CAND-1-01", "CAND-9-99", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J6"),
         ("J6 非终态缺行", green_oi, GREEN_BUGS, green_ledger.replace("CAND-1-02、", "", 1).replace("| CAND-1-02 | 说明1-02 | 已修 |", "| CAND-1-02 | 说明1-02 | 进行中 |", 1), green_gt, 1, "J6"),
         ("J7 stale-trust", green_oi, GREEN_BUGS, green_ledger, GREEN_GATE_TRUST % "2026-01-01", 1, "J7"),

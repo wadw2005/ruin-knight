@@ -8,7 +8,7 @@
     python tools/run_checks.py --require-godot  # 无 Godot 判 FAIL（有 Godot 的 CI / 开发机）
     python tools/run_checks.py --skip-runtime   # 显式跳过运行时探针（无 Godot 的 CI）
     python tools/run_checks.py --require-verified   # 「未验证」行必须全部已登记 BLOCKED（V-11）
-    python tools/run_checks.py --self-test      # 故障注入：BUG-102/108 判定 + V-11 登记解析
+    python tools/run_checks.py --self-test      # 故障注入：BUG-102/108 判定 + V-11 登记解析 + 探针违规标记
     python tools/run_checks.py --fast     # 已删除：打印说明并 exit 2（给历史命令一个明确提示）
 
 子检查的输出里以「未验证」开头的行会被汇总到表格之前，即使 --quiet 也打印：
@@ -76,6 +76,7 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     "scenes/tests/c2b_probe.tscn",
     "scenes/tests/c2c_probe.tscn",
     "scenes/tests/combat_probe.tscn",
+    "scenes/tests/m3_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",
@@ -95,6 +96,16 @@ USER_WRITE_DENIED_MARKERS: tuple[str, ...] = (
     'Cannot save file "user://',
     "Cannot open file 'user://",
     'Cannot open file "user://',
+)
+
+# 批 7 修 C（审计 F9）：探针判定原先只看退出码与「[probe] summary fails=0」，探针脚本里
+# push_error 出来的状态机违规与 SCRIPT ERROR 都不进判定——out/scratch/gate_blind.tscn
+# 实测 exit 0 且含 illegal_transition 仍判 PASS。这里只取两类窄标记：c2b_probe 的
+# `[camera] room_missing` 与 data_contract_runtime 的 5 行负例 ERROR 都是故意打的，
+# 泛化匹配「ERROR:」必然误红；2026-12-05 实测 12 个运行时场景里这两类标记出现 0 次。
+PROBE_VIOLATION_MARKERS: tuple[str, ...] = (
+    "state event=illegal_transition",
+    "SCRIPT ERROR",
 )
 
 
@@ -144,6 +155,11 @@ def user_write_denied(output: str) -> bool:
     return any(marker in output for marker in USER_WRITE_DENIED_MARKERS)
 
 
+def probe_violations(output: str) -> list[str]:
+    """探针输出里命中的违规标记（只对 RUNTIME_PROBE_SCENES 判定）。"""
+    return [marker for marker in PROBE_VIOLATION_MARKERS if marker in output]
+
+
 def run_runtime_probes(require_godot: bool = False) -> tuple[str, int, str]:
     """headless 跑探针与回归场景；输出沿用子检查的 PASS/FAIL 行格式。
 
@@ -190,8 +206,13 @@ def run_runtime_probes(require_godot: bool = False) -> tuple[str, int, str]:
                 blocked.append(item)
             else:
                 failures.append(item)
-        elif expect_probe and "[probe] summary fails=0" not in output:
-            failures.append(f"{scene} 缺少 '[probe] summary fails=0'")
+        elif expect_probe:
+            if "[probe] summary fails=0" not in output:
+                failures.append(f"{scene} 缺少 '[probe] summary fails=0'")
+                continue
+            hits = probe_violations(output)
+            if hits:
+                failures.append(f"{scene} 命中违规标记 " + "、".join(f"「{hit}」" for hit in hits))
     total = len(scenes)
     if failures:
         lines = ["FAIL: runtime_probes"] + ["FAIL " + item for item in failures]
@@ -221,6 +242,18 @@ def run_self_test() -> int:
     check("user_write_denied_single", user_write_denied(single), "单引号 user:// 必须识别")
     check("user_write_denied_double", user_write_denied(double), "双引号 user:// 必须识别")
     check("user_write_denied_benign", not user_write_denied("ERROR: something else"), "普通错误不得误判")
+    illegal = "ERROR: [player] state event=illegal_transition from=hurt to=attack_1\n"
+    benign = "ERROR: [camera] room_missing width=0 height=0\n"
+    check(
+        "probe_violations_detects_illegal",
+        probe_violations(illegal) == ["state event=illegal_transition"],
+        "探针出现非法状态迁移必须判出",
+    )
+    check(
+        "probe_violations_ignores_benign_error",
+        probe_violations(benign) == [],
+        "c2b_probe 负例的普通 ERROR 不得误判",
+    )
     original = globals()["find_godot"]
     try:
         globals()["find_godot"] = lambda: ""

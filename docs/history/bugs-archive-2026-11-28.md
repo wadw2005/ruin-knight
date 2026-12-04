@@ -130,6 +130,25 @@
 - 提交：批 6 修（本批）。
 - 影响：弹反用例不受影响（C12/C14 断言 `_stagger_remaining > 0.9` 仍成立）；C13 断言 `<= 0` 的场景玩家不攻击敌人，硬直为 0。
 
+## 2.2n BUG-128（M3-31 转正，批 7 探针门禁/余量/终态，2026-12-05）
+
+- 产生批次：M3 批 7（7 轮镜头审查发现，批 7 修处置）。
+- 现象（五组）：① `tests/m3_probe.gd` 的弹反/格挡采样点裸写 0.10/0.16，实测命中当帧 `_block_elapsed` 为 0.1333/0.1833——距 0.15 窗界仅 1 帧，tuning 一改就假红；② 探针按帧计时却没有 `Engine.physics_ticks_per_second == 60` 断言；③ dead 终态只断 `_current_state/last_state/hp`，dead 期间输入与再次受击没有运行时断言；④ `tests/combat_probe.gd` 有同源裸值 0.10/0.16 与硬编码 97；⑤ 门禁只认退出码与 `[probe] summary fails=0`，stderr 里的 `state event=illegal_transition` 与 `SCRIPT ERROR` 不进判定（`out/scratch/gate_blind.tscn` 实测 exit 0 + 含 illegal_transition 仍判 PASS）。
+- 修法：① m3_probe 采样点改为 `parry_window/3` 与 `parry_window + 3 帧`，命中后断言余量 ≥2 帧并断言 hp（弹反 max_hp / 格挡 reduce_damage 派生的 97）；② 新增 `ENV_tps` 用例；③ `_p_m_dead` 补「三帧 move_right/attack/jump 后 jump_count、vx、位置与 combat 态冻结 + 再次 `take_hit` 返回 false」；④ combat_probe 用同一公式派生（`_parry_sample/_block_sample/_block_damage_expected`），5 处 0.02 改 `2.0 * _dt`；⑤ `tools/run_checks.py` 新增 `PROBE_VIOLATION_MARKERS` 与 `probe_violations()`，只对探针场景判定，self-test 加命中/误判两例（9→11）。
+- 未采纳：产品侧 state_violations 计数器；探针 helper 基类抽取登记 M3-32（M3 收口/M4 评估）。
+- 测试：m3_probe 连跑 2 次 18/18、每次 19 行 `[probe]`、M_dead detail jumps=0→0 vx=0.00 frozen=true rejected=true；combat_probe 连跑 2 次 18/18（C06/C07/C13 entered=0.2167 margin=5.00，C12/C14 entered=0.0500 margin=5.00）；GUT 61 tests / 299 asserts；`run_checks --self-test` 11/11；`run_checks` 9 项 PASS（runtime_probes SKIP，Godot 经 godot_* 代跑）。
+- 提交：批 7 修（本批）。
+- 影响：无 golden 指标变化（两个探针都不在 golden，日志未改）；门禁口径变化——探针输出一旦出现非法状态迁移或 SCRIPT ERROR 将转红。
+## 2.2o BUG-129（M3-33 转正，批 7 探针计数活口径，2026-12-05）
+
+- 产生批次：M3 批 7 修（执行自审发现：我在执行 C/D/E 时「顺手」改了 3 处探针计数，违反 §7.7「发现缺陷先记录 / 经批准并入」与 §7.3「确需改动先说明」，且只改一半）。
+- 现象：批 7 新增 `tests/m3_probe.gd`（run_checks 第 7 个探针）后，5 处文档「活口径」仍停在旧计数——`docs/bugs.md:36`（scenes/tests 19 个 / 6 个探针）、`:387`（流程步写「4 个 C 批探针」）、`:430`（采集清单注释同）、`:459`（6 个探针场景清单）、`docs/tools.md:138`（不采集清单缺 `m3_probe`）。
+- 处置：先撤回 3 处违规顺手改（回到引入前状态）并在 `docs/open_items.md` 登记 M3-33；再经用户批准并入本批，一次核完 5 处（bugs.md:36 → 20 个 / 7 个探针，:387/:430/:459 → 7 个探针并列出 `m3_probe`，tools.md:138 补 `m3_probe`）。
+- 未改：历史时点陈述按「历史记录不回改」保留（bugs.md:141/:170/:407、derived_bugs.md:203、fix_plan_all_bugs.md:73、supervision_ledger.md:44/:76/:84/:89）。
+- 证据：`Get-ChildItem scenes/tests/*.tscn` = 20 个；run_checks 的 `scenes/tests/` 行 = 7 个探针 + 5 个回归；`check_open_items.py` J1–J9 PASS、J2 closed 行均为 BUG-NNN。
+- 提交：批 7 修（本批）。
+- 影响：纯 docs，无 golden 指标变化；不改变探针判定逻辑（判定口径变更在 BUG-128）。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

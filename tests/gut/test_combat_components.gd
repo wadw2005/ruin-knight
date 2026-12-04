@@ -103,6 +103,19 @@ func test_player_death_hides_weapon_and_freezes_input() -> void:
 	assert_false(weapon.visible, "武器层显式隐藏")
 	assert_false(player.call("take_hit", 18, "horizontal", source, 0.0), "死后不再受击")
 	assert_eq(health.call("current_hp"), 0, "死后 hp 保持 0")
+	## 批 7 修 D（单元层镜像）：dead 期间输入推进物理帧不得改跳跃计数、观测态或位置。
+	var jumps_before: int = player.get("jump_count")
+	var x_before: float = player.global_position.x
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	for _i: int in range(3):
+		player.call("_physics_process", 0.016)
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	assert_eq(player.get("jump_count"), jumps_before, "dead 期间 jump 不生效")
+	assert_eq(player.get("_current_state"), "dead", "dead 期间观测态冻结")
+	assert_almost_eq(player.velocity.x, 0.0, 0.01, "dead 期间水平速度归零")
+	assert_almost_eq(player.global_position.x, x_before, 0.01, "dead 期间位置不漂移")
 
 
 func test_player_dead_corpse_survives_reset_motion_state() -> void:

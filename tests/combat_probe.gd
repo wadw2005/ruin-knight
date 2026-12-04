@@ -8,6 +8,7 @@ const PlayerScript = preload("res://scripts/player/player.gd")
 const MossguardEnemyScript = preload("res://scripts/enemies/mossguard_enemy.gd")
 const PlayerTuning = preload("res://data/player_tuning.tres")
 const MossguardStats = preload("res://data/enemies/mossguard_stats.tres")
+const HealthComponentScript = preload("res://scripts/components/health_component.gd")
 
 const EXPECTED_TAGS: Array[String] = [
 	"C01", "C01L", "C01F", "C02", "C03", "C04", "C05", "C06", "C07", "C08",
@@ -21,8 +22,21 @@ var _ran: Array[String] = []
 var _player: PlayerScript = null
 var _mossguard: MossguardEnemyScript = null
 
+## 批 7 修 E（审计 F1/F2/F12）：窗内/窗外采样点与格挡期望血量一律从 .tres 派生，
+## 与 m3_probe 同一公式，不在本文件裸写 0.10/0.16/97；命中后余量 <2 帧即判红。
+var _dt: float = 0.0
+var _parry_sample: float = 0.0
+var _block_sample: float = 0.0
+var _block_damage_expected: int = -1
+const MARGIN_MIN_FRAMES: float = 2.0
+
 
 func _ready() -> void:
+	_dt = 1.0 / float(Engine.physics_ticks_per_second)
+	_parry_sample = PlayerTuning.parry_window / 3.0
+	_block_sample = PlayerTuning.parry_window + 3.0 * _dt
+	_block_damage_expected = PlayerTuning.max_hp - HealthComponentScript.reduce_damage(
+			MossguardStats.sweep_damage, PlayerTuning.block_damage_mult)
 	_build_floor()
 	await _p_c01()
 	await _p_c01_left()
@@ -127,11 +141,13 @@ func _mg_hp() -> int:
 	return _mossguard._health.current_hp()
 
 
-## 按住格挡到 block 态，并至少推进 min_elapsed 秒（弹反窗/格挡硬直判据用）。
-func _block_and_wait(min_elapsed: float) -> void:
+## 按住格挡到 block 态，再推进到采样点（调用方从 tuning 派生），返回实际 _block_elapsed。
+## 返回值供余量断言用：命中当帧已多走一帧，裸写采样点会贴窗界假红。
+func _block_and_wait(min_elapsed: float) -> float:
 	_hold("block")
 	await _wait_until(func() -> bool: return _player._combat_state == "block", 30)
 	await _wait_until(func() -> bool: return _player._block_elapsed >= min_elapsed, 60)
+	return _player._block_elapsed
 
 
 ## 三段连击：第 1 段命中 → 0.15 s 按攻击接第 2 段 → 同理接第 3 段。
@@ -277,35 +293,41 @@ func _p_c05() -> void:
 ## C06 格挡已过 0.15 s 被横扫 18 → 扣 int(18×0.20)=3，进 block_recover。
 func _p_c06() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.16)
+	var entered: float = await _block_and_wait(_block_sample)
 	_mossguard.sweep()
-	var hit: bool = await _wait_until(func() -> bool: return _hp() == 97, 60)
-	var ok: bool = hit and _player._combat_state == "block_recover"
+	var hit: bool = await _wait_until(func() -> bool: return _hp() == _block_damage_expected, 60)
+	var margin: float = ((entered + _dt) - PlayerTuning.parry_window) * float(Engine.physics_ticks_per_second)
+	var ok: bool = hit and _player._combat_state == "block_recover" and margin >= MARGIN_MIN_FRAMES
 	_release_all()
-	_check("C06", ok, "hp=%d state=%s" % [_hp(), _player._combat_state])
+	_check("C06", ok, "hp=%d expect_hp=%d state=%s entered=%.4f margin=%.2f" % [
+		_hp(), _block_damage_expected, _player._combat_state, entered, margin,
+	])
 
 
 ## C07 格挡硬直 0.18 s：以 60 px/s 远离攻击方（苔甲卫在右 → vx=-60），期间不能攻击。
 func _p_c07() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.16)
+	var entered: float = await _block_and_wait(_block_sample)
 	_mossguard.sweep()
-	var hit: bool = await _wait_until(func() -> bool: return _hp() == 97, 60)
+	var hit: bool = await _wait_until(func() -> bool: return _hp() == _block_damage_expected, 60)
 	var vx: float = _player.velocity.x
 	var away: bool = vx < 0.0 and absf(absf(vx) - PlayerTuning.block_knockback) <= 1.0
 	var recovering: bool = _player._combat_state == "block_recover" 			and _player._block_recover_timer <= PlayerTuning.block_hitstun
 	await _press("attack")
 	await _step(2)
 	var no_attack: bool = _player._combat_state == "block_recover"
+	var margin: float = ((entered + _dt) - PlayerTuning.parry_window) * float(Engine.physics_ticks_per_second)
 	_release_all()
-	_check("C07", hit and away and recovering and no_attack,
-			"vx=%.1f timer=%.2f" % [vx, _player._block_recover_timer])
+	_check("C07", hit and away and recovering and no_attack and margin >= MARGIN_MIN_FRAMES,
+			"vx=%.1f timer=%.2f entered=%.4f margin=%.2f" % [
+				vx, _player._block_recover_timer, entered, margin,
+			])
 
 
 ## C08 松 block → 下一帧回 movement（combat=none，观测态不再是 block）。
 func _p_c08() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.02)
+	await _block_and_wait(2.0 * _dt)
 	_release_all()
 	await _step(2)
 	var ok: bool = _player._combat_state == "none" and _player._current_state != "block"
@@ -315,7 +337,7 @@ func _p_c08() -> void:
 ## C09 格挡中 jump 不跳、attack 不出刀。
 func _p_c09() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.02)
+	await _block_and_wait(2.0 * _dt)
 	var jumps_before: int = _player.jump_count
 	await _press("jump")
 	var no_jump: bool = _player.jump_count == jumps_before
@@ -345,7 +367,7 @@ func _p_c10() -> void:
 ## C11 格挡慢走 1.0 s：90×0.35=31.5 px/s（±2%）。
 func _p_c11() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.02)
+	await _block_and_wait(2.0 * _dt)
 	_hold("move_right")
 	await _step(60)
 	var speed: float = absf(_player.velocity.x)
@@ -355,46 +377,57 @@ func _p_c11() -> void:
 	_check("C11", ok, "speed=%.1f target=%.1f" % [speed, target])
 
 
-## C12 进入 block 0.10 s 内被横扫 → 弹反：不扣血，苔甲卫 1.10 s 硬直。
+## C12 进入 block 后仍在弹反窗内（采样 = parry_window/3）被横扫 → 弹反：不扣血，苔甲卫 1.10 s 硬直。
 func _p_c12() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.10)
+	var entered: float = await _block_and_wait(_parry_sample)
 	_mossguard.sweep()
 	var parried: bool = await _wait_until(func() -> bool: return _player._combat_state == "parry", 30)
-	var ok: bool = parried and _hp() == 100 and _mossguard._stagger_remaining > 0.9
+	var margin: float = (PlayerTuning.parry_window - (entered + _dt)) * float(Engine.physics_ticks_per_second)
+	var ok: bool = parried and _hp() == PlayerTuning.max_hp and _mossguard._stagger_remaining > 0.9 \
+			and margin >= MARGIN_MIN_FRAMES
 	_release_all()
-	_check("C12", ok, "hp=%d state=%s stagger=%.2f" % [_hp(), _player._combat_state, _mossguard._stagger_remaining])
+	_check("C12", ok, "hp=%d state=%s stagger=%.2f entered=%.4f margin=%.2f" % [
+		_hp(), _player._combat_state, _mossguard._stagger_remaining, entered, margin,
+	])
 
 
-## C13 block 已满 0.16 s（超出 0.15 弹反窗）→ 普通格挡减伤，不弹反。
+## C13 block 已过弹反窗（采样 = parry_window + 3 帧）→ 普通格挡减伤，不弹反。
 func _p_c13() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.16)
+	var entered: float = await _block_and_wait(_block_sample)
 	_mossguard.sweep()
-	var hit: bool = await _wait_until(func() -> bool: return _hp() == 97, 60)
-	var ok: bool = hit and _player._combat_state == "block_recover" and _mossguard._stagger_remaining <= 0.0
+	var hit: bool = await _wait_until(func() -> bool: return _hp() == _block_damage_expected, 60)
+	var margin: float = ((entered + _dt) - PlayerTuning.parry_window) * float(Engine.physics_ticks_per_second)
+	var ok: bool = hit and _player._combat_state == "block_recover" \
+			and _mossguard._stagger_remaining <= 0.0 and margin >= MARGIN_MIN_FRAMES
 	_release_all()
-	_check("C13", ok, "hp=%d state=%s stagger=%.2f" % [_hp(), _player._combat_state, _mossguard._stagger_remaining])
+	_check("C13", ok, "hp=%d expect_hp=%d state=%s stagger=%.2f entered=%.4f margin=%.2f" % [
+		_hp(), _block_damage_expected, _player._combat_state, _mossguard._stagger_remaining, entered, margin,
+	])
 
 
 ## C14 弹反后硬直内三连全中：40 → 5。
 func _p_c14() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.10)
+	var entered: float = await _block_and_wait(_parry_sample)
 	_mossguard.sweep()
 	var parried: bool = await _wait_until(func() -> bool: return _player._combat_state == "parry", 30)
 	var stagger_start: float = _mossguard._stagger_remaining
 	await _wait_until(func() -> bool: return _player._combat_state == "none", 30)
 	var hps: Array[int] = await _three_hit_chain()
-	var ok: bool = parried and hps[2] == 5 and stagger_start > 0.9
+	var margin: float = (PlayerTuning.parry_window - (entered + _dt)) * float(Engine.physics_ticks_per_second)
+	var ok: bool = parried and hps[2] == 5 and stagger_start > 0.9 and margin >= MARGIN_MIN_FRAMES
 	_release_all()
-	_check("C14", ok, "parry=%s stagger=%.2f hp=%s" % [str(parried), stagger_start, str(hps)])
+	_check("C14", ok, "parry=%s stagger=%.2f hp=%s entered=%.4f margin=%.2f" % [
+		str(parried), stagger_start, str(hps), entered, margin,
+	])
 
 
 ## C15 block 被 vertical 震波 20 → 吃满 20，不走格挡/弹反。
 func _p_c15() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.02)
+	await _block_and_wait(2.0 * _dt)
 	_mossguard.shockwave()
 	var hit: bool = await _wait_until(func() -> bool: return _hp() == 80, 60)
 	await _step(2)
@@ -407,7 +440,7 @@ func _p_c15() -> void:
 ## C16 block 被 projectile 石弹 12 → 吃满 12，不走格挡/弹反。
 func _p_c16() -> void:
 	await _reset_arena()
-	await _block_and_wait(0.02)
+	await _block_and_wait(2.0 * _dt)
 	_mossguard.stone()
 	var hit: bool = await _wait_until(func() -> bool: return _hp() == 88, 60)
 	await _step(2)

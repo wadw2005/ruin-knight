@@ -14,6 +14,11 @@ const PlayerScript = preload("res://scripts/player/player.gd")
 ## 只改 .tres 时断言自动跟随，不在测试里复刻 windup_s/active_s/combo_window。
 const WEAPON: String = "res://data/weapon_rusted_blade.tres"
 
+## 敌人招式时序纯函数（M3 批 6，A 方案）：MossguardEnemyScript.attack_phase 的
+## 0=前摇 / 1=active / 2=后摇 / 3=结束 分段。时长从 data/enemies/mossguard_stats.tres 读。
+const MossguardEnemyScript = preload("res://scripts/enemies/mossguard_enemy.gd")
+const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
+
 
 func _weapon() -> Resource:
 	var w: Resource = load(WEAPON)
@@ -108,3 +113,19 @@ func test_active_window_inside() -> void:
 func test_active_window_upper_edge() -> void:
 	var step: Resource = _step0()
 	assert_false(PlayerScript.is_active_window(step.windup_s + step.active_s, step.windup_s, step.active_s), "active 结束帧即关（R6）")
+
+## 敌人招式时序分段（M3 批 6）：下沿含等号进 active，active 结束当刻进后摇。
+func test_mossguard_attack_phase_boundaries() -> void:
+	var stats: Resource = load(MOSSGUARD_STATS)
+	assert_not_null(stats, "mossguard_stats 可加载")
+	if stats == null:
+		return
+	var windup: float = stats.sweep_windup
+	var active: float = stats.sweep_active_s
+	var recover: float = 0.10
+	assert_eq(MossguardEnemyScript.attack_phase(0.0, windup, active, recover), 0, "起始 = 前摇")
+	assert_eq(MossguardEnemyScript.attack_phase(windup - 0.01, windup, active, recover), 0, "前摇末仍 0")
+	assert_eq(MossguardEnemyScript.attack_phase(windup, windup, active, recover), 1, "前摇结束当刻进 active")
+	assert_eq(MossguardEnemyScript.attack_phase(windup + active * 0.5, windup, active, recover), 1, "active 中")
+	assert_eq(MossguardEnemyScript.attack_phase(windup + active, windup, active, recover), 2, "active 结束当刻进后摇")
+	assert_eq(MossguardEnemyScript.attack_phase(windup + active + recover, windup, active, recover), 3, "后摇结束 = 招式完")

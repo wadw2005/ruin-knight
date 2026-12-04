@@ -46,12 +46,12 @@ func test_mossguard_stats_contract_declared() -> void:
 	assert_eq(found.get("hurt_stun"), 0.12, "hurt_stun 合同值 0.12")
 	assert_eq(found.get("knockback"), 40.0, "knockback 合同值 40")
 
-## ①哨兵已交付（M3 批 2）：tres 存在且 12 字段与 A1 合同值等价（load 后断言，防只判存在）。
+## ①哨兵已交付（M3 批 2，批 6 扩到 21 字段）：tres 存在且字段与 A1 合同值等价（load 后断言，防只判存在）。
 func test_mossguard_stats_values_follow_data() -> void:
 	assert_true(ResourceLoader.exists(MOSSGUARD_STATS), "mossguard_stats.tres 已交付")
 	var stats = load(MOSSGUARD_STATS)
 	assert_not_null(stats, "mossguard_stats 可加载")
-	assert_eq(MossguardStatsScript.FIELDS.size(), 12, "FIELDS 数量 = 12")
+	assert_eq(MossguardStatsScript.FIELDS.size(), 21, "FIELDS 数量 = 21（12 战斗数值 + 9 判定盒）")
 	assert_eq(stats.max_hp, 40, "max_hp 数据值 40")
 	assert_eq(stats.sweep_damage, 18, "sweep_damage 数据值 18")
 	assert_almost_eq(stats.sweep_windup, 0.55, 0.0001, "sweep_windup 数据值 0.55 s")
@@ -64,7 +64,17 @@ func test_mossguard_stats_values_follow_data() -> void:
 	assert_almost_eq(stats.knockback, 40.0, 0.0001, "knockback 数据值 40 px/s")
 	assert_eq(stats.hurtbox_size, Vector2i(16, 22), "hurtbox_size = 16×22（GDD §2.6）")
 	assert_eq(stats.hurtbox_offset, Vector2i(0, -11), "hurtbox_offset = (0,-11)（GDD §2.6）")
-	assert_eq(stats.missing_fields().size(), 0, "missing_fields 为空（12 字段全齐）")
+	## 三招判定盒（M3 批 6 D6-1）：尺寸取自 GDD 注释，offset/active 为 M3 暂定值
+	assert_eq(stats.sweep_hitbox_size, Vector2i(26, 20), "sweep_hitbox_size = 26×20")
+	assert_eq(stats.sweep_hitbox_offset, Vector2i(0, -10), "sweep_hitbox_offset = (0,-10)（M3 暂定）")
+	assert_almost_eq(stats.sweep_active_s, 0.10, 0.0001, "sweep_active_s = 0.10 s（M3 暂定）")
+	assert_eq(stats.shockwave_hitbox_size, Vector2i(48, 24), "shockwave_hitbox_size = 48×24")
+	assert_eq(stats.shockwave_hitbox_offset, Vector2i(0, -12), "shockwave_hitbox_offset = (0,-12)（M3 暂定）")
+	assert_almost_eq(stats.shockwave_active_s, 0.15, 0.0001, "shockwave_active_s = 0.15 s（M3 暂定）")
+	assert_eq(stats.stone_hitbox_size, Vector2i(6, 6), "stone_hitbox_size = 6×6")
+	assert_eq(stats.stone_hitbox_offset, Vector2i(0, -8), "stone_hitbox_offset = (0,-8)（M3 暂定）")
+	assert_almost_eq(stats.stone_active_s, 0.20, 0.0001, "stone_active_s = 0.20 s（M3 暂定）")
+	assert_eq(stats.missing_fields().size(), 0, "missing_fields 为空（21 字段全齐）")
 
 ## ②玩家 tuning 数据完整：tres 可加载且 missing_fields() 为空（FIELDS 全部非零）。
 func test_player_tuning_loads_complete() -> void:

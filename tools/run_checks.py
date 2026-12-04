@@ -75,6 +75,7 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     "scenes/tests/c2a_probe.tscn",
     "scenes/tests/c2b_probe.tscn",
     "scenes/tests/c2c_probe.tscn",
+    "scenes/tests/combat_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",

@@ -48,7 +48,7 @@
 | ID | 状态 | batch | owner | opened_at | deadline | audit_link | risk |
 |---|---|---|---|---|---|---|---|
 | U-01 | blocked | 无（随 RK-033，RK-022 二期） | repair-tech | 2026-12-01 | RK-033 收口时点（具体日期随 RK-033 计划落地） | ledger §3 U-01 裁定行；bugs.md M10 行、Q4=A 行裁定尾注 | M10（G-06 苔鸦 telegraph 首帧多停 1 tick）不阻塞 M3；M3 出口前复核一次；保持 BLOCKED 登记 |
-| U-02 | open | M3（出口） | 用户＋Captain | 2026-12-01 | M3 出口前 | ledger §3 U-02 裁定行 | 试玩签收一次：记录日期、版本、HEAD、试玩内容、结论、签字人；缺则 M3 退出标准不成立 |
+| U-02 | closed | M3（出口）/BUG-138 | 用户＋Captain | 2026-12-01 | M3 出口前（2026-12-05 已签收） | ledger §3 U-02 裁定行 | 试玩签收一次，2026-12-05 已签收（用户口述，未复核）：日期 2026-12-05；版本/HEAD 260ad5a；场景 res://scenes/levels/l1_graybox.tscn；内容 完整通关（出生点→检查点 1、2→终点门→TEMPLE CLEARED 结算）；结论 通过、无阻塞问题；签字人 用户。覆盖范围＝移动/单向平台/检查点/坠落重生/终点结算；关卡无敌人，受击/死亡/战斗命中不在本次覆盖。转正 BUG-138。 |
 | U-03 | open | M6（计划） | impl-process | 2026-12-01 | M6 计划落地前 | ledger §3 U-03 裁定行 | M3 无导出需求已裁定（A4）；残留义务＝export 落地排 M6 前、平台清单在 M6 计划写死（见 C6 行） |
 | A1 | open | M3 | repair-tech＋impl-docs | 2026-12-01 | M3 出口前 | ledger §3 A1 裁定行 | 方案甲最小敌人桩 5 子项（无 AI 状态机）；数值全部来自 data/enemies/mossguard_stats.tres（max_hp=40、sweep_damage=18、sweep_windup=0.55、shockwave_damage=20、stone_damage=12、sweep_kind=horizontal、hurtbox_size=16×22、hurt_stun=0.12、knockback=40）；脚本禁硬编码；覆盖 G-01；M4 苔甲卫 AI 复用同一 .tres |
 | M3-01 | closed | BUG-131 | repair-tech | 2026-12-03 | 批 7 修（2026-12-05） | 宪法 §7.7；out/exec-m1m2-fix/M3-batch01-dev.md §6.2 | 传送/重生不清跳跃中间态（_is_jumping/_jump_used/_land_timer 残留）→ 重生点按跳判 airborne（S11 首跑失败）；已按裁定回档 _was_on_floor 一行补丁，重修为 reset_motion_state() 由 6 处传送点调用；批 7 修核对代码在树（scripts/player/player.gd:591 reset_motion_state 定义；生产调用点 4 处：graybox_level.gd:147/:175、feel_test.gd:69、test_room.gd:54）后转正 BUG-131；A8 收口复核 |

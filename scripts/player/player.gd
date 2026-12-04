@@ -93,6 +93,7 @@ var _health: HealthComponentRes
 ## 攻击判定框（M3 批 5，RK-025）：玩家三段攻击共用同一 Hitbox，按段重配尺寸/伤害/击退。
 var _hitbox: Area2D
 var _hitbox_shape: CollisionShape2D
+var _hitbox_close_pending: bool = false
 var _hurt_timer: float = 0.0
 ## 无敌闪烁相位计时（s）：每 0.05 s 切一次身体层可见性
 var _flash_timer: float = 0.0
@@ -267,6 +268,8 @@ func _physics_process(delta: float) -> void:
 	## 非法配置：tuning 为空时不再进入重力/移动，避免在缺失资源上反复报错
 	if tuning == null:
 		return
+	## 把上一帧信号栈内排队的关框在此落盘（M3-24）：此刻无物理 flush，改 monitorable/disabled 安全
+	_apply_pending_hitbox_close()
 	## 落地硬直计时先推进（哪怕通关锁定），否则 land 永冻
 	_land_timer = maxf(_land_timer - delta, 0.0)
 	## 受击硬直计时同步推进（M3 批 2）
@@ -791,6 +794,8 @@ func _start_attack(index: int) -> void:
 	_attack_index = index
 	_attack_elapsed = 0.0
 	_combo_buffered = false
+	## 新挥击取消上一轮残留的关框排队（M3-24）：否则刚出刀就被下帧延迟关框误关
+	_hitbox_close_pending = false
 	## 按段重配攻击判定框（M3 批 5，RK-025）：伤害/击退/尺寸/偏移全来自 weapon .tres。
 	if _hitbox != null:
 		_hitbox.damage = step.damage
@@ -798,10 +803,7 @@ func _start_attack(index: int) -> void:
 		if _hitbox_shape != null:
 			var hit_rect: RectangleShape2D = _hitbox_shape.shape as RectangleShape2D
 			hit_rect.size = Vector2(step.hitbox_size)
-			var off: Vector2 = Vector2(step.hitbox_offset)
-			if _facing_left:
-				off.x = -off.x
-			_hitbox_shape.position = off
+			_hitbox_shape.position = hitbox_offset_for(step.hitbox_offset, _facing_left)
 			_hitbox_shape.disabled = false
 		_hitbox.reset_swing()
 		_hitbox.monitorable = false
@@ -830,6 +832,16 @@ func _end_combat(reason: String) -> void:
 ## take_hit 打断、_enter_dead、reset_motion_state。漏掉任一条，判定框会停在上一段伤害继续
 ## 命中（实测：被打断/死亡/传送后把相邻新敌人 40 打到 32）。
 func _close_attack_hitbox() -> void:
+	## 不能在此直接改 monitorable / shape.disabled：take_hit 可能经 Hurtbox.area_entered
+	## 在物理 flush 栈内调用，直接赋值会被引擎拒绝并丢弃（M3-24 幽灵判定）。只置标记，
+	## 由 _apply_pending_hitbox_close() 在 _physics_process 顶层安全落盘。
+	_hitbox_close_pending = true
+
+
+func _apply_pending_hitbox_close() -> void:
+	if not _hitbox_close_pending:
+		return
+	_hitbox_close_pending = false
 	if _hitbox == null:
 		return
 	_hitbox.monitorable = false
@@ -999,6 +1011,9 @@ func _update_attack_hitbox() -> void:
 	if _hitbox == null:
 		return
 	var step: Resource = weapon.steps[_attack_index]
+	## 判定跟着当前朝向（M3-23 裁定）：挥击中途反向键会翻精灵，判定框同帧跟随，不留错位判定。
+	if _hitbox_shape != null:
+		_hitbox_shape.position = hitbox_offset_for(step.hitbox_offset, _facing_left)
 	_hitbox.monitorable = is_active_window(_attack_elapsed, step.windup_s, step.active_s)
 
 
@@ -1012,6 +1027,12 @@ func _on_hit_landed(target: Node) -> void:
 ## 即判定可接下一段。抽成静态纯函数供 GUT 直测边界，不实例化玩家、不依赖输入帧。
 static func in_combo_window(elapsed: float, active_end: float, combo_window: float) -> bool:
 	return elapsed >= active_end and elapsed <= active_end + combo_window
+
+
+## 判定框偏移随朝向镜像的纯函数（M3-23 裁定「攻击时判定跟随朝向」）：
+## 朝左时 x 取反、y 不变。_start_attack 与 _update_attack_hitbox 共用，GUT 直测两条分支。
+static func hitbox_offset_for(offset: Vector2i, facing_left: bool) -> Vector2:
+	return Vector2(-float(offset.x) if facing_left else float(offset.x), float(offset.y))
 
 
 ## active 判定窗口纯函数（M3 批 5 R8）：[windup_s, windup_s+active_s) —— 下沿含等号、

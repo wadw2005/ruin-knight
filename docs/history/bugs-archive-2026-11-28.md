@@ -91,6 +91,25 @@
 - 提交：批 5（本批）。
 - 影响：无 golden 改动；check_ci_baseline 为只读门禁，本次只改台账口径。
 
+## 2.2j BUG-124（M3-24 转正，批5隐藏BUG，2026-12-04）
+
+- 产生批次：M3 批 5（隐藏），批 6 内首次可触发并修复。
+- 现象：玩家在 `area_entered` 回调栈内被击中时，`take_hit` → `_close_attack_hitbox()` 直接写 `_hitbox.monitorable` / `_hitbox_shape.disabled`，被引擎拒绝（ERROR「Function blocked during in/out signal」「Can't change this state while flushing queries」）→ 关刀被丢弃，被打断的挥击残留幽灵判定。combat_probe C04/C15/C16 共 4 次命中，实测 4 对 ERROR。
+- 修法（批 6 第一步）：`scripts/player/player.gd` `_close_attack_hitbox()` 只置 `_hitbox_close_pending = true`；新增 `_apply_pending_hitbox_close()`（落盘 monitorable=false + shape.disabled=true）在 `_physics_process` 顶层调用（此时无 flush）；`_start_attack` 开头清 `_hitbox_close_pending = false` 取消残留排队。`tests/gut/test_combat_components.gd` 中断测试改为 `_apply_pending_hitbox_close()` 后断言。
+- 测试：GUT 56 tests / 266 asserts / pass=266 fail=0；`scenes/tests/combat_probe.tscn` exit 0、`summary fails=0`、flush ERROR 清零；`out/scratch/b5_recheck_hitbox.gd` / `b5_round2.gd` 适配延迟关框语义后 PASS。
+- 提交：批 6（本批）。
+- 影响：关闭时机由「立即」变「下一物理帧顶」，幽灵窗口 ≤ 1 帧；`once_per_swing` 去重兜底同敌。无 golden 指标变化（关闭静默、无新日志；19 场景不触发打断路径）。
+
+## 2.2k BUG-125（M3-23 转正，攻击判定跟随朝向，2026-12-04）
+
+- 产生批次：M3 批 5（暴露），批 6 处置。
+- 现象：`_handle_horizontal` 在攻击/弹反锁移动之前就更新 `_facing_left`，而攻击 Hitbox 的 offset 在 `_start_attack` 固化 → 挥击中途按反向键会把精灵翻过去、判定框仍留在原侧（「人朝左、刀朝右」）。
+- 客户裁定（2026-12-04）：**攻击时判定跟随朝向**（不冻结朝向）。
+- 修法：新增 `static func hitbox_offset_for(offset: Vector2i, facing_left: bool) -> Vector2`（朝左 x 取反、y 不变），`_start_attack` 与 `_update_attack_hitbox` 共用；后者每物理帧重算，翻向当帧起判定框镜像。
+- 测试：GUT `test_attack_hitbox_offset_follows_facing`（偏移取 `data/weapon_rusted_blade.tres` 第 2 段，不在测试内复制几何）；combat_probe 新增 `C01F`（offset_x 9.0→-9.0、facing_left=true、仍处 attack）与 `C01L`（敌人置 −8，朝左三段 8/9/18）。
+- 提交：批 6（本批）。
+- 影响：无 golden 指标变化（判定几何不进日志）；攻击中反向键现在会改变命中侧，属裁定后的预期行为。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

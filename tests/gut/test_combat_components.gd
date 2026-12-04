@@ -9,6 +9,8 @@ const PLAYER_TUNING: String = "res://data/player_tuning.tres"
 const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const PLAYER_SCRIPT: Script = preload("res://scripts/player/player.gd")
+## 静态纯函数直测（M3-23 裁定「攻击时判定跟随朝向」）：不实例化玩家。
+const PlayerScript = preload("res://scripts/player/player.gd")
 
 class FakeTarget extends Node:
 	var calls: Array = []
@@ -126,6 +128,7 @@ func test_attack_hitbox_closes_on_interrupt_paths() -> void:
 	p1.call("_start_attack", 0)
 	h1.monitorable = true
 	p1.call("take_hit", 10, "vertical")
+	p1.call("_apply_pending_hitbox_close")  # M3-24：关闭改排队，落盘后再断言
 	assert_false(h1.monitorable, "受击打断关判定框")
 
 	var p2: Node = PLAYER_SCENE.instantiate()
@@ -135,6 +138,7 @@ func test_attack_hitbox_closes_on_interrupt_paths() -> void:
 	p2.call("_start_attack", 0)
 	h2.monitorable = true
 	p2.call("_enter_dead")
+	p2.call("_apply_pending_hitbox_close")  # M3-24：排队后落盘
 	assert_false(h2.monitorable, "死亡关判定框")
 	assert_true(s2.disabled, "关框同时禁用 shape")
 
@@ -144,6 +148,7 @@ func test_attack_hitbox_closes_on_interrupt_paths() -> void:
 	p3.call("_start_attack", 0)
 	h3.monitorable = true
 	p3.call("reset_motion_state")
+	p3.call("_apply_pending_hitbox_close")  # M3-24：排队后落盘
 	assert_false(h3.monitorable, "传送/回拉 reset 关判定框")
 
 	## 无敌期被扫不算打断：不能拆掉正在挥的攻击（否则本轮剩余 active 帧丢判）
@@ -483,3 +488,11 @@ func test_player_block_recover_freezes_and_resets_animation() -> void:
 	player.call("_sync_animation")
 	assert_almost_eq(body.speed_scale, 1.0, 0.0001, "切出 block_recover 后身体层复位")
 	assert_almost_eq(weapon.speed_scale, 1.0, 0.0001, "切出 block_recover 后武器层复位")
+
+## 判定偏移随朝向镜像（M3-23 裁定）：朝右不变、朝左 x 取反、y 恒不变。
+## 数值取 weapon_rusted_blade.tres 第 2 段偏移，避免测试里复制几何。
+func test_attack_hitbox_offset_follows_facing() -> void:
+	var step: Resource = (load("res://data/weapon_rusted_blade.tres") as Resource).steps[1]
+	var off: Vector2i = step.hitbox_offset
+	assert_eq(PlayerScript.hitbox_offset_for(off, false), Vector2(off), "朝右偏移原样")
+	assert_eq(PlayerScript.hitbox_offset_for(off, true), Vector2(-off.x, off.y), "朝左 x 镜像、y 不变")

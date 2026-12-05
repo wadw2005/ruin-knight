@@ -357,6 +357,33 @@
 - 提交：M3 收口第一笔（tools + 台账 docs）。
 - 影响：无 gameplay/数据/golden 变更；判据覆盖面 +13 行，历史 closed 结论不受影响（44 行全部双向可达）。
 
+## 2.2ah BUG-148（S2 转正，A8 收口重采与 B7 四条执行，2026-12-06）
+
+- 产生批次：批 0/M3 收口登记（33 §5.7 S2）；M3 收口关闭。
+- 现象：M3 玩法提交会让 `out/logs` 的 provenance 立即 stale（`collected_commit != HEAD`，`tools/compare_golden.py:46-47` fail-closed），必须有授权点重采并重建基线。S2 长期 open 表示「收口重采」未执行：基线 `tests/golden/scene_metrics.json` 的 captured_commit 仍是 `11efe18`（2026-12-03），期间所有提交只能靠「基线 commit 是 HEAD 祖先」通过。
+- 处置：按 `docs/backlog.md` §3「golden 策略（B7 四条）」在干净树 HEAD `5a1cdb1` 执行 A8 重采——重采 19 场景日志（18 headless ＋ art_full 窗口）、stamp 到 `5a1cdb1`、全量比对、`--write` 重建基线、重导出 ci 基线 500 键。旧日志备份到 `out/logs.before-a8-2026-12-06/`（gitignored）。
+- 证据：`py -3.12 tools/compare_golden.py --json` → checked=559、diffs=[]、new_metrics=0、new_scenes=0、stale=[]、exit 0；`--write` → captured_commit=`5a1cdb108dca23e7141941760be8977030c81d8e`、captured_dirty=0、previous_captured_commit=`11efe18d1911ad7150d931903d3678c696ccf750`；`py -3.12 tools/check_ci_baseline.py` → PASS 559/500/59。过程与边界见 `docs/m3_exit_record.md` §7。
+- 提交：M3 收口第二笔 `fix(golden): A8 收口重采重建基线＋关闭 S2/N2/G-03（BUG-148/149/150）`——tests/golden/scene_metrics.json、tests/golden/ci_scene_metrics.json、docs/open_items.md、docs/bugs.md、docs/history/bugs-archive-2026-11-28.md、docs/m3_exit_record.md。
+- 影响：基线 captured_commit `11efe18`→`5a1cdb1`，previous 指向 `11efe18`；指标集合与数值不变（559 键、0 diff）；无代码、无 data、无场景改动；CI 侧仍用 500 键 ci 基线（删 art_full 59 键）。
+
+## 2.2ai BUG-149（N2 转正，RK-024/026/028 由探针覆盖，2026-12-06）
+
+- 产生批次：33 §5.7 N 映射行（M3 计划）；M3 收口关闭。
+- 现象：N2 把 RK-024/RK-026/RK-028 登记为「M3 工作本身，随 M3 计划」，但台账一直没有一条机械可复跑的证据行证明三项的验收标准已达；出口复核时只能凭批次汇报口述。
+- 处置：以两探针＋GUT 的实跑结果为证据关闭：`scenes/tests/m3_probe.tscn` 覆盖 RK-024 的状态骨架与单向平台四态（S13_a..d），`scenes/tests/combat_probe.tscn` 覆盖 RK-026 受击链路与 RK-028 弹反（C01–C16），GUT 覆盖战斗数学与组件单测。
+- 证据（2026-12-06，工作树 = `5a1cdb1`）：m3_probe exit 0、20 个 check 全 ok=true（ENV_tps + S13_a..d + 14 个 M_* 状态：idle/run/jump_rise/jump_fall/air_attack_rise/air_attack_fall/land/attack_1..3/block/parry/block_recover/hurt/dead）、summary fails=0；combat_probe exit 0、18 个 check 全 ok=true（C01/C01L/C01F/C02–C16）、summary fails=0；GUT `scenes/tests/gut_runner.tscn` exit 0、Tests 62 / Passing 62 / Asserts 304 / `[gut] pass=304 fail=0`。
+- 提交：M3 收口第二笔（台账 docs；golden 基线与 ci 基线见 §2.2ah 同笔）。
+- 影响：无代码/数据/golden 变更；N2 不再单独带入 M4——M4 相关残留另由 A1（敌人 AI 复用同一 .tres）与 `docs/backlog.md` RK-029 玩家侧 kind 承担。
+
+## 2.2aj BUG-150（G-03 转正，FPS 范围声明入出口记录，2026-12-06）
+
+- 产生批次：33 §6.3 G-03（60 FPS 只覆盖 L1）；M3 收口关闭。
+- 现象：G-03 的 deadline 是「M3 出口前（范围声明）」——要求把 FPS 判据的覆盖范围明写进 M3 计划/出口记录；否则「M3 60FPS 通过」会被读成全关卡都达标（L2/Boss 无内容化压测，art_full 只跑 L1 全正式素材）。
+- 处置：在 `docs/m3_exit_record.md` §5 写入范围声明——M3 的 60 FPS 判据只覆盖 L1 全正式素材窗口（art_full ＋ H-06，fps_min≥56、fps_avg≥59.5）；L2/Boss 等内容化关卡与全关卡 FPS 压测移到 M4 之后，判据仍按 H-06。
+- 证据：`docs/m3_exit_record.md` §5 末段（G-03 声明）与 §1 E-03（H-06 两轮 art_full 实测，含 2026-12-05 归档日志）。
+- 提交：M3 收口第二笔（台账 docs）。
+- 影响：无代码/数据/golden 变更；G-03 的 M4 残留（L2/Boss 压测）随 §5 带入 M4 清单，不阻塞 M3 出口。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

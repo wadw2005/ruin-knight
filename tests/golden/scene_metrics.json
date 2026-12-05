@@ -1,9 +1,9 @@
 {
-  "captured_at": "2026-12-03T22:01:06+08:00",
-  "captured_commit": "11efe18d1911ad7150d931903d3678c696ccf750",
+  "captured_at": "2026-12-06T02:36:15+08:00",
+  "captured_commit": "5a1cdb108dca23e7141941760be8977030c81d8e",
   "captured_dirty": [],
   "note": "由 tools/compare_golden.py --write 生成；带 captured_commit 供新鲜度判定",
-  "previous_captured_commit": "b2ba923cb1c7d798dfb8a842285fa1b3237d969c",
+  "previous_captured_commit": "11efe18d1911ad7150d931903d3678c696ccf750",
   "scenes": {
     "scenes/backgrounds/parallax_bg.tscn": {
       "exit_code": 0,

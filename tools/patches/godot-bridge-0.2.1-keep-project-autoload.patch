@@ -1,0 +1,48 @@
+--- a/plugin/godot-bridge.mjs
++++ b/plugin/godot-bridge.mjs
+@@ -29,6 +29,7 @@
+ import { defineTool as defineToolOfficial } from '@deepseek-ai/dsh-tools'
+ import Schema from '@deepseek-ai/schemastery'
+ import { readFileSync, existsSync } from 'node:fs'
++import { createHash } from 'node:crypto'
+ import {
+   buildLaunchArgv,
+   classifyDebuggerExit,
+@@ -762,13 +763,27 @@
+       }
+       await ensureDir(projectPath + '/autoload')
+       const existing = await readProjectFile(projectPath, 'autoload/mcp_interaction_server.gd')
++      // ruin-knight patch: keep project autoload fork
++      // A project may own a compliance fork of this autoload (print_debug -> print,
++      // typed vars, Parallax2D). The fork declares its identity in-file as
++      //   project-fork: ruin-knight vendored-sha=<sha256(vendored autoload)[0..8]>
++      // When that sha matches the vendored file, the fork is left untouched; any
++      // other state (no marker, stale sha) keeps the original overwrite path, which
++      // the project's own gates then catch (fail-closed).
++      const vendoredSha8 = createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 8)
++      const forkMatch = typeof existing === 'string'
++        ? existing.match(/project-fork: ruin-knight vendored-sha=([0-9a-f]{8,64})/)
++        : null
++      const keepProjectFork = forkMatch !== null && forkMatch[1].toLowerCase() === vendoredSha8
+       let outcome = 'ok'
+-      if (existing === null) {
++      if (keepProjectFork) {
++        outcome = 'project-fork'
++      } else if (existing === null) {
+         outcome = 'fixed'
+       } else if (existing !== text) {
+         outcome = 'upgraded'
+       }
+-      if (existing === null || existing !== text) {
++      if (!keepProjectFork && (existing === null || existing !== text)) {
+         await writeProjectFile(projectPath, 'autoload/mcp_interaction_server.gd', text)
+       }
+       // Make sure the autoload is registered regardless of the file state.
+@@ -783,6 +798,7 @@
+         registered: true,
+         path: 'res://autoload/mcp_interaction_server.gd',
+         ...(outcome === 'upgraded' ? { note: 'mcp_interaction_server.gd was stale and has been overwritten with the current vendored version (plugin-managed file).' } : {}),
++        ...(outcome === 'project-fork' ? { note: 'kept the project-owned autoload fork (marker project-fork: ruin-knight matches the vendored sha); the plugin did not overwrite it.' } : {}),
+       }
+     } catch (e) {
+       return { status: 'error', reason: String((e && e.message) || e) }

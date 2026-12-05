@@ -3,6 +3,13 @@ extends Node
 # MCP Interaction Server - TCP server for game interaction
 # Runs as an autoload inside the Godot game, accepting JSON commands over TCP.
 # No class_name to avoid autoload conflict.
+#
+# project-fork: ruin-knight vendored-sha=c7f5479d
+# Project-owned compliance fork of the godot-bridge vendored autoload
+# (print_debug -> print, typed vars, ParallaxBackground -> Parallax2D). The .dsh
+# godot-bridge plugin overwrites this file with its vendored copy unless the local
+# patch from tools/apply_plugin_autoload_patch.py is applied AND this sha matches
+# the plugin's own vendored file. See docs/tools.md.
 
 var _server: TCPServer
 var _client: StreamPeerTCP

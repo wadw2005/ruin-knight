@@ -98,7 +98,7 @@
 
 **作业守则三条（F2/F3/F4 前清）**：
 
-- S0 批出口第 0 步：`autoload/mcp_interaction_server.gd` 由 DSH godot 插件托管，**禁止提交其改动**（godot_run_project 启动时会把它覆盖成 vendored 版，连带 check_constitution 三项 FAIL）。每次窗口跑之后、跑检查/盖章/commit 之前先复原：`git restore --source=HEAD --staged --worktree -- autoload/mcp_interaction_server.gd`（不要用 `git checkout .`，会误伤在途改动）；如需改 fork，先提交再跑窗口。`tools/run_checks.py` 与 `tools/batch_exit_check.py` 已内置 preflight 拦这条；
+- S0 批出口第 0 步：`autoload/mcp_interaction_server.gd` 由 DSH godot 插件托管，**禁止提交其改动**（godot_run_project 启动时会把它覆盖成 vendored 版，连带 check_constitution 三项 FAIL）。每次窗口跑之后、跑检查/盖章/commit 之前先复原：`git restore --source=HEAD --staged --worktree -- autoload/mcp_interaction_server.gd`（不要用 `git checkout .`，会误伤在途改动）；如需改 fork，先提交再跑窗口。`tools/run_checks.py` 与 `tools/batch_exit_check.py` 已内置 preflight 拦这条；2026-12-06（M3-02 route A）起本机另有一层缓解：给 DSH 插件打 marker 补丁后窗口跑会保留 fork（`py -3.12 tools/apply_plugin_autoload_patch.py --apply`，机制与失效语义见 `docs/tools.md` §2.5）——**每次 DSH 升级或插件重装后先跑 `--check`**，补丁失效就重打或回到本条的 `git restore`；
 - F3 本机 GUT 必须用 gut_runner.tscn 跑，门禁以 CI [gut] 断言为准；
 - F4 运行时证据只用 godot_* 工具输出（如 godot_run_headless 的 fails=0）或 CI run 链接；本机 run_checks 运行时「未验证」行不得当证据；
 - F2 RK-027 开工说明引用 scripts/player/player.gd:396-449「增量实现」：战斗动画层只做键位→动画灰盒换皮，数值全取 .tres，脚本内不写死数值，伤害/判定/受击/弹反由 RK-024/025 接管。

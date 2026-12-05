@@ -25,7 +25,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 ## 2. 脚本清单
 
-共 **43** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`；另有 1 个 bash 脚本 `tools/collect_ci_logs.sh` 只跑 CI，不计入该口径），分三类：**门禁与护栏 18**（§2.1：其中 **9 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 4 个是护栏——`check_doc_refs.py` 在 CI「文档引用自检」步、`compare_golden.py` 需先按 §2.4 采集日志再比对、`check_ci_baseline.py` 在 CI「golden 快照校验」步校验 ci 基线 ⊆ 本地基线、`scan_scene_logs.py` 在同一步的 `compare_golden` 之后扫已落盘日志，四者的 `--self-test` 都在 CI「门禁脚本自检」步；批 2 起另 4 个流程门禁——`check_open_items.py`、`batch_exit_check.py`、`check_gate_coverage.py`、`m3_entry_check.py` 按批出口/M3 准入手跑）、**工作流 9**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 9 个自动检查）。
+共 **44** 个脚本（`tools/**/*.py|*.gd`，不含 `.uid` 与 `__pycache__`；另有 1 个 bash 脚本 `tools/collect_ci_logs.sh` 只跑 CI，不计入该口径），分三类：**门禁与护栏 18**（§2.1：其中 **9 个由 `run_checks.py` 自动跑且必须全绿**，`run_checks.py` 本身是入口，另 4 个是护栏——`check_doc_refs.py` 在 CI「文档引用自检」步、`compare_golden.py` 需先按 §2.4 采集日志再比对、`check_ci_baseline.py` 在 CI「golden 快照校验」步校验 ci 基线 ⊆ 本地基线、`scan_scene_logs.py` 在同一步的 `compare_golden` 之后扫已落盘日志，四者的 `--self-test` 都在 CI「门禁脚本自检」步；批 2 起另 4 个流程门禁——`check_open_items.py`、`batch_exit_check.py`、`check_gate_coverage.py`、`m3_entry_check.py` 按批出口/M3 准入手跑）、**工作流 10**（§2.2，按需手跑）、**美术生成器 16**（§2.3，历史脚本，直接写 `assets/`）。`run_checks.py` 另有 `runtime_probes` 一步（无 Godot 时 SKIP）。新克隆只需 `py -3.12 tools/run_checks.py`（内含 §2.1 的 9 个自动检查）。
 
 **登记规矩（由 `check_doc_refs.py` 强制）**：`tools/` 下每个脚本都必须在本文件登记；门禁类脚本（`check_*.py` / `run_checks.py` / `compare_golden.py`）还必须在 `docs/bugs.md` §9 写明**用在哪一批、寿命多久**（`永久` / `阶段:<组>` / `临时:<删除条件>`）。到期不复查或寿命已尽仍跑，按新 BUG 登记。
 
@@ -56,7 +56,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 
 配套的两个数据文件：`tools/human_signoff.txt`（附录 A 人工项签核，行格式 `键 | 日期 | 数量 | 说明`，M12 与 Q5/Q6/Q9/Q10 共用）与 `tools/appendix_a_na.txt`（Q7 免判的图，一行一个 glob）。
 
-### 2.2 工作流脚本（9 个按需手动跑 + 1 个 bash 脚本只在 CI 跑）
+### 2.2 工作流脚本（10 个按需手动跑 + 1 个 bash 脚本只在 CI 跑）
 
 | 脚本 | 干什么 | 是否写盘 | 备注 |
 |---|---|---|---|
@@ -69,6 +69,7 @@ py -3.12 -m pip install -r tools/requirements.txt
 | `tools/graybox_dump.gd` | 灰盒结构快照：实例化关卡，把运行时建出的节点整表落盘 | 默认 dry-run（`out=- ok=true mode=dry_run`） | 默认不写盘；显式 `write=true` 才落 `out/graybox_tres/dump.txt`，迁移前后逐字节对拍 |
 | `tools/level_data_check.gd` | 加载 layout / 道具 `.tres`，逐条打印成表并做类型检查 + **几何语义校验**（出生点/检查点重生点可站立、`fall_limit` 在房间下方、段与触发盒在房间内、终点落点可站立；判据来自 `scripts/shared/level_geometry.gd`，与运行时同一份）；默认自动扫描 `res://data/levels/` 下全部布局（`scan_layouts`，覆盖判据：新关卡自动受检，不依赖 `paths` 枚举）；目录内出现不可加载或非 `LevelLayoutRes` 的 `.tres` 一律判红（fail-closed） | 只读 | 2026-11-29 起不再只做类型检查；`graybox_dump` 对拍 + `l1_traversal` 实机仍是另一层 |
 | `tools/stamp_logs.py` | 给 `out/logs` 全量补 stamp 清单：`_manifest.json` 升级/重盖为 v2（`collected_commit` / `collected_at` / `sha256` / `scenes`），盖前硬校验清单与 `.log` 双向覆盖、每条含 `### stdout` / `### stderr`；工作树有未提交的 tracked 改动一律拒盖（`--logs <dir>` 可指定目录） | 写 `out/logs/_manifest.json` | 采集五步的第 4 步；旧无 stamp 日志可被识别并被 `compare_golden.py` 拒收 |
+| `tools/apply_plugin_autoload_patch.py` | 给**本机** DSH godot 插件打/撤 marker 补丁，让 `godot_run_project` 保留仓库自己的 `autoload/mcp_interaction_server.gd` | 改仓库外的插件文件（先备份 `.ruinknight.bak`）；仓库文件不动 | 默认 `--check` 只读；`--apply` / `--revert` / `--emit-patch`；本机缓解、可见命令与失效语义见 §2.5 |
 | `tools/collect_ci_logs.sh` | CI「golden 快照校验」步的场景日志采集（Linux/bash）：按本地基线场景集（排除 `art_full_test`，headless 无 GPU）逐场景 headless 重采，写 `out/logs/*.log`（`### stdout` / `### stderr` 两段）与 v1 `_manifest.json`；任一场景退出码非 0 立即 exit 1；`GODOT_CMD` 环境变量可换引擎命令（桩验证用） | 写 `out/logs/` | 只在 CI 跑（本机采集走 godot_* 工具）；后接 stamp_logs → compare_golden |
 
 **注意**：§2.2 里有 3 个脚本会写 `assets/` 或 `data/`（mkimport / recolor_tiles / sprite_frames_builder 的写盘模式）。跑完必须 `git status` 确认改动符合预期，再跑 `py -3.12 tools/run_checks.py`。
@@ -144,6 +145,33 @@ CI 侧同步比对（33 §7.9 ①）：workflow 新增「golden 快照校验」�
 **③ 场景覆盖完整性** —— `tools/check_coverage.py`（`run_checks.py` 自动跑的第 9 项）：目录枚举 `scenes/**/*.tscn`（**不是** git ls-files，未 tracked 的新场景同样受检），每个场景必须 ∈ golden 基线 ∪ `run_checks.py` 的运行时清单 ∪ 白名单（仅 `gut_runner.tscn`）；每个 `*_probe.tscn` 必须接进 `RUNTIME_PROBE_SCENES`。新增场景忘了接 golden / 探针 / 回归清单，这里立刻红。
 
 **④ addons/ 豁免（V-09，不做·登记）**：`compare_golden.py` 受监视前缀不含 `addons/`（vendored GUT 在 `addons/gut`），`check_coverage.py` 只扫 `scenes/**/*.tscn`——改 addons 不触发 golden `[stale]` 也不进覆盖扫描，豁免过宽；第三方 vendored 代码改动走审计不走 golden，**保持并登记，不做改判**（出处 33 §6.5 V-09 行；台账 `docs/open_items.md` V-09 行，wontfix）。
+
+### 2.5 DSH 插件 autoload 补丁（本机缓解，仓库不自动生效）
+
+**症状**：`godot_run_project`（含 `godot_command` 触发自启动的那条路径）会调插件 `ensureInteractionAutoload()`，把 tracked 的 `autoload/mcp_interaction_server.gd` **无条件**覆盖成插件自带的 vendored 版（27 行差异：`print_debug`→`print`、类型标注、`Parallax2D`），于是窗口采集一跑，工作树就混进无关改动、`check_constitution` 必红。仓库侧**不提交 vendored 版、不改门禁**（见 `docs/backlog.md:101` S0），只做两层：① 门禁兜底（`tools/run_checks.py` preflight、`tools/batch_exit_check.py` ⓪ 判据）；② 本机给插件打 marker 补丁，让它认仓库的 fork。
+
+**机制**：仓库 autoload 文件头有 marker `# project-fork: ruin-knight vendored-sha=<sha8>`（sha8 = 插件 vendored `plugin/mcp_interaction_server.gd` 的 sha256 前 8 位）。补丁改插件 `plugin/godot-bridge.mjs` 的 `ensureInteractionAutoload()`：marker 存在且 sha8 与 vendored 文件现状一致 → `status=project-fork`、**不写盘**；sha 不符（插件升级、vendored 文件变了）或文件没有 marker → 走原逻辑覆盖（`upgraded` / `fixed`）。绑 sha 而不绑版本号，是因为 profile 的 `package.json` 用 git commit pin，版本号可能不变而文件已变。
+
+**命令**（默认动作是 `--check`，只读）：
+
+```bash
+py -3.12 tools/apply_plugin_autoload_patch.py --check       # 验 marker 与 vendored sha、三处锚点齐全
+py -3.12 tools/apply_plugin_autoload_patch.py --apply       # 打补丁；写前备份 .ruinknight.bak，写后自检失败自动回滚
+py -3.12 tools/apply_plugin_autoload_patch.py --revert      # 按块反替换撤销（不依赖备份，pnpm 重装后也能撤）
+py -3.12 tools/apply_plugin_autoload_patch.py --emit-patch  # 重新生成 tools/patches/godot-bridge-0.2.1-keep-project-autoload.patch
+```
+
+入库的 patch 是 **LF 归一化的审计快照**（仓库 `.gitattributes` 为 `* text=auto eol=lf`，保留 CRLF 会让「入库文件」与 `--emit-patch` 现场输出对不上、重跑显脏）：打补丁以 `--apply` 为准（与插件现状逐字节等价）；手工 `git apply --ignore-whitespace` 也能通过并生效，但新增行会落成 LF（插件本身是 CRLF，JS 仍可跑，`node --check` 已验）。
+
+退出码：0 = 可打/已打/已撤，1 = 校验失败（锚点缺失、marker 与 vendored sha 不符），2 = 环境（插件目录不存在）。插件目录默认 `%USERPROFILE%\.dsh\profiles\desktop\node_modules\godot-bridge`，可用 `--plugin-dir` 或环境变量 `GODOT_BRIDGE_PLUGIN_DIR` 指别处。
+
+**触发时机**：
+- 平时窗口跑不用管；**DSH 升级或插件重装（pnpm install / 重装 profile）后先 `--check`**：插件换版本 → 锚点缺失（补丁被覆盖），vendored 文件变了 → marker sha 不符；两种都说明补丁失效，重跑 `--apply`，或回到 S0 的「窗口跑后 `git restore`」。
+- 补丁改的是磁盘上的 `godot-bridge.mjs`，**运行中的 DSH 已加载旧代码**，打完要重启 DSH（或重载插件）才生效；因此「打完补丁当场窗口跑还是 `status=upgraded`」不算失败。
+
+**失效语义（fail-closed）**：没有补丁的机器（CI、他人环境、新克隆）窗口采集仍会被覆盖 → 工作树出现 autoload 改动 → `run_checks.py` preflight 与 `batch_exit_check.py` ⓪ 判红、`check_constitution` 三项 FAIL。这是刻意的：宁可停下来复原，也不让 vendored 版当 fork 提交，更不为它改门禁。
+
+**验收信号**：`godot_run_project` 返回的 `autoload.status` —— `project-fork` = 补丁生效且保留 fork；`ok` = 文件本来就与 vendored 相同；`upgraded` / `fixed` = 覆盖发生了（补丁未生效或 sha 不符）。判定补丁逻辑本身的 4 例 harness（marker 命中不写 / sha 过期覆盖 / 无 marker 覆盖 / 文件缺失写入）在 `out/scratch/patchtest/`（gitignored，属一次性取证，不是门禁）。
 
 ## 3. 常用命令
 

@@ -10,7 +10,7 @@
 | E-01 | C01–C16 全过（战斗探针 100%） | `scenes/tests/combat_probe.tscn` headless 复跑：18/18 case ok、summary fails=0、无 SCRIPT ERROR / illegal_transition | 通过 |
 | E-02 | H-03 用户试玩签收 | `docs/open_items.md` U-02 closed｜BUG-138（2026-12-05，用户签字，l1_graybox 完整通关；关卡无敌人，战斗项不在覆盖） | 通过 |
 | E-03 | H-06 60FPS（fps_min≥56 且 fps_avg≥59.5） | 背靠背两轮 art_full 窗口实测（2026-12-05 03:12:54 / 03:13:37；HEAD 58e7a60；窗口 1280×720、viewport 320×180、vsync=1、run/max_fps=60、physics 60Hz）：两轮均 samples=33、fps_min=60、fps_max=60、fps_avg=60.0、wall_avg=60.2、frames=2108、goal=true、result=PASS；合计 66 个每秒采样点 ≈66s 采样墙钟，符合 `out/exec-m1m2-fix/h06-60fps.md:29` 的「背靠背两轮 ≥60s」口径。批 9 原记录为单轮 samples=33（≈35s、fps_min=58、fps_avg=59.9），阈值达标但采样时长不达口径，故本轮补跑第二轮 | 通过 |
-| E-04 | M-01..M-08 保持全绿（重采＋ci 同步） | A8 收口重采 19 场景：compare_golden checked=559、diffs=[]、new_metrics=0、disappeared=0、stale=[]、exit 0（M-03）；check_ci_baseline PASS 559/500/59；check_open_items J1–J9、batch_exit --exit、四脚本 self-test 复跑通过（M-02/M-04/M-07/M-08）；M-01 以本地等价复跑（19 场景 headless exit 0＋run_checks 9 PASS）。**M-05（CI 10 步）未验证**：HEAD 58e7a60 领先 origin/main 4 commit 未 push，CI 从未在该 HEAD 跑过，须 push 后按 Actions 结果复核，届时一并覆盖 M-01 的 CI 部分 | 部分通过（M-01..M-04、M-06..M-08；M-05 待 push 后复核） |
+| E-04 | M-01..M-08 保持全绿（重采＋ci 同步） | A8 收口重采 19 场景：compare_golden checked=559、diffs=[]、new_metrics=0、disappeared=0、stale=[]、exit 0（M-03）；check_ci_baseline PASS 559/500/59；check_open_items J1–J9、batch_exit --exit、四脚本 self-test 复跑通过（M-02/M-04/M-07/M-08）；M-01 以本地等价复跑（19 场景 headless exit 0＋run_checks 9 PASS）。**M-05（CI 10 步）已复核（2026-12-05）**：GitHub Actions workflow `checks` run 47495813621，head_sha=`414ff07`，completed/success；job `check` 全部 16 步 success（门禁相关 5 步：机械自检、GUT 单元测试、golden 快照校验（18 场景 headless 重采逐键比对）、文档引用、门禁脚本自检），M-01 的 CI 部分亦被覆盖；本记录此后的订正为纯文档变更，代码未动，push 后 CI 按同一 workflow 复跑 | 通过（M-01..M-08） |
 | E-05 | S-12 类审计至少一轮非作者轨 | v1 非作者轨审计：门禁矩阵 10 项独立复跑全 exit 0，结论 PASS-with-findings，报告 `out/exec-m1m2-fix/reviews/s12-m3-exit-audit.md` sha256=03867BAA…2B3C9B35。**审计后快照被编辑取代（F-4 触发）**：v1 快照为 HEAD 58e7a60＋4 篇未提交 docs，其后 open_items／archive／ledger 三篇内容被改（v1 快照 hash 与现状 DIFF；工作树 insertions 69→85），故 2026-12-05 重跑「快照刷新复核 v2」，报告 `out/exec-m1m2-fix/reviews/s12-m3-exit-audit-r2.md`（快照 hash 见其 §2，逐项证据见 §3/§4），结论 PASS-with-findings，中级 5 项已在 v2 前修复、残留仅 low/很低。独立性边界：v2 由参与过批 1/2/6/7 实现的窗口执行，只算快照刷新复核；「非作者轨」仍以 v1 为准 | 通过（v1 非作者轨＋v2 快照刷新） |
 
 ## 2. 门禁矩阵（本轮实跑，全 exit 0）
@@ -25,7 +25,8 @@
 | `tools/check_doc_refs.py` | 30 篇、485 脚本引用、1453 路径、0 失效（allowlist 21） |
 | `tools/check_constitution.py` / `check_ci_baseline.py` | PASS / PASS（559/500/59） |
 | GUT | `[gut] pass=299 fail=0`（61 测试；批 9 未新增用例） |
-| stamp | v2、collected_commit=`58e7a60`、sha256=ae069f6f…b6605（19 日志，独立复算一致） |
+| stamp | v2、19 日志；本次订正时重盖于 `414ff07`（collected_at 2026-12-05 15:23:10）、sha256=ae069f6f…b6605（独立复算一致）；提交后按流程重盖为当前 HEAD，日志内容与 sha 不变 |
+| CI（GitHub Actions `checks`） | run 47495813621，head_sha=`414ff07`，completed/success；job `check` 全部 16 步 success（门禁相关 5 步：机械自检、GUT、golden 18 场景重采比对、doc_refs、门禁故障注入） |
 
 ## 3. 收口复核（台账 8 行＋收口后修 1 行，批 9）
 
@@ -57,5 +58,5 @@ M3-02（DSH 复验）、M3-16（空中攻击是否允许＋GDD 迁移表）、M3
 - art_full 已补背靠背两轮（各 33 采样、合计 66 点 ≈66s）；未做多日/多次抖动统计。
 - E-05 的 v2 复核由本窗口执行，本窗口参与过批 1/2/6/7 实现，不满足严格「非作者轨」，只能算快照刷新复核。
 - F-3 的 v1 报告算术（§7 把 250＋428＋204 与区间净 864 并列）保持原样不改史，订正口径写在本记录 §4 与 v2 报告。
-- 本记录写作时批 9 docs 改动尚未提交；提交后以 commit 内容为准，审计 F-4 已说明重跑条件。
+- 批 9 docs 改动已于 `414ff07` 提交并 push；E-04 的 M-05 复核、§2 CI 行与 ledger 同日行为 2026-12-05 push 后补记；此后若再改本记录，审计 F-4 的重跑条件照旧。
 - M3 不覆盖：音效（G-05）、L2 可玩性（G-02）、敌人 AI 与重生（M4）、真机/导出包。

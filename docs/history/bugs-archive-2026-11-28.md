@@ -299,9 +299,32 @@
 - 产生批次：2026-12-05 收口批（M3 总体漏洞审查 M3-39..M3-56 复查单；清账落在批 9 收口）。
 - 现象：复查单 18 条中，15 条其实已改动完成、只差台账手续；2 条（M3-39 解释器口径、M3-41 体积/盖章时点）只做了半截或台账写“已改”而文件未改全；3 条属 M4 承诺（M3-42 旧证据声明、M3-43 改值补 recover、M3-46 入口二选一），保持 open 带入 M4。
 - 处置 A（真改，2 条）：
-  - M3-39：`out/exec-m1m2-fix/M3-work-log.md` §10 九条命令由 `python tools/...` 改为 `py -3.12 tools/...`，复核后该串仅剩 2026-12-05 复改行内的引文。该文件位于 gitignored 的 out/，不进仓库，复制克隆上不可复核；tracked 权威口径见 `docs/tools.md` §1。
+  - M3-39：`out/exec-m1m2-fix/M3-work-log.md` §10 十条命令由 `python tools/...` 改为 `py -3.12 tools/...`，复核后该串仅剩 2026-12-05 复改行内的引文。该文件位于 gitignored 的 out/，不进仓库，复制克隆上不可复核；tracked 权威口径见 `docs/tools.md` §1。
   - M3-41：`docs/m3_exit_record.md` §2 体积行括注改为“签收基线时点 b916feb”，stamp 行去掉“（=HEAD）”；并加注说明 §2 台账计数同为 b916feb 时点值、当前值以 check_open_items 实跑为准（用户裁定：§2 保持签收基线语义，不做时点快照刷新）。
-- 处置 B（手续，13 条）：M3-40/44/45/47/48/49/50/51/52/53/54/55/56 逐条复核已改动成立，本次仅把台账由 open 改为 closed|BUG-144 并补证据句：M3-44 的 M4 入口复核并入 H-06 行观察口径；M3-45 记录用户本机 Git Bash 实跑 `sha256sum -c SHA256SUMS` 4/4 OK、rc=0（本窗口未复跑）；M3-47 记录 grep 命中 3、旧值残留 0；M3-48 记录 scan_scene_logs 命中 5 处且 check_doc_refs 通过。
+- 处置 B（手续，13 条）：M3-40/44/45/47/48/49/50/51/52/53/54/55/56 逐条复核已改动成立，本次仅把台账由 open 改为 closed|BUG-144 并补证据句：M3-44 的 M4 入口复核并入 H-06 行观察口径；M3-45 记录用户本机 Git Bash 实跑 `sha256sum -c SHA256SUMS` 4/4 OK、rc=0（本窗口未复跑）；M3-47 记录旧值「480 键」残留 0（grep -c '480' = 0）、新值「500 键 = 559 − 59」2 处（tools.md:137、:235）；M3-48 记录 scan_scene_logs 命中 5 处且 check_doc_refs 通过。
+
+**deadline 说明（2026-12-05 补记）**：15 条原 deadline 多为「M4 开工前」（M3-55 自身 deadline 亦为「M4 开工前」；其正文引用的 H-06 行才是「M3 出口前」）；`78fea4b` 统改为「批 9 收口（2026-12-05）」以反映实际关闭日。逾期事实保留在 `git show 78fea4b^:docs/open_items.md`，本注不抹除。
+
+**分条证据表（2026-12-05 补记；15 条同挂 BUG-144，逐条可下钻）**：
+
+| ID | 处置类型 | 证据（tracked；`out/` 为本地、不入库） | 复核方式（期望值为 2026-12-06 时点值） |
+|---|---|---|---|
+| M3-39 | 真改（本地）+ 口径入库 | `docs/tools.md` §1/§3.1（tracked 口径）；本地细目 `out/exec-m1m2-fix/M3-work-log.md:215,219-228` | `grep -c '^python tools/' docs/tools.md`（期望 0）+ `grep -c 'python tools/' out/exec-m1m2-fix/M3-work-log.md`（本地，期望 1） |
+| M3-40 | 仅口径（键名已改） | `docs/m3_exit_record.md:13` | `grep -n 'new_scenes=0' docs/m3_exit_record.md`（期望 2：:13 E-04、:20 §2 表） |
+| M3-41 | 时点表述 | `docs/m3_exit_record.md:21,28` | `py -3.12 tools/batch_exit_check.py --json --exit`（volume 取 HEAD~1..HEAD，必随提交变） |
+| M3-44 | 并入观察（H-06） | `docs/open_items.md:113`；`docs/evidence/m3/h06-2026-12-02/README.md` | `grep -n '2026-12-02 原始' docs/open_items.md`（期望 2） |
+| M3-45 | 真改（用户机实跑） | `docs/evidence/m3/h06-2026-12-05/README.md:29` | `cd docs/evidence/m3/h06-2026-12-05 && sha256sum -c SHA256SUMS`（Git Bash / WSL；DSH shell 无 `sh`） |
+| M3-47 | 真改 | `docs/tools.md:137` | `grep -c '480' docs/tools.md`（期望 0）+ `grep -n '500 键' docs/tools.md`（:137、:235） |
+| M3-48 | 真改 | `docs/tools.md:49`（§2.1 表）/`:137`（§4 CI 侧同步比对）/`:235`（§4 CI golden 快照步） | `grep -c scan_scene_logs docs/tools.md`（期望 5） |
+| M3-49 | 真改 | `docs/backlog.md:242` | `grep -n 'M3 战斗.*已完成' docs/backlog.md`（:242） |
+| M3-50 | 真改 | `docs/m3_exit_record.md:3,13,14` | `grep -c '未入库' docs/m3_exit_record.md`（期望 3） |
+| M3-51 | 真改 | `docs/m3_exit_record.md:57` | `grep -n '带入 M4 的仅 3 条' docs/m3_exit_record.md`（:57） |
+| M3-52 | 真改 | `docs/open_items.md:82` | `grep -n '225' docs/open_items.md`（期望 2：:82 本行、:106） |
+| M3-53 | 真改（加时点注） | `docs/evidence/m3/h06-2026-12-02/README.md:25` | `grep -n '时点' docs/evidence/m3/h06-2026-12-02/README.md`（:25） |
+| M3-54 | 真改（时点值已注） | `docs/m3_exit_record.md:23` | `grep -n 'closed 42 行' docs/m3_exit_record.md`（:23） |
+| M3-55 | 真改 | `docs/open_items.md:113` | `grep -n 'M4 开工前（观察）' docs/open_items.md`（期望 2：:113 H-06 行、:109 M3-55 行） |
+| M3-56 | 真改 | `docs/evidence/m3/h06-2026-12-02/README.md:10-11` | `grep -n '采样摘录' docs/evidence/m3/h06-2026-12-02/README.md`（:10-11） |
+
 - 证据：预检脚本 out/scratch/verify_m3_39_56.py 17/17 PASS；check_open_items J1–J9 通过、closed 42 行、问题 0；check_doc_refs、check_constitution、run_checks 通过；M3-45 的 GNU 语义由用户实跑确认。
 - 提交：`docs(ledger): M3-39..56 清账（15 条转正 BUG-144，3 条留 M4）`——docs/open_items.md、docs/bugs.md、docs/history/bugs-archive-2026-11-28.md、docs/m3_exit_record.md；同一窗口另有一笔 fix(docs) 承载 M3-39/M3-41 真改（含 out/ 工作日志与 exit_record 表述）。
 - 影响：无代码、无数据、无 golden 变更；台账 15 行 closed、docs/bugs.md 增 15 条指针；仍 open 的 M3-42/43/46 见 `docs/m3_exit_record.md` §5。

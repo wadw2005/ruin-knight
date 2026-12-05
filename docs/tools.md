@@ -201,6 +201,25 @@ M10（苔鸦 telegraph 首帧多停）在运行时接线前记 **BLOCKED**：不
 退出码约定：`0` 通过（含 BLOCKED 未验证项）、`1` 有不合规、`2` 参数或环境错误（缺依赖、找不到目录、扫描集为空）。
 `run_checks.py` 把子检查的 `2` 汇总为 ENV，并以 `2` 退出；子检查缺脚本算 FAIL（`1`）。
 
+### 3.1 M3 复跑命令（本地工作拷贝 / 交接）
+
+M3 收口复核清单的 tracked 权威版（`out/exec-m1m2-fix/M3-work-log.md` §10 为同一口径的历史完整版；该文件在 gitignored 的 out/，新克隆以本节为准）。解释器必须 `py -3.12`（系统 `python` 3.15 无 numpy，见 §1 与 M3-39）。下列数量为 M3 收口时点值（2026-12-05），后续批次以实跑为准。**新克隆没有 `out/logs`，不能直接跑本节的 `compare_golden`**：先按 §2.4 用 `godot_*` 采集 19 场景并 stamp，或只按 §5「新克隆自证」跑 `run_checks`（不含 golden 比对）。
+
+```bash
+git rev-parse HEAD                        # 记录当前提交；stamp 的 collected_commit 必须与之一致
+git status --porcelain                    # 必须为空，否则 stamp_logs / --write 会拒绝
+py -3.12 tools/compare_golden.py --json   # checked=559、diffs=[]、stale=[]、exit 0
+py -3.12 tools/batch_exit_check.py --json --exit   # ok=true、fails=[]
+py -3.12 tools/run_checks.py --quiet      # 9 PASS + runtime_probes SKIP
+py -3.12 tools/check_open_items.py        # J1–J9 PASS
+py -3.12 tools/check_data_contract.py     # A 脚本 / B .tres 键全命中
+py -3.12 tools/check_doc_refs.py          # 0 失效
+py -3.12 tools/check_constitution.py      # PASS
+py -3.12 tools/check_ci_baseline.py       # 559 / 500 / 59
+```
+
+探针与 GUT 走 `godot_*` 工具（不要用 pwsh 起 Godot）：`gut_runner.tscn`（`[gut] pass=… fail=0`）、`combat_probe.tscn`（18/18）、`m3_probe.tscn`（19 tag / 20 行 check）。若 `out/logs/_manifest.json` 的 `collected_commit` 与 HEAD 不一致，`compare_golden` 会以 `[stale]` exit 2——那是日志旧了，不是指标回归；重采后再 stamp。
+
 ## 4. CI
 
 `.github/workflows/constitution.yml` 在 ubuntu + Python 3.12 上跑 11 个 step。Godot 的版本、下载 URL 与 sha256 全部写死在 workflow 顶部的 `env`（`GODOT_VERSION` / `GODOT_ZIP_URL` / `GODOT_ZIP_SHA256`），不使用 `latest`：

@@ -20,9 +20,9 @@
 | `tools/compare_golden.py --json` | checked=559、diffs=[]、new_metrics=0、new_scenes=0、stale=[]、unreliable_result=false、change_scope=23 |
 | `tools/batch_exit_check.py --json --exit` | ok=true、fails=[]；体积 notes=「numstat 合计 8（无 overage 报备）」（签收基线时点 b916feb；58e7a60 时点为 2，见 M3-41） |
 | `tools/run_checks.py --quiet` | 9 PASS + runtime_probes SKIP（无 Godot 于 PATH 的既有豁免） |
-| `tools/check_open_items.py` | J1–J9 全 PASS（主表 62 行；closed 27 行；U 项 2 条、超期 0；CAND 11 vs 1；归档 15 行 sha 全过） |
+| `tools/check_open_items.py` | J1–J9 全 PASS（主表 62 行；closed 27 行；U 项 2 条、超期 0；CAND 11 vs 1；归档 15 行 sha 全过）（以上为 b916feb 时点值；2026-12-05 收口批后实跑为 closed 42 行，现行以 `check_open_items.py` 输出为准） |
 | `tools/check_data_contract.py` | 11 脚本 @export 默认全空；20 .tres 键全命中 |
-| `tools/check_doc_refs.py` | 34 篇、492 引用、1464 路径、0 失效（allowlist 21） |
+| `tools/check_doc_refs.py` | 34 篇、492 引用、1464 路径、0 失效（allowlist 21）（b916feb 时点值；2026-12-05 补记后实跑为 504 引用 / 1499 路径，现行以 `check_doc_refs.py` 实跑为准） |
 | `tools/check_constitution.py` / `check_ci_baseline.py` | PASS / PASS（559/500/59） |
 | GUT | `[gut] pass=304 fail=0`（62 测试；含 H-08 新增 hurtbox 开关用例） |
 | stamp | v2、19 日志；当前 `out/logs/_manifest.json` collected_commit=b916feb（签收基线时点）、collected_at=2026-12-05T16:25:02+08:00、sha256=ae069f6f…b6605（独立复算一致）；414ff07 时点重盖值见 M3-54 |

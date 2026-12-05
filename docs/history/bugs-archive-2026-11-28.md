@@ -330,6 +330,33 @@
 - 影响：无代码、无数据、无 golden 变更；台账 15 行 closed、docs/bugs.md 增 15 条指针；仍 open 的 M3-42/43/46 见 `docs/m3_exit_record.md` §5。
 - 未做：未重采 golden、未 push。
 
+## 2.2ae BUG-145（O-2 转正，J4 判据合并扫 ID+risk，2026-12-06）
+
+- 产生批次：S-12 批 4 第二轮审计 O-2（out/audit-2026-12-01/batch-4-audit.md §9）；M3 收口关闭。
+- 现象：`tools/check_open_items.py` J4 只对 `risk` 列匹配 `\bP[01]\b`；P 级若写在 ID 列（如 `S12-P0`），未关行从判据里完全不可见，属 fail-open 缺口。
+- 处置：J4 改为对 `f"{r['ID']} {r['risk']}"` 合并匹配，ID 与 risk 任一处写 P0/P1 都会标红；docstring 同步。自检 cases 新增「J4 P1 写 ID 列」（把 A1 行 ID 改为 `A1-P1`、risk 保持纯文本），断言 exit 1 且红判据为 J4。
+- 证据：`py -3.12 tools/check_open_items.py --self-test` → 26/26 PASS（含本用例与 BUG-147 新增的断表用例；原有「J4 P0 未关」仍 PASS）；真仓 `py -3.12 tools/check_open_items.py` exit 0（J1–J9 全 PASS，J1 计 75 行、J2 closed 44 行）。
+- 提交：M3 收口第一笔（tools + 台账 docs）。
+- 影响：无 gameplay/数据/golden 变更；判据只增不减，历史台账不需改写。
+
+## 2.2af BUG-146（O-3 转正，--write 同提交重写不自指，2026-12-06）
+
+- 产生批次：S-12 批 4 第二轮审计 O-3（out/audit-2026-12-01/batch-4-audit.md §9）；M3 收口关闭。
+- 现象：`tools/compare_golden.py --write` 无条件把 `previous_captured_commit` 写成旧基线的 `captured_commit`。同一提交上二次 `--write`（如补 `--accept-changed` 后重跑）时，旧基线 `captured_commit` 已等于新 HEAD，于是 previous 指向自身，历史链被抹成自指（t62 已手工改回并披露）。
+- 处置：仅当旧基线 `captured_commit` 与新 `captured_commit` 不同（来源真的前移）时写 `previous_captured_commit = 旧 captured_commit`；同提交重写时沿用旧基线的 `previous_captured_commit`（没有则保持不写）。
+- 证据：`py -3.12 tools/compare_golden.py --self-test` → 27/27 PASS；新增 `write_previous_not_self` 覆盖两分支（同提交重写保留 c1、来源前移 c8→c9 更新为 c8）；原有 `write_requires_changed_cause`（c8→c9 前移，previous==c8）与 `second_write_ignores_baseline` 仍 PASS。
+- 提交：M3 收口第一笔（tools + 台账 docs）。
+- 影响：无 gameplay/数据/golden 变更；本批 A8 重采将首次在实际 `--write` 中走前移分支（旧基线 captured_commit=11efe18 → 新 HEAD），previous 应记录 11efe18 而非自指。
+
+## 2.2ag BUG-147（M3-57 转正，§4 断表后续块对 J1–J9 不可见，2026-12-06）
+
+- 产生批次：M3 收口自查（关闭 O-2/O-3 时 J2 报「转自:O-2 指向非 closed 行」暴露）。
+- 现象：`tools/check_open_items.py` 的 `read_rows` 只取 `section_tables(§4)` 的 `blocks[0]`，而 `section_tables` 一直切到文末。`docs/open_items.md` 自 b2ba923 起在 §4 主表中间（原 :112，CAND-1-01 与 H-06 之间）留了一个空行，markdown 表被拆成两块：第一块 62 行进判据，第二块 13 行（H-06、S2、G-03、N2、G-08b、D-14、C6、G-02、G-05、D-11、V-09、O-2、O-3）**从未参与 J1–J9**。属 fail-open（与 V-05「豁免过宽」同类）：把 P0/P1 或超期 U 项写在这一段，判据不会红。
+- 处置：① `section_tables` 在下一个标题（`##/###/####`）处截止，只取本位小节；② `read_rows` 遍历全部表块，续块（空行打断）把被 `table_blocks` 当成表头的首行补回数据行，列数 <8 仍 raise；③ 删除 §4 主表中间的孤立空行，恢复单表；④ 自检新增「J2 断表后续块仍解析」（在 V-09 前插空行并把该行改成 closed，无 BUG 号 → 必须红 J2；旧实现下该行不可见会误绿）。
+- 证据：`py -3.12 tools/check_open_items.py --self-test` → 26/26 PASS；真仓 `py -3.12 tools/check_open_items.py` exit 0，J1「共 75 行」（修复前 62 行，差 13 行即断表段）、J2「closed 44 行；问题 0 条」、J3「M3 行 9 条」。
+- 提交：M3 收口第一笔（tools + 台账 docs）。
+- 影响：无 gameplay/数据/golden 变更；判据覆盖面 +13 行，历史 closed 结论不受影响（44 行全部双向可达）。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

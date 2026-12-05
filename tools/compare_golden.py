@@ -953,8 +953,14 @@ def write_baseline(
             for scene, info in data.items()
         },
     }
-    if old.get("captured_commit"):
-        payload["previous_captured_commit"] = old["captured_commit"]
+    old_commit = old.get("captured_commit")
+    if isinstance(old_commit, str) and old_commit and old_commit != meta["captured_commit"]:
+        # 基线来源前移：previous 记上一条基线来源提交
+        payload["previous_captured_commit"] = old_commit
+    elif old.get("previous_captured_commit"):
+        # O-3（2026-12-06）：同一提交上重写基线（如补 --accept-changed 后重跑）时，
+        # previous_captured_commit 不得写成自身 captured_commit——沿用上一条来源，避免自指。
+        payload["previous_captured_commit"] = old["previous_captured_commit"]
     baseline.parent.mkdir(parents=True, exist_ok=True)
     baseline.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
@@ -972,7 +978,7 @@ def write_baseline(
 
 def run_self_test() -> int:
     """故障注入：基线过期/缺字段/日志 provenance 不符必须 exit 2，值变更/新增指标无成因
-    必须被拦（33 §7.5），来源脏时 --write 必须拒绝。共 26 例。"""
+    必须被拦（33 §7.5），来源脏时 --write 必须拒绝。共 27 例。"""
     tmp = Path(tempfile.mkdtemp(prefix="golden_selftest_"))
     repo = tmp / "repo"
     repo.mkdir(parents=True)
@@ -1362,6 +1368,33 @@ def run_self_test() -> int:
         and code == EXIT_OK,
         f"refused={refused} accepted={accepted} prev={rebuilt2.get('previous_captured_commit')} "
         f"value={rebuilt2['scenes']['scenes/tests/x.tscn']['metrics'].get('test|name=S01|value')} recompare={code}",
+    )
+
+    # O-3：同一提交上重写基线（补 --accept-changed 后重跑）不得把
+    # previous_captured_commit 写成自身 captured_commit——沿用上一条来源；
+    # 只有来源提交真的前移时才把 previous 更新为旧 captured_commit。
+    same_prev = json.loads(baseline2.read_text(encoding="utf-8"))
+    same_prev["captured_commit"] = head_d
+    same_prev["previous_captured_commit"] = c1
+    baseline2.write_text(json.dumps(same_prev), encoding="utf-8")
+    same_code = write_baseline(logs2, baseline2, [], [], [], root=repo)
+    after_same = json.loads(baseline2.read_text(encoding="utf-8"))
+    moved_prev = json.loads(baseline2.read_text(encoding="utf-8"))
+    moved_prev["captured_commit"] = c8
+    moved_prev["previous_captured_commit"] = c1
+    baseline2.write_text(json.dumps(moved_prev), encoding="utf-8")
+    moved_code = write_baseline(logs2, baseline2, [], [], [], root=repo)
+    after_moved = json.loads(baseline2.read_text(encoding="utf-8"))
+    check(
+        "write_previous_not_self",
+        same_code == EXIT_OK
+        and moved_code == EXIT_OK
+        and after_same.get("captured_commit") == head_d
+        and after_same.get("previous_captured_commit") == c1
+        and after_moved.get("captured_commit") == head_d
+        and after_moved.get("previous_captured_commit") == c8,
+        f"same={same_code} cap_same={after_same.get('captured_commit')} prev_same={after_same.get('previous_captured_commit')} "
+        f"moved={moved_code} prev_moved={after_moved.get('previous_captured_commit')}",
     )
 
     failed = [name for name, ok, _ in results if not ok]

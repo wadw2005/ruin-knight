@@ -6,7 +6,7 @@
   J2 已转正双向   closed 行 batch 列写 BUG-NNN 且 docs/bugs.md 该 BUG 行含「转自:<ID>」；
                  反向：bugs.md 每条「转自:<ID>」必须指向 closed 行
   J3 带入 M3 行  batch 列含「M3」的行 risk 必须非空
-  J4 待分诊     状态 open 且 batch 为空/以「无」开头的行 ≤ 10；未关行（open/in_progress/blocked）risk 不得含 P0/P1
+  J4 待分诊     状态 open 且 batch 为空/以「无」开头的行 ≤ 10；未关行（open/in_progress/blocked）ID/risk 不得含 P0/P1
   J5 U 项超期    U-* 行：opened_at 必须可解析；deadline 可解析，或不可解析而 audit_link 含「裁定」（期限由裁定行定义）；
                  超期（deadline 已过；不可解析且无裁定时按 opened_at+7 天兜底）标红上报，不自动降级（本脚本只读）
   J6 CAND 对账   open_items 的 CAND ∈ docs/supervision_ledger.md §5 清单；清单非终态 CAND 必须进 open_items；清单 ≥11 个
@@ -92,7 +92,15 @@ def section_tables(text: str, section_marker: str) -> list[tuple[int, list[str],
             break
     if idx is None:
         return []
-    return table_blocks(lines[idx:])
+    # 只取本位小节：遇到下一个标题（##/###/####）即止。
+    # BUG-147（2026-12-06）：原实现切到文末，全靠 read_rows 只取 blocks[0] 兜底；
+    # 一旦表中出现空行把表打断，后续行就静默丢失。
+    end = len(lines)
+    for n in range(idx + 1, len(lines)):
+        if lines[n].startswith("#"):
+            end = n
+            break
+    return table_blocks(lines[idx:end])
 
 
 def read_rows(root: Path) -> list[dict]:
@@ -101,15 +109,21 @@ def read_rows(root: Path) -> list[dict]:
     blocks = section_tables(text, "未处置项表")
     if not blocks:
         raise RuntimeError("docs/open_items.md 缺「## 4. 未处置项表」小节或表")
-    _, header, rows = blocks[0]
     keys = ["ID", "状态", "batch", "owner", "opened_at", "deadline", "audit_link", "risk"]
-    if header[:2] != ["ID", "状态"]:
-        raise RuntimeError("docs/open_items.md §4 表头不符合 ID|状态|…")
     out: list[dict] = []
-    for cells in rows:
-        if len(cells) < 8:
-            raise RuntimeError("docs/open_items.md §4 行列数 <8")
-        out.append({keys[k]: cells[k] for k in range(8)})
+    # BUG-147（2026-12-06）：§4 表被空行打断时，后续块的首行会被 table_blocks 当成表头。
+    # 原实现只读 blocks[0]，断表后的行对 J1–J9 完全不可见（fail-open）。
+    for index, (_, header, rows) in enumerate(blocks):
+        if index == 0:
+            if header[:2] != ["ID", "状态"]:
+                raise RuntimeError("docs/open_items.md §4 表头不符合 ID|状态|…")
+            data = rows
+        else:
+            data = [header, *rows]
+        for cells in data:
+            if len(cells) < 8:
+                raise RuntimeError("docs/open_items.md §4 行列数 <8（断表后续块）")
+            out.append({keys[k]: cells[k] for k in range(8)})
     return out
 
 
@@ -211,7 +225,14 @@ def check(root: Path) -> dict:
 
     # J4 待分诊
     triage = [r for r in rows if r["状态"] == "open" and (not r["batch"].strip() or r["batch"].strip().startswith("无"))]
-    p_red = [r["ID"] for r in rows if r["状态"] in {"open", "in_progress", "blocked"} and re.search(r"\bP[01]\b", r["risk"])]
+    # O-2（2026-12-06）：P 级也可能写在 ID 列（如 S12-P0），只扫 risk 会漏判；
+    # 合并 ID + risk 一起匹配，避免「ID 里带 P0/P1 的未关行」从 J4 漏过。
+    p_red = [
+        r["ID"]
+        for r in rows
+        if r["状态"] in {"open", "in_progress", "blocked"}
+        and re.search(r"\bP[01]\b", f"{r['ID']} {r['risk']}")
+    ]
     j4_bad = []
     if len(triage) > 10:
         j4_bad.append(f"待分诊 {len(triage)} > 10")
@@ -526,6 +547,8 @@ def self_test() -> int:
         ("J3 M3 行 risk 空", green_oi.replace("| 战斗参数数据驱动 |", "|  |", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J3"),
         ("J4 待分诊 11 行", green_oi.rstrip() + "\n" + "\n".join(f"| X{i} | open | 无 | repair-tech | 2026-12-01 | 未定 | 出处 | 风险 |" for i in range(11)), GREEN_BUGS, green_ledger, green_gt, 1, "J4"),
         ("J4 P0 未关", green_oi.replace("| 战斗参数数据驱动 |", "| P0 阻塞 M3 |", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J4"),
+        ("J4 P1 写 ID 列", green_oi.replace("| A1 | open |", "| A1-P1 | open |", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J4"),
+        ("J2 断表后续块仍解析", green_oi.replace("| V-09 | wontfix |", "\n| V-09 | closed |", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J2"),
         ("J5 超期 U 不降级", green_oi.replace("2026-12-01 | RK-033 收口时点 | ledger §3 U-01 裁定行", "2026-11-01 | 未定 | ledger §3 U-01 行", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J5"),
         ("J5 deadline 已过", green_oi.replace("RK-033 收口时点", "2026-11-01", 1), GREEN_BUGS, green_ledger, green_gt, 1, "J5"),
         ("J5 已裁定无期不判超期", green_oi.replace("2026-12-01 | RK-033 收口时点", "2026-11-01 | 未定", 1), GREEN_BUGS, green_ledger, green_gt, 0, ""),

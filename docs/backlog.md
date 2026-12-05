@@ -239,7 +239,7 @@
 |---|---|---|---|
 | M1 灰盒 | ✅ **已完成** | 2026-11-09 | 见下 |
 | M2 美术 | ✅（M2，2026-11-15 完成）（玩家全套 / 苔甲卫 / 泣石像 / 苔鸦 / RK-018 瓦片与 FX / RK-019 Boss 43 帧已全并验收（2026-11-14）；RK-020 三套三层视差背景已交付并按用户要求两轮返工：L1 改回上一轮 PixelLab 静物件合成 + 程序化近层、三套断旗补旗杆与破碎柱础、L2 拆掉中层亮雾带改亮石 16×16 瓦片城墙、Boss 整体重做为独立锈橙遗迹内部场景（16×16 锈橙砖石墙 + 残檐断壁 + 塌顶暗夜 + 塌券洞 + 3 断壁柱 + 破碎王座 cx=232 + 断旗×2 + 墙脚抖动火光，2026-11-14，已通过用户验收并 commit 于 `c6e3291`）；**L1 灰盒已接入背景**（`scenes/backgrounds/parallax_bg.tscn` + `scene_key=l1_temple`，2026-11-14，未 commit；L2/Boss 待关卡场景）；**RK-021 UI 素材（血条 + 8×8 字模）已于 2026-11-14 交付并通过用户验收**，HUD 接口实现属后续任务，见 RK-037/RK-045）；**RK-059 场景道具 props 全套** 于 2026-11-15 开工并已完成 S1–S6：S1 规则/生成器、S2 五件机关道具（`f94c2db`）、S3 L1 灰盒接入（`7cf4088`）、S4 Boss 场地三件（`6d2e998`）、S5 残留 FX 5 件（`c057d18`）、S6 L2 机关两件（`ba12f39`），15 个文件全部入库（props 9 + 瓦片 1 + FX 5，0 gen） | 2026-11-15 | 见下「M2 进度」 |
-| M3 战斗 | ✅ **已完成** | 2026-12-05 | 见 docs/m3_exit_record.md E-01..E-05：19 场景 headless exit 0；compare_golden checked=559、diffs=[]、new_metrics=0、new_scenes=0；run_checks 9 PASS；GUT 62 测试 pass=304 fail=0；CI run 47519048470（dee9eb1）success（16/16 步；此前 47495813621/414ff07 亦 success）；M3-39..M3-56 为文档/交接项，不阻塞出口 |
+| M3 战斗 | ✅ **已完成** | 2026-12-05 | 见 docs/m3_exit_record.md E-01..E-05：19 场景 headless exit 0；compare_golden checked=559、diffs=[]、new_metrics=0、new_scenes=0；run_checks 9 PASS；GUT 62 测试 pass=304 fail=0；CI run 47519048470（dee9eb1）success（16/16 步；此前 47495813621/414ff07 亦 success）；文档追记 bc61696 的 run 47519783754 亦 16/16；M3-39..M3-56 为文档/交接项，不阻塞出口 |
 | M4 关卡 | ⬜ 未开始 | — | — |
 | M5 完整流程 | ⬜ 未开始 | — | — |
 | M6 发布 | ⬜ 未开始 | — | — |

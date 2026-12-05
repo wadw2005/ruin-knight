@@ -15,6 +15,7 @@ const EXPECTED_TAGS: Array[String] = [
 	"ENV_tps",
 	"S13_a", "S13_b", "S13_c", "S13_d",
 	"M_idle", "M_run", "M_jump_rise", "M_jump_fall", "M_land",
+	"M_air_attack_rise", "M_air_attack_fall",
 	"M_attack_1", "M_attack_2", "M_attack_3",
 	"M_block", "M_parry", "M_block_recover", "M_hurt", "M_dead",
 ]
@@ -57,6 +58,8 @@ func _ready() -> void:
 	await _p_m_run()
 	await _p_m_jump_rise()
 	await _p_m_jump_fall()
+	await _p_m_air_attack_rise()
+	await _p_m_air_attack_fall()
 	await _p_m_land()
 	await _p_m_attack_1()
 	await _p_m_attack_2()
@@ -295,6 +298,38 @@ func _p_m_jump_fall() -> void:
 	var detail: String = "state=%s vy=%.1f" % [_player._current_state, _player.velocity.y]
 	await _wait_until(func() -> bool: return _player.is_on_floor() and _player._land_timer <= 0.0, 180)
 	_check("M_jump_fall", ok, detail)
+
+
+func _p_m_air_attack_rise() -> void:
+	await _reset_arena()
+	await _press("jump")
+	var in_air: bool = await _wait_until(
+		func() -> bool: return not _player.is_on_floor() and _player.velocity.y < 0.0, 60)
+	await _press("attack")
+	await _step(2)
+	var ok: bool = (in_air and _player._combat_state == "attack" and _player._current_state == "attack_1"
+		and _player.last_state == "attack_1" and not _player.is_on_floor())
+	var detail: String = "air=%s state=%s last=%s combat=%s vy=%.1f" % [
+		str(in_air), _player._current_state, _player.last_state, _player._combat_state, _player.velocity.y,
+	]
+	await _wait_until(func() -> bool: return _player._combat_state == "none", 120)
+	_check("M_air_attack_rise", ok, detail)
+
+
+func _p_m_air_attack_fall() -> void:
+	await _reset_arena()
+	await _press("jump")
+	var falling: bool = await _wait_until(
+		func() -> bool: return _player._current_state == "jump_fall" and not _player.is_on_floor(), 120)
+	await _press("attack")
+	await _step(2)
+	var ok: bool = (falling and _player._combat_state == "attack" and _player._current_state == "attack_1"
+		and _player.last_state == "attack_1" and not _player.is_on_floor())
+	var detail: String = "fall=%s state=%s last=%s combat=%s vy=%.1f" % [
+		str(falling), _player._current_state, _player.last_state, _player._combat_state, _player.velocity.y,
+	]
+	await _wait_until(func() -> bool: return _player._combat_state == "none", 120)
+	_check("M_air_attack_fall", ok, detail)
 
 
 func _p_m_land() -> void:

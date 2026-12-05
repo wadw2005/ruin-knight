@@ -96,6 +96,8 @@ func test_player_death_hides_weapon_and_freezes_input() -> void:
 	assert_true(player.call("take_hit", 200, "horizontal", source, 0.0), "致死伤被结算")
 	assert_eq(health.call("current_hp"), 0, "hp 归零")
 	assert_true(player.get("_dead"), "进入 dead")
+	var hurtbox: Node = player.get("_hurtbox")
+	assert_true(hurtbox != null and hurtbox.call("is_disabled"), "死亡即禁用玩家受击盒")
 	assert_eq(player.get("last_state"), "dead", "last_state=dead")
 	assert_eq(player.get("_current_state"), "dead", "_current_state=dead")
 	player.call("_sync_animation")
@@ -116,6 +118,25 @@ func test_player_death_hides_weapon_and_freezes_input() -> void:
 	assert_eq(player.get("_current_state"), "dead", "dead 期间观测态冻结")
 	assert_almost_eq(player.velocity.x, 0.0, 0.01, "dead 期间水平速度归零")
 	assert_almost_eq(player.global_position.x, x_before, 0.01, "dead 期间位置不漂移")
+
+
+func test_hurtbox_disabled_ignores_hits_and_restores() -> void:
+	var target: FakeTarget = FakeTarget.new()
+	add_child_autofree(target)
+	var hurtbox: Area2D = Hurtbox.new()
+	target.add_child(hurtbox)
+	var hit: FakeHitbox = FakeHitbox.new()
+	add_child_autofree(hit)
+	hurtbox.set_disabled(true)
+	hurtbox.call("_on_area_entered", hit)
+	assert_eq(target.calls.size(), 0, "disabled 时不转发命中")
+	await get_tree().process_frame
+	assert_false(hurtbox.monitoring, "disabled 落盘后 monitoring=false")
+	hurtbox.set_disabled(false)
+	await get_tree().process_frame
+	assert_true(hurtbox.monitoring, "恢复后 monitoring=true")
+	hurtbox.call("_on_area_entered", hit)
+	assert_eq(target.calls.size(), 1, "恢复后正常转发一次")
 
 
 func test_player_dead_corpse_survives_reset_motion_state() -> void:

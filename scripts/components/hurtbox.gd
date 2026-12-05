@@ -8,6 +8,21 @@ const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 ## 角色根（默认父节点）：须实现 take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0)。
 @export var target_path: NodePath = NodePath("..")
 
+## 死亡等终态禁用受击盒：先置即时标志（回调内立刻不再转发），monitoring 用 deferred 落盘，
+## 避免在物理回调栈内改 Area2D 状态触发「Function blocked during in/out signal」。
+var _disabled: bool = false
+
+
+func set_disabled(disabled: bool) -> void:
+	if _disabled == disabled:
+		return
+	_disabled = disabled
+	set_deferred("monitoring", not disabled)
+
+
+func is_disabled() -> bool:
+	return _disabled
+
 
 func _ready() -> void:
 	monitoring = true
@@ -16,6 +31,8 @@ func _ready() -> void:
 
 
 func _on_area_entered(area: Area2D) -> void:
+	if _disabled:
+		return
 	if not area.has_method("get_damage") or not area.has_method("get_kind"):
 		return
 	var target: Node = get_node_or_null(target_path)

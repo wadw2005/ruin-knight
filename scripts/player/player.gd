@@ -92,6 +92,7 @@ var _control_locked: bool = false
 var _health: HealthComponentRes
 ## 攻击判定框（M3 批 5，RK-025）：玩家三段攻击共用同一 Hitbox，按段重配尺寸/伤害/击退。
 var _hitbox: Area2D
+var _hurtbox: Area2D
 var _hitbox_shape: CollisionShape2D
 var _hitbox_close_pending: bool = false
 var _hurt_timer: float = 0.0
@@ -155,7 +156,8 @@ func _setup_combat_components() -> void:
 	_health = HealthComponentRes.new()
 	_health.stats = tuning
 	add_child(_health)
-	var hurtbox: Area2D = HurtboxRes.new()
+	_hurtbox = HurtboxRes.new()
+	var hurtbox: Area2D = _hurtbox
 	hurtbox.name = "Hurtbox"
 	hurtbox.collision_layer = 2  # player 层：与物理身体同层，敌方攻击框按层识别
 	## 只与敌方攻击框/弹体相交：enemy_attack=16 + projectile=32（8 层碰撞层）
@@ -971,6 +973,9 @@ func _resolve_block_hit(damage: int, source: Node) -> bool:
 func _enter_dead() -> void:
 	## 尸体不得保留活判定（批 5 R9）：死亡路径不走 _end_combat
 	_close_attack_hitbox()
+	## 死亡即禁用受击盒（M3-18 的 M3 范围）：回调栈内只置标志，monitoring 由 set_deferred 落盘
+	if _hurtbox != null:
+		_hurtbox.set_disabled(true)
 	_dead = true
 	## 清掉落体余速：死亡当帧的击退/下落惯性不再带动尸体滑走（空中仍靠重力下坠）
 	velocity = Vector2.ZERO

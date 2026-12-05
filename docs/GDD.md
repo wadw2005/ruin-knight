@@ -174,6 +174,8 @@
 | `idle` / `run` | 按 `attack` | `attack_1` | 是 | `hurt` / `dead` |
 | `run` | 无输入且速度归零 | `idle` | 是 | 全部 |
 | `jump_rise` | `velocity.y ≥ 0` | `jump_fall` | 是 | `hurt` / `dead` |
+| `jump_rise` | 按 `attack` | `attack_1` | 否 | — |
+| `jump_fall` | 按 `attack` | `attack_1` | 否 | — |
 | `jump_fall` | 接触地面 | `land` | 是 | — |
 | `land` | 0.08 s 结束 | `idle` / `run` | 否 | — |
 | `attack_1` | 判定结束且在 0.20 s 窗口内按 `attack` | `attack_2` | 否 | — |

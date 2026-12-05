@@ -18,17 +18,17 @@
 | 项 | 实测 |
 |---|---|
 | `tools/compare_golden.py --json` | checked=559、diffs=[]、new_metrics=0、new_scenes=0、stale=[]、unreliable_result=false、change_scope=23 |
-| `tools/batch_exit_check.py --json --exit` | ok=true、fails=[]；体积 notes=「numstat 合计 8（无 overage 报备）」（b916feb 最终 HEAD；58e7a60 时点为 2，见 M3-41） |
+| `tools/batch_exit_check.py --json --exit` | ok=true、fails=[]；体积 notes=「numstat 合计 8（无 overage 报备）」（签收基线时点 b916feb；58e7a60 时点为 2，见 M3-41） |
 | `tools/run_checks.py --quiet` | 9 PASS + runtime_probes SKIP（无 Godot 于 PATH 的既有豁免） |
 | `tools/check_open_items.py` | J1–J9 全 PASS（主表 62 行；closed 27 行；U 项 2 条、超期 0；CAND 11 vs 1；归档 15 行 sha 全过） |
 | `tools/check_data_contract.py` | 11 脚本 @export 默认全空；20 .tres 键全命中 |
 | `tools/check_doc_refs.py` | 34 篇、492 引用、1464 路径、0 失效（allowlist 21） |
 | `tools/check_constitution.py` / `check_ci_baseline.py` | PASS / PASS（559/500/59） |
 | GUT | `[gut] pass=304 fail=0`（62 测试；含 H-08 新增 hurtbox 开关用例） |
-| stamp | v2、19 日志；当前 `out/logs/_manifest.json` collected_commit=b916feb（=HEAD）、collected_at=2026-12-05T16:25:02+08:00、sha256=ae069f6f…b6605（独立复算一致）；414ff07 时点重盖值见 M3-54 |
+| stamp | v2、19 日志；当前 `out/logs/_manifest.json` collected_commit=b916feb（签收基线时点）、collected_at=2026-12-05T16:25:02+08:00、sha256=ae069f6f…b6605（独立复算一致）；414ff07 时点重盖值见 M3-54 |
 | CI（GitHub Actions `checks`） | 代码收尾 `dee9eb1`：run 47519048470，completed/success（2026-12-05T12:23:44Z），job `check` 16/16 步 success（门禁相关 5 步：机械自检、GUT、golden 18 场景重采比对、doc_refs、门禁故障注入）；文档追记 `bc61696`：run 47519783754，completed/success（2026-12-05T12:32:09Z），16/16 步；此前 `414ff07` 上 run 47495813621 亦 success |
 
-> 上表是签收基线 b916feb 的实测数字；2026-12-05 收尾 4 笔提交（aa5e272/3484aa6/46a0611/dee9eb1）已 push，代码最终提交 dee9eb1。代码提交 aa5e272 之后 3484aa6/46a0611/dee9eb1 只改 CI 工具与文档（`git diff aa5e272..dee9eb1 -- scripts tests` 为空），art_full 热路径未变；最终 HEAD 的 18 场景 CI 重采比对、GUT 与探针均在 run 47519048470 中通过；文档追记 `bc61696` 的 run 47519783754 亦 16/16 success。§2 的 volume=8、stamp=b916feb 为签收基线口径。
+> 上表是签收基线 b916feb 的实测数字；2026-12-05 收尾 4 笔提交（aa5e272/3484aa6/46a0611/dee9eb1）已 push，代码最终提交 dee9eb1。代码提交 aa5e272 之后 3484aa6/46a0611/dee9eb1 只改 CI 工具与文档（`git diff aa5e272..dee9eb1 -- scripts tests` 为空），art_full 热路径未变；最终 HEAD 的 18 场景 CI 重采比对、GUT 与探针均在 run 47519048470 中通过；文档追记 `bc61696` 的 run 47519783754 亦 16/16 success。§2 的 volume=8、stamp=b916feb 为签收基线口径；§2 的台账计数（主表 62 行、closed 27 行等）同为 b916feb 时点值，当前值以 `check_open_items` 实跑为准。
 
 ## 3. 收口复核（台账 8 行＋收口后修 1 行，批 9）
 
@@ -54,7 +54,7 @@
 
 M3-02（DSH 复验）、M3-16（空中攻击已裁定允许；GDD 迁移表与 m3_probe 两用例已补，M4 只需定稿动画）、M3-17（died 信号 vs 直接触发二选一）、M3-18（M3 已加 Hurtbox set_disabled 并接玩家死亡；M4 敌人死亡复用该开关）、M3-27（敌人击退语义/实体化）、M3-29（苔甲卫 GDD 权威值 vs .tres）、M3-32（探针基类）、M3-36（F-1 历史体积超额的事后裁定/报备口径，M4 入口前复核）、A1（敌人 AI，2026-12-05 改期 M4 敌人 AI 开工前）、U-03（M6 前导出落地）、CAND-1-01（桥命令登记至 M6）。M3-21 为 wontfix（用户 2026-12-04 裁定），不属带入项。
 
-2026-12-05 复查新增（M3-39..M3-56，均不阻塞 M3 出口；除 M3-42/43 外期限为 M4 开工前）：M3-39 §10 解释器、M3-40 E-04 键名、M3-41 体积快照、M3-42 旧证据缺失声明、M3-43 M4 改值补 recover、M3-44 H-06 日期、M3-45 校验命令、M3-46 postfix 未提交树边界、M3-47 500/559、M3-48 scan 文档、M3-49 backlog 状态、M3-50 out/ 未入库、M3-51 本节、M3-52 M3-29 行号、M3-53 归档行号时点、M3-54 §2 计数、M3-55 H-06 生命周期、M3-56 归档措辞/文件表。裁定：H-07 敌人击退推迟 M4；H-09 空中攻击允许；H-10/M3-43 M4 把 sweep_active_s 0.1→0.12 并补 recover，不新增 active 字段；M3-42 的 2026-12-05 03:12 原始日志已丢失，不重建，只保留缺失声明。
+2026-12-05 复查新增（M3-39..M3-56）：其中 M3-39/M3-40/M3-41/M3-44/M3-45/M3-47/M3-48/M3-49/M3-50/M3-51/M3-52/M3-53/M3-54/M3-55/M3-56 共 15 条已在收口批清账并转正关闭（BUG-144，证据见 docs/bugs.md 指针与档案 §2.2ad）。仍带入 M4 的仅 3 条：M3-42（旧证据缺失声明，只保留声明、不重建）、M3-43（M4 把 sweep_active_s 0.1→0.12 并补 recover，不新增 active 字段）、M3-46（M4 入口二选一：在最终 HEAD 重跑 H-06，或明写边界）。另裁定：H-07 敌人击退推迟 M4；H-09 空中攻击允许。
 
 ## 6. 诚实边界
 

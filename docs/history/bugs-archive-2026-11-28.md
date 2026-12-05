@@ -294,6 +294,19 @@
 - 提交：批 9 修（docs）。
 - 影响：无代码与 golden 改动；台账与报告的同口径计数一致，后续新增行号引用须重扫。
 
+## 2.2ad BUG-144（M3-39..M3-56 清账，15 条转正，2026-12-05）
+
+- 产生批次：2026-12-05 收口批（M3 总体漏洞审查 M3-39..M3-56 复查单；清账落在批 9 收口）。
+- 现象：复查单 18 条中，15 条其实已改动完成、只差台账手续；2 条（M3-39 解释器口径、M3-41 体积/盖章时点）只做了半截或台账写“已改”而文件未改全；3 条属 M4 承诺（M3-42 旧证据声明、M3-43 改值补 recover、M3-46 入口二选一），保持 open 带入 M4。
+- 处置 A（真改，2 条）：
+  - M3-39：`out/exec-m1m2-fix/M3-work-log.md` §10 九条命令由 `python tools/...` 改为 `py -3.12 tools/...`，复核后该串仅剩 2026-12-05 复改行内的引文。该文件位于 gitignored 的 out/，不进仓库，复制克隆上不可复核；tracked 权威口径见 `docs/tools.md` §1。
+  - M3-41：`docs/m3_exit_record.md` §2 体积行括注改为“签收基线时点 b916feb”，stamp 行去掉“（=HEAD）”；并加注说明 §2 台账计数同为 b916feb 时点值、当前值以 check_open_items 实跑为准（用户裁定：§2 保持签收基线语义，不做时点快照刷新）。
+- 处置 B（手续，13 条）：M3-40/44/45/47/48/49/50/51/52/53/54/55/56 逐条复核已改动成立，本次仅把台账由 open 改为 closed|BUG-144 并补证据句：M3-44 的 M4 入口复核并入 H-06 行观察口径；M3-45 记录用户本机 Git Bash 实跑 `sha256sum -c SHA256SUMS` 4/4 OK、rc=0（本窗口未复跑）；M3-47 记录 grep 命中 3、旧值残留 0；M3-48 记录 scan_scene_logs 命中 5 处且 check_doc_refs 通过。
+- 证据：预检脚本 out/scratch/verify_m3_39_56.py 17/17 PASS；check_open_items J1–J9 通过、closed 42 行、问题 0；check_doc_refs、check_constitution、run_checks 通过；M3-45 的 GNU 语义由用户实跑确认。
+- 提交：`docs(ledger): M3-39..56 清账（15 条转正 BUG-144，3 条留 M4）`——docs/open_items.md、docs/bugs.md、docs/history/bugs-archive-2026-11-28.md、docs/m3_exit_record.md；同一窗口另有一笔 fix(docs) 承载 M3-39/M3-41 真改（含 out/ 工作日志与 exit_record 表述）。
+- 影响：无代码、无数据、无 golden 变更；台账 15 行 closed、docs/bugs.md 增 15 条指针；仍 open 的 M3-42/43/46 见 `docs/m3_exit_record.md` §5。
+- 未做：未重采 golden、未 push。
+
 ## 勘误（2026-11-29 审计窗口，只追加）
 
 - **BUG-031..036 行「GDD 行号 +10」**：`c2110d5` 实际改的是 `data/anim_table.tres` 的 17 条 note 里引用的 GDD 行号（整体后移 10 行以对齐 `docs/GDD.md` §9.2 的 637–670），**`docs/GDD.md` 本身未被该提交触碰**。表内原文按「历史记录不改」保留，措辞以本行为准。

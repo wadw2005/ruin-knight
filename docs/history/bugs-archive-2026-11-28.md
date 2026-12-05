@@ -73,7 +73,25 @@
 - 影响：调用方若实现 take_hit 必须返回 bool；生产 Hitbox/Hurtbox 已一致，暂无其他调用点。
 
 
-## 2.2f BUG-122（M3-20 转正，2026-12-04）
+## 2.2f BUG-120（M3-14 转正，致命伤返回实际扣血，2026-12-05）
+
+- 产生批次：M3 批 4 修复查（M3-14）。
+- 现象：`HealthComponent.apply_damage()` 对致命伤返回完整 `actual`（如 1000）而非实际扣除量，调用方据此打伤害/击杀日志或做计数时数值失真（HP 5 被打 8 点伤显示 damage=8）。
+- 处置（批 4）：返回实际扣血量 `min(actual, _hp)`，`damaged.amount` 同步为实际扣血。
+- 证据：`tests/gut/test_combat_components.gd:80` `assert_eq(health.apply_damage(1000), 70, "致命伤返回实际扣血 70")`；`:81` 断言血量归零且不为负。
+- 提交：`54a5501` fix(m3-batch04)。
+- 影响：致死日志不再出现超额伤害数值。
+
+## 2.2g BUG-121（M3-15 转正，死亡后 heal 拒回血，2026-12-05）
+
+- 产生批次：M3 批 4 修复查（M3-15）。
+- 现象：`HealthComponent.heal()` 在 `_hp == 0` 时仍可回血，死亡角色可被「治疗」复活，绕过死亡终态。
+- 处置（批 4）：`heal()` 在 `_hp <= 0` 时拒绝；M4 重生走满血初始化，不复用 heal。
+- 证据：`tests/gut/test_combat_components.gd:83-84` `health.heal(10)` 后 `current_hp() == 0`「死亡后不可治疗（M3-15）」。
+- 提交：`54a5501` fix(m3-batch04)。
+- 影响：死亡终态不可被治疗打穿。
+
+## 2.2h BUG-122（M3-20 转正，2026-12-04）
 
 - 产生批次：M3 批 4 修复查（2026-12-04，批 4 修第 3 轮审计）。
 - 现象：致死时 `take_hit()` 与 `_resolve_block_hit()` 在打 hurt / block_hit 日志之前就 `return true`，死亡当次只剩 `[player] state event=enter state=dead` 与 `[player] combat event=dead` 两条纯字符串行——没有伤害数值与来源，试玩接入敌人后无法回溯"被什么打死、掉多少血"。
@@ -87,7 +105,7 @@
 - 产生批次：M3 批 1（ledger §3 双口径登记），批 5 出口前处置。
 - 现象：台账同时记两套 golden 键数口径——CI 基线 480 键、本地 539 键、art_full 59 键只本地窗口采集；两套不相等，收口时无法判定哪套是权威。
 - 处置（用户裁定转正，R2=A）：批 1 重采后旧口径已被取代。`py -3.12 tools/check_ci_baseline.py` 实跑 exit 0，输出「本地 559 键 / ci 500 键 / art_full 排除 59 键，ci ⊆ local 且 local−ci==art_full」，即 ci 是 local 的严格子集、差额恰为 art_full 59 键。台账 480/539 行改 closed（batch=BUG-123）。
-- 编号说明：§2.2g/§2.2h 预留给 BUG-120/121 回填（M3-22，批 9 收口复核），本段跳过不用。
+- 编号说明：BUG-120/121 的回填段位原写作「§2.2g/§2.2h」，2026-12-05 批 9 收口按编号升序实际落在 §2.2f/§2.2g（BUG-120=§2.2f、BUG-121=§2.2g，原 §2.2f 即 BUG-122 改名 §2.2h），§2.2i 及以后不变；以本行为准。
 - 提交：批 5（本批）。
 - 影响：无 golden 改动；check_ci_baseline 为只读门禁，本次只改台账口径。
 
@@ -230,6 +248,51 @@
 - 证据：用户口述 + 当时 HEAD 260ad5a（工作树 clean）；实际运行版本未由我方复核。
 - 提交：批 7 修（本批，docs）。
 - 影响：M3 退出标准「用户试玩签收一次」一项成立；批 9 A8 收口重采仍需显式授权，不由签收替代。
+
+## 2.2y BUG-139（M3-19 转正，M3 脚本 .uid 边车补齐，2026-12-05）
+
+- 产生批次：M3 批 6 衍生审计（M3-19）。
+- 现象：M3 期间五个脚本缺 `.uid` 边车——`tests/m3_probe.gd`、`tests/gut/test_player_state_machine.gd`、`scripts/enemies/mossguard_enemy.gd`、`tests/combat_probe.gd`、`tests/gut/test_mossguard_enemy.gd`（headless 运行不生成，仅编辑器打开工程时生成）。
+- 处置：不手搓 uid；由实跑/编辑器生成后按授权入库——`ac78ba0` 补 3 个（mossguard_enemy / combat_probe / m3_probe），`58e7a60` 补 2 个 GUT 脚本。
+- 证据：2026-12-05 批 9 收口 `git ls-files` 五条全部命中。
+- 提交：`ac78ba0`、`58e7a60`。
+- 影响：脚本资源引用改为 uid 稳定；门禁无依赖。
+
+## 2.2z BUG-140（M3-22 转正，档案 §2.2g/h 回填，2026-12-05）
+
+- 产生批次：M3 批 4 登记（M3-22），批 9 收口回填。
+- 现象：BUG-120/121 在 `docs/bugs.md` §2.2 有指针行、`docs/open_items.md` 有 closed 行与编号，但档案缺 §2.2g/§2.2h 详情段（现象/修法/证据只在批 4 报告与代码注释里）。
+- 处置：按登记方案回填——BUG-120=§2.2f、BUG-121=§2.2g，原 §2.2f（BUG-122）改名 §2.2h 保持编号升序；§2.2i 的预留说明同步更新为「已回填」。
+- 证据：档案小节与 BUG 编号逐条人工核对一一对应；`check_open_items` J1–J9 PASS。
+- 提交：批 9（docs）。
+- 影响：档案与台账双向可追溯，不再依赖批 4 报告。
+
+## 2.2aa BUG-141（M3-28 转正，三项测试缺口，2026-12-05）
+
+- 产生批次：M3 批 6 审计 R2/R6；批 6 修已补，批 9 收口复核。
+- 现象：① 无敌时长全仓无断言（只测 1.0 s 后结束，0.5–0.9 s 的 bug 都能过）；② C04 只覆盖 0.167 s，与 RK-026「0.50 s 内不重复扣血」不符；③ 无「打断后重出刀仍命中」用例。
+- 处置（批 6）：① 读 `.tres` `hurt_invuln` 分两步断言（`inv-0.01` 仍无敌、净 `inv+0.01` 出窗）；② C04 改为从 `.tres` 派生 55%/80% 窗内采样，先断言判定框生成再断言血量不变、出窗后扣到 64；③ 新增 `test_attack_hitbox_reopens_after_interrupt`（形状重开、`_hit_ids` 清零、`monitorable` 待 active 窗再开）。另 C02 窗口负例经核验不可达（attack_1 全长 0.30 s < 上界 0.34 s），已撤。
+- 证据：`tests/gut/test_combat_components.gd:69-73`、`:195-221`；`tests/combat_probe.gd` `_p_c04`；2026-12-05 复跑 combat_probe 18/18 fails=0、GUT pass=299 fail=0。
+- 提交：`048bbd0`、`3a69d43`（批 6）；批 9 复核无改动。
+- 影响：无敌窗、C04 窗内不重复扣血、打断后重开刀三条路径被门禁覆盖。
+
+## 2.2ab BUG-142（M3-30 转正，docs 行号引用失效与复扫，2026-12-05）
+
+- 产生批次：M3 批 6 修衍生审计（M3-30）。
+- 现象：批 6 在 `docs/bugs.md` §2.2 追加 BUG-126/127 指针行后行号漂移，`docs/supervision_ledger.md` 2026-12-01 U-01 行引用的 `bugs.md:331` 失效（该处已变成分隔线；M10 现位于 `docs/bugs.md` §1 附录 `:30/:34/:39`）。
+- 处置：复扫 `docs/` 同类 `bugs.md:<行号>` 引用得 4 文件 18 处（口径 `bugs\.md[:：]\d+`：`docs/open_items.md` 8、本档案 6、`docs/supervision_ledger.md` 3、`docs/fix_plan_b_group.md` 1；按编号拆分 23 个；早前「14 处」「15 处」两数互斥，订正见 BUG-143），均为历史稿或台账行内说明、门禁不依赖；历史行按不改史保留，在 `supervision_ledger.md` §3 追加勘误行；后续引用一律用节锚点（如「§4 缺口」「§1 附录」）。
+- 证据：`bugs\.md[:：]\d+` 全 `docs/` 扫描输出（4 文件 18 处、按编号 23 个；早前记「8 文件 15 处」为口径混算，已订正）；`check_open_items` J1–J9 PASS。
+- 提交：批 9（docs）。
+- 影响：行号漂移不再造成「引用了错误内容」的误读；新引用不带行号。
+
+## 2.2ac BUG-143（M3-38 转正，复扫口径与计数统一，2026-12-05）
+
+- 产生批次：S-12 v1 出口审计 F-3（low）；批 9 修处置。
+- 现象：同一件事（docs/ 内 `bugs.md:<行号>` 引用的复扫结果）在四处文案里有三套数字——「4 文件 14 处」（分项 3+2+1+6=12，与总数自相矛盾）、本档案 §2.2ab 证据行「8 文件 15 处」、v1 报告「4 文件 18 处/23 编号」。另 v1 报告 §7 把逐 commit 相加（250＋428＋204=882）与区间净 diff（864）并列，易被读成同一口径。
+- 处置：以 `bugs\.md[:：]\d+` 对 `docs/**/*.md` 机械扫描统一为 **4 文件 18 处**（open_items 8、本档案 6、supervision_ledger 3、fix_plan_b_group 1；按编号拆分 23 个）；同步更正出口记录 §4 F-3 行、supervision_ledger 勘误行、§2.2ab 处置行与证据行、open_items M3-30 行。v1 报告保持原样不改史（其 sha256 已入 supervision_ledger §3）；v2 复核报告记录订正口径。
+- 证据：机械扫描输出 4 文件 18 处；`py -3.12 tools/check_open_items.py` J1–J9 PASS；`py -3.12 tools/check_doc_refs.py` exit 0。
+- 提交：批 9 修（docs）。
+- 影响：无代码与 golden 改动；台账与报告的同口径计数一致，后续新增行号引用须重扫。
 
 ## 勘误（2026-11-29 审计窗口，只追加）
 

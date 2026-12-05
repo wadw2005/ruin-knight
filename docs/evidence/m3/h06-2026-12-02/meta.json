@@ -1,0 +1,34 @@
+{
+  "batch": "2026-12-02",
+  "copied_to_repo": "2026-12-05",
+  "source": "out/exec-m1m2-fix/",
+  "files": [
+    "h06-60fps.md",
+    "h06-perf-run1.txt",
+    "h06-perf-run2.txt",
+    "README.md",
+    "meta.json",
+    "SHA256SUMS"
+  ],
+  "runs": [
+    {
+      "id": 1,
+      "samples": 33,
+      "frames": 2108,
+      "fps_min": 60,
+      "fps_max": 60,
+      "fps_avg": 60,
+      "result": "PASS"
+    },
+    {
+      "id": 2,
+      "samples": 33,
+      "frames": 2108,
+      "fps_min": 60,
+      "fps_max": 60,
+      "fps_avg": 60,
+      "result": "PASS"
+    }
+  ],
+  "note": "原始批；h06-60fps.md 与 h06-perf-run1/2.txt 复制未改、未重跑；README.md/meta.json 于 2026-12-05 补注，SHA256SUMS 为校验清单。不是最终 HEAD 的重基线。"
+}

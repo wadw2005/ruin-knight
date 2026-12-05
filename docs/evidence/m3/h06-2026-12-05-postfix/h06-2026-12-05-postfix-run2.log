@@ -1,0 +1,145 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 621.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4070 Laptop GPU
+
+McpInteractionServer: Listening on 127.0.0.1:9090
+[bg] layer=far scroll=0.20 size=320x180 texture=ok
+[bg] layer=mid scroll=0.50 size=320x180 texture=ok
+[bg] layer=near scroll=0.80 size=320x180 texture=ok
+[bg] ready scene_key=l1_temple layers=3
+[weapon] step i=0 state=attack_1 damage=8 hitbox=(18, 14) knockback=40 total_s=0.30
+[weapon] step i=1 state=attack_2 damage=9 hitbox=(18, 14) knockback=40 total_s=0.30
+[weapon] step i=2 state=attack_3 damage=18 hitbox=(22, 18) knockback=120 total_s=0.42
+[weapon] loaded name=rusted_blade steps=3 combo_window=0.20 attack_buffer=0.08
+[debug] fps_monitor ready
+[level] prop name=Prop_props_stele_12x28_900 x=900 w=12 h=28
+[level] character name=WeepingIdol state=idle x=1580 y=84
+[level] character name=MossCrow state=hover x=2000 y=92
+[level] prop name=Prop_props_save_marker_8x16_60 x=60 w=8 h=16
+[level] prop name=Prop_props_save_marker_8x16_3060 x=3060 w=8 h=16
+[level] prop name=checkpoint_pillar id=1 frames=3 fps=10 x=1080
+[level] prop name=checkpoint_pillar id=2 frames=3 fps=10 x=2200
+[level] prop name=goal_gate state=closed x=3150
+[level] ready id=l1 width=3200 segments=13 checkpoints=2 art_skin=on
+[camera] ready deadzone=16.0 look_ahead=12.0 start_speed=45 room=3200x180
+[level] zone_enter name=S0_start
+[player] accel_to_max speed=90.0
+[debug] fps=21 frames=54
+McpInteractionServer: Client connected
+McpInteractionServer: Client disconnected
+[debug] fps=60 frames=60
+[perf] t=2.0s fps=60 x=212
+[debug] fps=60 frames=60
+[perf] t=3.0s fps=60 x=303
+[level] zone_enter name=S1_traverse
+[player] jump_start v0=320.0 kind=ground
+[player] apex frames=21 height=56.0
+[debug] fps=60 frames=60
+[player] land vy=353.5 dx=44.5 apex=56.00
+[player] state event=enter state=land
+[perf] t=4.0s fps=60 x=385
+[player] jump_start v0=320.0 kind=ground
+[player] apex frames=21 height=56.0
+[player] land vy=353.5 dx=44.5 apex=56.00
+[player] state event=enter state=land
+[debug] fps=60 frames=60
+[player] jump_start v0=320.0 kind=ground
+[perf] t=5.1s fps=60 x=467
+[player] apex frames=21 height=56.0
+[player] land vy=402.3 dx=57.0 apex=56.00
+[player] state event=enter state=land
+[debug] fps=60 frames=60
+[perf] t=6.1s fps=60 x=559
+[player] jump_start v0=320.0 kind=ground
+[player] apex frames=21 height=56.0
+[debug] fps=60 frames=60
+[perf] t=7.1s fps=60 x=650
+[player] land vy=420.0 dx=64.5 apex=56.00
+[player] state event=enter state=land
+[debug] fps=60 frames=60
+[perf] t=8.1s fps=60 x=742
+[level] zone_enter name=S2_combat_a
+[debug] fps=60 frames=60
+[perf] t=9.1s fps=60 x=833
+[player] jump_start v0=320.0 kind=ground
+[debug] fps=60 frames=60
+[player] apex frames=21 height=56.0
+[perf] t=10.1s fps=60 x=909
+[player] land vy=402.3 dx=42.9 apex=56.00
+[player] state event=enter state=land
+[debug] fps=60 frames=60
+[perf] t=11.2s fps=60 x=1000
+[debug] fps=60 frames=60
+[level] checkpoint_light id=1 frames=3 fps=10 dur=0.30s
+[level] checkpoint id=1 x=1080 active=true
+[level] zone_enter name=S3_checkpoint_a
+[perf] t=12.2s fps=60 x=1092
+[debug] fps=60 frames=60
+[perf] t=13.2s fps=60 x=1183
+[debug] fps=60 frames=60
+[perf] t=14.2s fps=60 x=1275
+[debug] fps=59 frames=59
+[perf] t=15.2s fps=59 x=1365
+[level] zone_enter name=S4_high_platform
+[debug] fps=60 frames=60
+[perf] t=16.2s fps=60 x=1456
+[debug] fps=60 frames=60
+[perf] t=17.2s fps=60 x=1548
+[debug] fps=60 frames=60
+[perf] t=18.3s fps=60 x=1639
+[debug] fps=60 frames=60
+[perf] t=19.3s fps=60 x=1731
+[debug] fps=60 frames=60
+[level] zone_enter name=S5_low_ceiling
+[perf] t=20.3s fps=60 x=1822
+[player] jump_start v0=320.0 kind=ground
+[player] apex frames=21 height=56.0
+[debug] fps=60 frames=60
+[player] land vy=256.0 dx=32.5 apex=56.00
+[player] state event=enter state=land
+[perf] t=21.3s fps=60 x=1898
+[debug] fps=60 frames=60
+[perf] t=22.3s fps=60 x=1990
+[debug] fps=60 frames=60
+[perf] t=23.3s fps=60 x=2081
+[debug] fps=60 frames=60
+[perf] t=24.4s fps=60 x=2173
+[player] jump_start v0=320.0 kind=ground
+[level] checkpoint_light id=2 frames=3 fps=10 dur=0.30s
+[level] checkpoint id=2 x=2200 active=true
+[level] zone_enter name=S6_combat_b
+[debug] fps=60 frames=60
+[player] apex frames=21 height=56.0
+[level] checkpoint_light id=2 frames=3 fps=10 dur=0.30s
+[level] checkpoint_keep state=kept id=2 active_id=2 x=2200
+[player] land vy=420.0 dx=64.5 apex=56.00
+[player] state event=enter state=land
+[perf] t=25.4s fps=60 x=2264
+[debug] fps=60 frames=60
+[perf] t=26.4s fps=60 x=2356
+[debug] fps=60 frames=60
+[perf] t=27.4s fps=60 x=2447
+[debug] fps=60 frames=60
+[perf] t=28.4s fps=60 x=2539
+[debug] fps=60 frames=60
+[level] zone_enter name=S7_combat_c
+[perf] t=29.4s fps=60 x=2630
+[debug] fps=60 frames=60
+[perf] t=30.5s fps=60 x=2722
+[debug] fps=60 frames=60
+[perf] t=31.5s fps=60 x=2813
+[debug] fps=60 frames=60
+[perf] t=32.5s fps=60 x=2905
+[debug] fps=60 frames=60
+[perf] t=33.5s fps=60 x=2996
+[level] zone_enter name=S8_goal
+[debug] fps=60 frames=60
+[perf] t=34.5s fps=60 x=3088
+[debug] fps=60 frames=60
+[level] prop name=goal_gate state=open
+[level] goal_reached x=3150
+[player] control event=locked
+[level] goal_settled respawns=0
+[perf] summary samples=33 fps_min=59 fps_max=60 fps_avg=60.0 wall_avg=60.2 goal=true frames=2108
+[perf] result=PASS fps_min=59 target=56 avg_target=59.5
+[level] zone_exit name=S8_goal
+McpInteractionServer: Stopped

@@ -1,0 +1,65 @@
+{
+  "batch": "2026-12-05-postfix-worktree",
+  "head": "b916febf1ea7802d366bfdccff7d6b962433136a",
+  "head_short": "b916feb",
+  "worktree": "HEAD b916feb + uncommitted tracked/untracked changes; not committed",
+  "tracked_changes": [
+    ".github/workflows/constitution.yml",
+    "docs/GDD.md",
+    "docs/bugs.md",
+    "docs/m3_exit_record.md",
+    "docs/open_items.md",
+    "docs/tools.md",
+    "scripts/components/hurtbox.gd",
+    "scripts/player/player.gd",
+    "tests/gut/test_combat_components.gd",
+    "tests/m3_probe.gd"
+  ],
+  "untracked_changes": [
+    "docs/evidence/m3/",
+    "tools/log_scan_allow.txt",
+    "tools/scan_scene_logs.py"
+  ],
+  "scene": "scenes/tests/art_full_test.tscn",
+  "launch": "windowed via DSH godot_run_project",
+  "godot": "4.7.2.stable.mono",
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "renderer": "OpenGL Compatibility 3.3",
+  "window": "1280x720",
+  "viewport": "320x180",
+  "stretch": "canvas_items/integer",
+  "vsync": 1,
+  "max_fps": 60,
+  "physics_hz": 60,
+  "thresholds": {
+    "min_fps": 56,
+    "min_avg_fps": 59.5
+  },
+  "runs": [
+    {
+      "id": 1,
+      "end_local": "2026-12-05T19:36:48+08:00",
+      "samples": 33,
+      "frames": 2108,
+      "fps_min": 59,
+      "fps_max": 60,
+      "fps_avg": 60,
+      "wall_avg": 60.1,
+      "result": "PASS"
+    },
+    {
+      "id": 2,
+      "end_local": "2026-12-05T19:37:50+08:00",
+      "samples": 33,
+      "frames": 2108,
+      "fps_min": 59,
+      "fps_max": 60,
+      "fps_avg": 60,
+      "wall_avg": 60.2,
+      "result": "PASS"
+    }
+  ],
+  "combined": "66 samples over two runs (62 s between end times)",
+  "plugin_note": "autoload/mcp_interaction_server.gd was upgraded by the DSH plugin during the runs and restored with git checkout afterwards; HEAD unchanged",
+  "boundary": "Post-fix worktree, not a committed HEAD; M3-46 remains open until final commit and rerun or explicit acceptance."
+}

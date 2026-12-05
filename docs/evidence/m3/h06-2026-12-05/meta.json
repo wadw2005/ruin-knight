@@ -1,0 +1,49 @@
+{
+  "batch": "2026-12-05-rebaseline",
+  "head": "b916febf1ea7802d366bfdccff7d6b962433136a",
+  "head_short": "b916feb",
+  "worktree": "M docs/open_items.md (documentation only)",
+  "scene": "scenes/tests/art_full_test.tscn",
+  "launch": "windowed via DSH godot_run_project",
+  "godot": "4.7.2.stable.mono",
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "renderer": "OpenGL Compatibility 3.3",
+  "window": "1280x720",
+  "viewport": "320x180",
+  "stretch": "canvas_items/integer",
+  "vsync": 1,
+  "max_fps": 60,
+  "physics_hz": 60,
+  "thresholds": {
+    "min_fps": 56,
+    "min_avg_fps": 59.5
+  },
+  "runs": [
+    {
+      "id": 1,
+      "end_local": "2026-12-05T19:21:33+08:00",
+      "samples": 33,
+      "frames": 2108,
+      "fps_min": 58,
+      "fps_max": 61,
+      "fps_avg": 59.9,
+      "wall_avg": 60.2,
+      "result": "PASS"
+    },
+    {
+      "id": 2,
+      "start_local": "2026-12-05T19:22:03+08:00",
+      "end_local": "2026-12-05T19:22:40+08:00",
+      "samples": 33,
+      "frames": 2108,
+      "fps_min": 60,
+      "fps_max": 61,
+      "fps_avg": 60,
+      "wall_avg": 60.2,
+      "result": "PASS"
+    }
+  ],
+  "combined": "66 samples over two runs (~67 s between end times)",
+  "old_evidence": "2026-12-05 03:12:54/03:13:37 original logs overwritten by godot.log; not reconstructed",
+  "plugin_note": "autoload/mcp_interaction_server.gd was upgraded by the DSH plugin during the run and restored with git checkout afterwards; HEAD unchanged"
+}

@@ -1,2 +1,5 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+
+# H-06 原始日志按字节归档：SHA256SUMS 覆盖 CRLF/LF 原样，禁止 EOL 归一化。
+docs/evidence/m3/** -text

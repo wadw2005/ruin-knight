@@ -94,6 +94,9 @@ func _reset_arena(enemy_x: float = 8.0) -> void:
 	_mossguard.stats = MossguardStats
 	add_child(_mossguard)
 	_mossguard.global_position = Vector2(enemy_x, 0.0)
+	## M3-29 判定盒偏移 13 px（GDD:238「出锤方向偏移 13 px」）：苔甲卫站在玩家右侧，
+	## 必须朝左（-1）横扫，盒中心才会落在玩家身上；否则 26 px 盒整体右移 26 px 打空。
+	_mossguard._facing = -1
 	await _wait_until(func() -> bool: return _player.is_on_floor() and _player._land_timer <= 0.0, 30)
 
 

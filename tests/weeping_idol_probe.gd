@@ -1,5 +1,5 @@
 extends Node
-## RK-032 泣石像探针（M4 批 2）：12 tag，见 out/exec-m1m2-fix/M4-batch02-dev.md §6。
+## RK-032 泣石像探针（M4 批 2）：13 tag（含 M4-ACT 幂等守卫），见 out/exec-m1m2-fix/M4-batch02-dev.md §6。
 ## 只读状态事实、不写 res://；阈值由 data/enemies/weeping_idol_stats.tres 派生；
 ## 全局 MAXF=5400 帧护栏；fails>0 → exit 1（探针必须自 quit，否则 run_checks 判超时）。
 const E = preload("res://scripts/enemies/weeping_idol_enemy.gd")
@@ -31,6 +31,7 @@ func _ready() -> void:
 	await _c_shadow()
 	await _c_bullet_cap()
 	await _c_no_knockback()
+	await _c_activate_idempotent()
 	print("[probe] summary fails=%d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
@@ -288,3 +289,42 @@ func _c_no_knockback() -> void:
 	var ok: bool = hp_before - hp_after == S.stone_damage and absf(vx) < 0.5
 	_check("WI_no_knockback", ok,
 			"hp=%d→%d frames=%d vx=%.3f" % [hp_before, hp_after, frames, vx])
+
+
+## WI_activate_idempotent（M4-ACT）：已激活后重复 activate_ai() 不得重置状态/清冷却/丢锁定；
+## break 路径仍不可复活。删掉守卫后本 tag 必然失败：重复调用会把 state 打回 dormant 并清 _cooldown_remaining。
+func _c_activate_idempotent() -> void:
+	await _reset(135.0, 18.0)
+	e.activate_ai()
+	await _wait(E.STATE_CHARGE, 30)
+	var state_before: String = e._state
+	var elapsed_before: float = e._state_elapsed
+	var cooldown_before: float = e._cooldown_remaining
+	var aim_before: Vector2 = e._aim_point
+	var facing_before: int = e._facing
+	e.activate_ai()
+	await _step(1)
+	var state_after: String = e._state
+	var elapsed_after: float = e._state_elapsed
+	var cooldown_after: float = e._cooldown_remaining
+	var aim_after: Vector2 = e._aim_point
+	var facing_after: int = e._facing
+	var kept: bool = state_before == E.STATE_CHARGE and state_after == E.STATE_CHARGE \
+			and elapsed_after > elapsed_before and elapsed_after - elapsed_before <= 2.0 * dt \
+			and absf(cooldown_after - cooldown_before) < 0.001 \
+			and aim_after.distance_to(aim_before) < 0.01 and facing_after == facing_before
+	## break 路径：死亡后再调 activate_ai() 不得复活/离开 break。
+	var hp_before: int = e._health.current_hp()
+	e.take_hit(999, "horizontal")
+	await _step(1)
+	var break_state: String = e._state
+	e.activate_ai()
+	await _step(1)
+	var revived: bool = e._state != E.STATE_BREAK or e._health.current_hp() > 0
+	var ok: bool = kept and break_state == E.STATE_BREAK and not revived
+	_check("WI_activate_idempotent", ok,
+			"state=%s→%s elapsed=%.3f→%.3f cooldown=%.2f→%.2f aim=(%.1f,%.1f)→(%.1f,%.1f) facing=%d→%d break=%s hp=%d→%d" % [
+				state_before, state_after, elapsed_before, elapsed_after,
+				cooldown_before, cooldown_after, aim_before.x, aim_before.y,
+				aim_after.x, aim_after.y, facing_before, facing_after,
+				break_state, hp_before, e._health.current_hp()])

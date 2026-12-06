@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/moss_crow_probe.gd" id="1_mcrow"]
+
+[node name="MossCrowProbe" type="Node"]
+script = ExtResource("1_mcrow")

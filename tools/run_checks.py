@@ -93,6 +93,8 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     # M4 批 1（RK-031）：苔甲卫 AI 七状态 + 死亡/受击击退/弹反硬直。
     "scenes/tests/mossguard_ai_probe.tscn",
     "scenes/tests/weeping_idol_probe.tscn",
+    # M4 批 3（RK-033）：苔鸦悬停/前摇/俯冲/拉升/受击六态 + 落点虚影/冷却/幂等守卫。
+    "scenes/tests/moss_crow_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",

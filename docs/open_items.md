@@ -118,6 +118,7 @@
 | C6 | open | M6 | impl-process | 2026-12-01 | M6 计划落地前 | 33 §6.4；ledger §3 U-03 裁定行 | export 落地（U-03 残留义务的落点）；导出包必须排除桥 |
 | G-02 | open | M4/M5 | repair-tech | 2026-12-01 | M4/M5 计划落地前 | 33 §6.4；bugs.md G-02 行 | L2 可玩性（M3 验收不得含）。**2026-12-06 用户裁定**：不并入本课；随 M4 计划落地处理，承接批=RK-035/036 或 M4 出口前。 |
 | RK031-VIS | open | M4（表现，随 RK-035/036） | repair-tech＋impl-docs | 2026-12-06 | 承接批=RK-035/036 L1 成品批或单立表现批 | 2026-12-06 用户裁定（RK-031 视觉缺口方案 A）；docs/m4_entry_record.md §4 | 本批（批 1）只交 AI 行为，视觉不接 AnimatedSprite2D；未接入四项——① 前摇 0.55 s 变色；② 锤头橙色可弹反提示；③ 3f@6+0.05 s 预警帧 hold；④ AnimatedSprite2D 挂点。现状=本批 N/A；deadline=承接批（RK-035/036 L1 成品批或单立表现批）。 |
+| M4-UID | open | M4 | repair-tech | 2026-12-06 | M4 批 2 开发文档前 | Captain 2026-12-06 证实（CI run #17 golden 步假红根因）；docs/bugs.md BUG-038（.uid↔.gd 配对口径） | 根因：批 1 新增 tests/mossguard_ai_probe.gd 未随包 .gd.uid，CI「godot --headless --path . --import」生成未跟踪 .uid，compare_golden 判 stale 并 exit 2。已修复：补 tests/mossguard_ai_probe.gd.uid 入库，不据此改 golden/ci 基线（见 git log fix(rk031)）。防复发：tools/run_checks.py 增「tracked *.gd ↔ *.gd.uid 配对」静态断言，参照 docs/bugs.md BUG-038 口径；tools/ 下 5 个 .gd 无 .uid 属既有状况，实施时须说明。本行不改判据、不动基线。 |
 | G-05 | open | M5 | repair-tech | 2026-12-01 | M5 计划落地前 | 33 §6.4；bugs.md G-05 行 | 音频（M3 验收不得含音效） |
 | D-11 | open | 批 3（提案） | repair-tech | 2026-12-01 | M3 后（监管窗口定；P2 不阻塞 M3） | 33 §6.4、§9.1 批 3 行 | check_doc_consistency 进 CI 的提案 |
 | V-09 | wontfix | 批 3（登记） | 验证轨 | 2026-12-01 | 批 3 出口前 | 33 §5.6 V-09 行、§6.5 V-09 行；tools.md §2.4（批 3 落地） | addons//tests/gut 豁免过宽（medium-low）；第三方 vendored，保持并登记，不做改判 |

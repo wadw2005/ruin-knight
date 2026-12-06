@@ -249,15 +249,10 @@ func stagger(duration: float) -> void:
 
 
 ## 招式阶段纯函数（M3 批 6，与 player.is_active_window 同层）：0=前摇 1=active 2=后摇 3=结束；
-## 边界下沿含、上沿不含。M4 AI 用同一函数驱动三阶段，不重写时间判定。
+## 边界下沿含、上沿不含。M4 批 2 起实现在 scripts/shared/combat_consts.gd，这里保留一行转发，
+## 既有调用点与 GUT 边界断言不变。
 static func attack_phase(elapsed: float, windup_s: float, active_s: float, recover_s: float) -> int:
-	if elapsed < windup_s:
-		return 0
-	if elapsed < windup_s + active_s:
-		return 1
-	if elapsed < windup_s + active_s + recover_s:
-		return 2
-	return 3
+	return CombatConsts.attack_phase(elapsed, windup_s, active_s, recover_s)
 
 
 ## 生成一个被动攻击框（monitoring=false / monitorable=true），立刻 active 并登记回收。

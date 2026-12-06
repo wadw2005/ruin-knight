@@ -15,3 +15,16 @@ const KIND_HORIZONTAL: String = "horizontal"
 ## 单独抽成静态函数，供 GUT 测帧边界（0.15s = 9 帧：第 8/9 帧弹反、第 10 帧格挡）。
 static func parry_window_active(elapsed: float, window: float) -> bool:
 	return elapsed <= window
+
+
+## 招式阶段纯函数（M4 批 2 从苔甲卫抽到共享层）：0=前摇 1=active 2=后摇 3=结束；
+## 边界下沿含、上沿不含。敌人三阶段时间判定共用同一函数，不各自重写。
+static func attack_phase(elapsed: float, windup_s: float, active_s: float, recover_s: float) -> int:
+	if elapsed < windup_s:
+		return 0
+	if elapsed < windup_s + active_s:
+		return 1
+	if elapsed < windup_s + active_s + recover_s:
+		return 2
+	return 3
+

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weeping_idol_stats.gd" id="1_widol"]
+
+[resource]
+script = ExtResource("1_widol")
+max_hp = 25
+hurtbox_size = Vector2i(14, 18)
+hurtbox_offset = Vector2i(0, -9)
+body_size = Vector2i(14, 18)
+detect_range = Vector2i(140, 48)
+charge_s = 0.7
+fire_s = 0.1
+recover_s = 0.35
+cooldown_s = 1.6
+shatter_s = 0.8
+hurt_stun = 0.12
+stone_damage = 12
+stone_kind = "projectile"
+stone_size = Vector2i(6, 6)
+stone_speed = 150.0
+stone_flight_s = 0.9
+stone_arc_height = 24.0
+stone_max = 2

@@ -13,12 +13,15 @@ const DOC_BACKLOG: String = "res://docs/backlog.md"
 const PLAYER_TUNING: String = "res://data/player_tuning.tres"
 const ANIM_TABLE: String = "res://data/anim_table.tres"
 const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
+const WEEPING_IDOL_STATS: String = "res://data/enemies/weeping_idol_stats.tres"
 const GOLDEN_JSON: String = "res://tests/golden/scene_metrics.json"
 const GUT_RUNNER: String = "res://tests/gut_runner.gd"
 ## 字段清单唯一来源：断言文案用 FIELDS.size()，不在测试里复制字段数
 const PlayerTuningScript = preload("res://scripts/resources/player_tuning.gd")
 ## 敌人桩字段清单唯一来源（M3 批 2 交付）：断言文案用 FIELDS.size()，不在测试里复制字段数
 const MossguardStatsScript = preload("res://scripts/resources/mossguard_stats.gd")
+## 泣石像字段清单唯一来源（M4 批 2 交付）：FIELDS=18，断言文案同样用 FIELDS.size()
+const WeepingIdolStatsScript = preload("res://scripts/resources/weeping_idol_stats.gd")
 
 ## 在 tracked 文档里找含 marker 的表格行（begins_with("| ")）。
 func _table_row_line(doc_path: String, marker: String) -> String:
@@ -140,6 +143,43 @@ func test_mossguard_kind_whitelist_and_zero_offset() -> void:
 	var stats: MossguardStatsScript = MossguardStatsScript.new()
 	stats.sweep_kind = "horizonal"
 	assert_true(stats.missing_fields().has("sweep_kind"), "拼写错误 horizonal 被判缺")
+	stats.hurtbox_offset = Vector2i.ZERO
+	assert_false(stats.missing_fields().has("hurtbox_offset"), "合法 (0,0) 偏移不被判缺")
+
+
+## ①M4 批 2：泣石像数据表 18 字段全部来自 data/enemies/weeping_idol_stats.tres。
+func test_weeping_idol_stats_values_follow_data() -> void:
+	assert_true(ResourceLoader.exists(WEEPING_IDOL_STATS), "weeping_idol_stats.tres 已交付")
+	var stats = load(WEEPING_IDOL_STATS)
+	assert_not_null(stats, "weeping_idol_stats 可加载")
+	assert_eq(WeepingIdolStatsScript.FIELDS.size(), 18, "FIELDS 数量 = 18（数据 6 + kind 1 + 时序 6 + 几何 5）")
+	assert_eq(stats.max_hp, 25, "max_hp 数据值 25")
+	assert_eq(stats.hurtbox_size, Vector2i(14, 18), "hurtbox_size = 14×18（GDD §4.2）")
+	assert_eq(stats.hurtbox_offset, Vector2i(0, -9), "hurtbox_offset = (0,-9)")
+	assert_eq(stats.body_size, Vector2i(14, 18), "body_size = 14×18")
+	assert_eq(stats.detect_range, Vector2i(140, 48), "detect_range = 140×48")
+	assert_almost_eq(stats.charge_s, 0.70, 0.0001, "charge_s 数据值 0.70 s")
+	assert_almost_eq(stats.fire_s, 0.10, 0.0001, "fire_s 数据值 0.10 s")
+	assert_almost_eq(stats.recover_s, 0.35, 0.0001, "recover_s 数据值 0.35 s")
+	assert_almost_eq(stats.cooldown_s, 1.60, 0.0001, "cooldown_s 数据值 1.60 s")
+	assert_almost_eq(stats.shatter_s, 0.80, 0.0001, "shatter_s 数据值 0.80 s")
+	assert_almost_eq(stats.hurt_stun, 0.12, 0.0001, "hurt_stun 数据值 0.12 s")
+	assert_eq(stats.stone_damage, 12, "stone_damage 数据值 12")
+	assert_eq(stats.stone_kind, "projectile", "stone_kind = projectile（不可格挡/不可弹反）")
+	assert_eq(stats.stone_size, Vector2i(6, 6), "stone_size = 6×6")
+	assert_almost_eq(stats.stone_speed, 150.0, 0.0001, "stone_speed 数据值 150 px/s")
+	assert_almost_eq(stats.stone_flight_s, 0.90, 0.0001, "stone_flight_s 数据值 0.90 s")
+	assert_almost_eq(stats.stone_arc_height, 24.0, 0.0001, "stone_arc_height 数据值 24 px")
+	assert_eq(stats.stone_max, 2, "stone_max 数据值 2")
+	assert_eq(stats.missing_fields().size(), 0, "18 字段全齐")
+
+
+## ①M4 批 2：泣石像 kind 白名单与零偏移语义（与苔甲卫同一判据）。
+func test_weeping_idol_kind_whitelist_and_zero_offset() -> void:
+	var stats: WeepingIdolStatsScript = WeepingIdolStatsScript.new()
+	stats.stone_kind = "projectle"
+	assert_true(stats.missing_fields().has("stone_kind"), "拼写错误 projectle 被判缺")
+	stats.stone_kind = "projectile"
 	stats.hurtbox_offset = Vector2i.ZERO
 	assert_false(stats.missing_fields().has("hurtbox_offset"), "合法 (0,0) 偏移不被判缺")
 

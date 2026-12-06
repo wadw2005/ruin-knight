@@ -4,7 +4,7 @@ extends CharacterBody2D
 ## 飞行单位：GDD §2.6:136「碰撞盒=无（飞行单位）」，因此不建 Body 碰撞盒，位移直接写 global_position；
 ## 撞墙/落点边界由关卡摆放约束（批 3 开发文档 §11 B3/B8）。
 ## 节点原点 = 受击盒中心（GDD:136 锚点=中心）；关卡把苔鸦摆在「地面投影 + hover_height」高度，
-## _ground_y 在 activate_ai() 时按 global_position.y + hover_height 缓存（单层地面，见 B3）。
+## _ground_y 在 activate_ai() 时向下 raycast（层 1）取地面顶；无命中回退 _ready 缓存（单层，见 B3）。
 ## AI 默认关（ai_enabled=false）：探针/GUT 走「new()+stats+直接调用」确定性契约，自启会开始盘旋俯冲
 ## 污染既有探针；关卡/探针显式 activate_ai()。AI 关时不盘旋、不察觉、不位移。
 ## 死亡单入口（M3-17）：HealthComponent.died → _on_died；dead 只禁受击框并停 AI，不销毁节点。
@@ -15,6 +15,8 @@ const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
 const HitboxRes = preload("res://scripts/components/hitbox.gd")
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 const MossCrowBodyFrames = preload("res://data/sprite_frames/moss_crow_body_frames.tres")
+## 向下 raycast 的工程探测上限（px）：不是 gameplay 数值，只为覆盖 L1 落差距；无命中不覆盖旧缓存。
+const GROUND_PROBE_DISTANCE: float = 512.0
 
 const STATE_HOVER: String = "hover"
 const STATE_TELEGRAPH: String = "telegraph"
@@ -225,7 +227,7 @@ func activate_ai() -> void:
 	if ai_enabled:
 		return
 	ai_enabled = true
-	_cache_ground()
+	_probe_ground()
 	## 悬停相位从激活时刻起算（AI 关期间 _state_elapsed 仍在走，不重置会让首拍相位随机）。
 	_state_elapsed = 0.0
 	_enter_state(STATE_HOVER)
@@ -239,6 +241,21 @@ func get_dive_landing_point() -> Vector2:
 
 func _cache_ground() -> void:
 	_ground_y = global_position.y + float(stats.hover_height)
+	_ground_ready = true
+
+
+## 激活/复位时向下探测层 1（world）地面：命中点 y 作地面顶；无命中保留 _ready 缓存值。
+## 只在激活/复位时调用，不进入每帧 _physics_process，避免每帧 raycast。
+func _probe_ground() -> void:
+	var from: Vector2 = global_position
+	var to: Vector2 = from + Vector2(0.0, GROUND_PROBE_DISTANCE)
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(from, to, 1)
+	query.collide_with_areas = false
+	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var hit_position: Vector2 = hit["position"]
+	_ground_y = hit_position.y
 	_ground_ready = true
 
 
@@ -425,7 +442,7 @@ func reset_full() -> void:
 	_climb_start_y = 0.0
 	if _hurtbox != null:
 		_hurtbox.set_disabled(false)
-	_cache_ground()
+	_probe_ground()
 	_enter_state(STATE_HOVER)
 	_update_visual(0.0)
 	print("[moss_crow] ai event=reset")

@@ -215,7 +215,8 @@ func _update_visual(_delta: float) -> void:
 		STATE_ACTIVE:
 			body_anim = "sweep"
 		STATE_RECOVER:
-			body_anim = "sweep"
+			## 收招卸力姿：stagger 1 帧（weapon 0 橙），hold 到后摇结束；不再复用 sweep 第 2 帧（11 橙/帧）。
+			body_anim = "stagger"
 		STATE_STAGGER:
 			body_anim = "stagger"
 		STATE_DEAD:

@@ -104,6 +104,8 @@ var _hurt_timer: float = 0.0
 var _flash_timer: float = 0.0
 ## 死亡终态（M3 批 4，P2=A）：只交 dead 不接重生；true 后停输入、不可迁出
 var _dead: bool = false
+## 死亡淡出已推进时长（s）：入 dead 清零，仅表现层；时长来自 tuning.death_fade_duration。
+var _death_fade_elapsed: float = 0.0
 
 
 ## ── 13 态迁移表（M3 批 4，GDD §3.2）──────────────────────────────
@@ -338,6 +340,8 @@ func _physics_locked(delta: float, grounded: bool) -> void:
 	_sync_animation()
 	## 通关锁定期间仍推进无敌闪烁，避免无敌尾巴永久停在半透明/隐身
 	_update_flash(delta)
+	if _dead:
+		_update_death_fade(delta)
 
 
 ## 动画选择（RK-022 最小接线）：空中按升降分两帧，地面按速度分 idle/run。
@@ -419,6 +423,17 @@ func _update_flash(delta: float) -> void:
 			_body_sprite.visible = not _body_sprite.visible
 	elif not _body_sprite.visible:
 		_body_sprite.visible = true
+
+
+## 死亡淡出（RK-034-VIS）：0.50 s 倒地（death 4f@8）后线性 alpha 1→0，1.20 s 重生时复位。
+## 时长/起点只来自 tuning，不在脚本写死；只改 body.modulate，不碰判定/状态/重生时点。
+func _update_death_fade(delta: float) -> void:
+	if _body_sprite == null or tuning == null:
+		return
+	_death_fade_elapsed += delta
+	var fade_start: float = maxf(tuning.respawn_delay - tuning.death_fade_duration, 0.0)
+	var progress: float = clampf((_death_fade_elapsed - fade_start) / maxf(tuning.death_fade_duration, 0.001), 0.0, 1.0)
+	_body_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0 - progress)
 
 
 ## 播放指定状态；身体与武器层同帧序（style-bible §6.7），朝向用 flip_h（§1.22）。
@@ -631,6 +646,7 @@ func reset_motion_state() -> void:
 	if _body_sprite != null:
 		_body_sprite.visible = true
 		_body_sprite.speed_scale = 1.0
+		_body_sprite.modulate = Color.WHITE
 	if _weapon_sprite != null:
 		_weapon_sprite.speed_scale = 1.0
 		_weapon_sprite.visible = true
@@ -997,6 +1013,8 @@ func _enter_dead() -> void:
 	_flash_timer = 0.0
 	if _body_sprite != null:
 		_body_sprite.visible = true
+		_body_sprite.modulate = Color.WHITE
+	_death_fade_elapsed = 0.0
 	if _weapon_sprite != null:
 		_weapon_sprite.visible = false
 	_enter_state("dead")
@@ -1030,6 +1048,9 @@ func resurrect(at: Vector2) -> void:
 		return
 	global_position = at
 	_dead = false
+	_death_fade_elapsed = 0.0
+	if _body_sprite != null:
+		_body_sprite.modulate = Color.WHITE
 	if _health != null:
 		_health.revive_full(tuning.respawn_invuln if tuning != null else 0.0)
 	if _hurtbox != null:

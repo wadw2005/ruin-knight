@@ -18,7 +18,7 @@ const FIELDS: Array[String] = [
 	"max_hp", "hurt_invuln", "hurt_stun", "block_damage_mult", "block_hitstun",
 	"block_knockback", "parry_window", "parry_recover", "parry_stagger", "land_duration",
 	"hurtbox_size", "hurtbox_offset",
-	"respawn_delay", "respawn_invuln",
+	"respawn_delay", "respawn_invuln", "death_fade_duration",
 ]
 
 @export_group("水平移动")
@@ -118,10 +118,13 @@ const FIELDS: Array[String] = [
 ## 重生后的无敌时间（s）：GDD:535「无敌 1.00 s」
 ## @required
 @export var respawn_invuln: float = 0.0
+## 死亡倒地后的淡出时长（s）：GDD:533 总演出 1.20 s − GDD:652 death 4f@8=0.50 s = 0.70
+## @required
+@export var death_fade_duration: float = 0.0
 
 
 ## 缺失或不合法的字段名（空数组 = 数据完整）。
-## 这 28 个字段（含 12 个战斗/受击字段与 2 个重生字段）在玩法上都不允许为 0：速度为 0 走不动，时间为 0 会除零。
+## 这 29 个字段（含 12 个战斗/受击字段、2 个重生字段与 1 个死亡演出字段）在玩法上都不允许为 0：速度为 0 走不动，时间为 0 会除零。
 ## hurtbox_offset 例外：偏移 (0,0) 合法，键是否存在交给 check_data_contract 判据 B。
 func missing_fields() -> PackedStringArray:
 	var missing: PackedStringArray = PackedStringArray()

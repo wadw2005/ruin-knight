@@ -32,3 +32,4 @@ hurtbox_size = Vector2(10, 16)
 hurtbox_offset = Vector2(0, -8)
 respawn_delay = 1.2
 respawn_invuln = 1.0
+death_fade_duration = 0.7

@@ -110,6 +110,11 @@
 > 2026-12-06 追加 BUG-152（F1 转正，苔甲卫 windup 末段 1–2 段受击吞招=保持霸体只补口径，非行为缺陷），转自:F1
 > 2026-12-06 追加 BUG-153（F2 转正，_update_facing 死区 0.5 文档化补口径），转自:F2
 > 2026-12-06 追加 BUG-154（M4-UID 转正，tracked .gd 与 .gd.uid 配对防复发断言落地 run_checks），转自:M4-UID
+> 2026-12-06 追加 BUG-155（M4-ACT 转正，weeping_idol_enemy.gd activate_ai() 幂等守卫；weeping_idol_probe WI_activate_idempotent + moss_crow_probe MC_activate_idempotent 复验），转自:M4-ACT
+> 2026-12-06 追加 BUG-156（RK033-F1 转正，俯冲判定盒 STATE_STAGGER 入态未回收 + MC_stagger 假绿，已修 _clear_dive_hitbox() + dive_frames/hb_before/hb_cleared 三断言），转自:RK033-F1
+> 2026-12-06 追加 BUG-157（RK033-F2 转正，探针 12 tag vs dev 文档 11，实现 12 tag 为准），转自:RK033-F2
+> 2026-12-06 追加 BUG-158（RK033-F3 转正，MC_death 断言 hp==0 口径正确、文档 is_valid()==false 有误），转自:RK033-F3
+> 2026-12-06 追加 BUG-159（RK033-F4 转正，批 3 体积 899>600 overage 报备 + C1/C2/C3 拆分提交），转自:RK033-F4
 
 ### 2.3 初版编号对照（2026-11-28 对账）
 

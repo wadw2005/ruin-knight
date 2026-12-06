@@ -49,8 +49,21 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
     ("appendix_a", "check_appendix_a.py", ("--quiet",), False),
     ("art_metrics", "check_art_metrics.py", ("--quiet",), False),
     # V-07/V-12（MF-06）：场景覆盖完整性——目录枚举断言，未 tracked 的新场景同样受检。
+    # M4-UID 防复发：这一行还合并了 uid_sidecar_report()（tracked *.gd ↔ *.gd.uid 配对），
+    # 见 main() 里的说明——不新增第 10 项，「9 项」口径不变。
     ("coverage", "check_coverage.py", (), False),
 )
+
+# M4-UID 防复发（docs/open_items.md 的 M4-UID 项）：批 1 的 CI 假红根因是 Godot --import
+# 给新脚本生成了未跟踪的 *.gd.uid 边车，compare_golden 把未提交的边车算成采集点之后的
+# 脏改动（[stale] exit 2），本地却全绿。这里在提交前按 git 跟踪集合做配对断言。
+# 口径：
+#   * 只认 git ls-files（索引里的文件），未跟踪文件不参与——刚被 --import 生出来、还没
+#     git add 的边车不会立刻报红；一旦 *.gd 进了索引而边车漏加，这里立刻红。
+#   * 受管目录只到 scripts/ 与 tests/：tools/ 下 5 个 *.gd 只经 godot --script 运行，
+#     Godot 不为其落 uid（2026-12-06 实测 5/5 无 uid），要求配对就是误报。
+UID_REQUIRED_PREFIXES: tuple[str, ...] = ("scripts/", "tests/")
+UID_SIDECAR_SUFFIX = ".gd.uid"
 
 UNVERIFIED_PREFIX = "未验证"
 
@@ -79,6 +92,7 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     "scenes/tests/m3_probe.tscn",
     # M4 批 1（RK-031）：苔甲卫 AI 七状态 + 死亡/受击击退/弹反硬直。
     "scenes/tests/mossguard_ai_probe.tscn",
+    "scenes/tests/weeping_idol_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",
@@ -229,6 +243,76 @@ def run_runtime_probes(require_godot: bool = False) -> tuple[str, int, str]:
             "这是环境限制不是探针失败；沙箱内请用 godot_* 工具跑同一批场景\n" + detail
         )
     return "PASS", 0, f"PASS: runtime_probes {total} 个场景全部通过"
+
+
+def uid_sidecar_report(root: Path = ROOT) -> tuple[str, int, str]:
+    """tracked *.gd ↔ *.gd.uid 配对断言（M4-UID 防复发），返回 (状态, 退出码, 输出)。
+
+    以 git 索引为准做双向核对：受管目录下每个 tracked *.gd 必须有同名且已 tracked 的
+    *.gd.uid；反向不允许孤儿 *.gd.uid。失败信息逐条给出缺失/孤儿的具体路径。
+    git 不可用、索引为空 → ENV（fail-closed，不当 PASS）。
+    """
+    git_args = ["git", "-C", str(root), "ls-files", "-z", "--", "*.gd", "*.gd.uid"]
+    try:
+        proc = subprocess.run(
+            git_args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return "ENV", EXIT_ARGS, f"[run_checks] uid 边车配对无法判定：git 不可用（{exc}）"
+    if proc.returncode != 0:
+        detail = (proc.stderr or "").strip().splitlines()
+        return (
+            "ENV",
+            EXIT_ARGS,
+            f"[run_checks] uid 边车配对无法判定：git ls-files exit={proc.returncode}"
+            + (f"（{detail[0]}）" if detail else ""),
+        )
+
+    paths = [line for line in proc.stdout.split("\0") if line]
+    tracked = set(paths)
+    gds = sorted(p for p in paths if p.endswith(".gd") and p.startswith(UID_REQUIRED_PREFIXES))
+    sidecars = set(p for p in paths if p.endswith(UID_SIDECAR_SUFFIX))
+    if not gds:
+        return (
+            "ENV",
+            EXIT_ARGS,
+            "[run_checks] uid 边车配对无法判定：受管目录下 0 个 tracked *.gd（空集不算通过）",
+        )
+
+    # 边车名 = 脚本名 + ".uid"（脚本本身已带 .gd，所以是 a.gd → a.gd.uid）。
+    missing = [p for p in gds if p + ".uid" not in sidecars]
+    orphans = sorted(
+        p
+        for p in sidecars
+        if p.startswith(UID_REQUIRED_PREFIXES) and p[: -len(".uid")] not in tracked
+    )
+    if missing or orphans:
+        lines = [
+            "[run_checks] uid 边车配对 FAIL（M4-UID：--import 生成的 *.gd.uid 漏提交，"
+            "compare_golden 会在 CI 报 [stale] exit 2）",
+        ]
+        for path in missing:
+            lines.append(f"       [FAIL] 缺边车：{path}.uid（Godot --import 生成后 git add）")
+        for path in orphans:
+            lines.append(f"       [FAIL] 孤儿边车：{path}（同名 .gd 不在索引里：补 .gd 或删边车）")
+        lines.append(
+            f"       合计 {len(missing)} 个 tracked *.gd 缺边车 / {len(orphans)} 个孤儿边车；"
+            f"本次检查 {len(gds)} 个 tracked *.gd（受管目录 scripts/ + tests/）"
+        )
+        return "FAIL", EXIT_FAIL, "\n".join(lines)
+
+    return (
+        "PASS",
+        EXIT_OK,
+        f"[run_checks] uid 边车配对 PASS：{len(gds)} 个 tracked *.gd 均有同名 .gd.uid"
+        f"（sidecar；受管目录 scripts/ + tests/，以 git ls-files 为准）",
+    )
 
 
 def run_self_test() -> int:
@@ -432,8 +516,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     rows: list[tuple[str, str, int]] = []
     unverified: list[str] = []
+    # M4-UID 防复发：配对断言与 coverage 同属「清单/目录枚举」类判据，合并进第 9 项同一行，
+    # 不新增第 10 项——docs/bugs.md「CHECKS 项数上限 10」与 docs/tools.md「9 项」口径不变。
+    uid_status, uid_code, uid_output = uid_sidecar_report()
+    if uid_status == "FAIL" and args.quiet:
+        # --quiet 只打汇总表，缺失路径必须无条件可见。
+        print(uid_output, file=sys.stderr)
     for name, script, check_args, allow_missing in CHECKS:
         status, code, output = run_check(name, script, check_args, allow_missing)
+        if name == "coverage":
+            if uid_status == "FAIL":
+                status, code = "FAIL", uid_code
+            elif uid_status == "ENV" and status != "FAIL":
+                status, code = "ENV", uid_code
+            output = "\n".join(part for part in (output, uid_output) if part)
         rows.append((name, status, code))
         unverified.extend(unverified_lines(output))
         if not args.quiet:

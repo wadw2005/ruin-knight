@@ -566,3 +566,31 @@ func test_attack_hitbox_offset_follows_facing() -> void:
 	var off: Vector2i = step.hitbox_offset
 	assert_eq(PlayerScript.hitbox_offset_for(off, false), Vector2(off), "朝右偏移原样")
 	assert_eq(PlayerScript.hitbox_offset_for(off, true), Vector2(-off.x, off.y), "朝左 x 镜像、y 不变")
+
+
+## M4 批 4：revive_full 满血复活 + 无敌计时精确；死亡后 heal 仍拒绝（M3-15 语义不破）。
+func test_health_revive_full_restores_and_applies_invuln() -> void:
+	var health: HealthComponent = HealthComponent.new()
+	health.stats = load(PLAYER_TUNING)
+	add_child_autofree(health)
+	assert_eq(health.apply_damage(1000), 100, "先打死（满血 100）")
+	assert_eq(health.current_hp(), 0, "死亡 hp=0")
+	health.revive_full(0.0)
+	assert_eq(health.current_hp(), 100, "revive_full 回满血")
+	health.heal(10)
+	assert_eq(health.current_hp(), 100, "满血 heal 不多加")
+	assert_eq(health.apply_damage(18), 18, "无 invuln 时复活后立即吃伤害")
+	health.revive_full(1.0)
+	assert_true(health.is_invulnerable(), "复活带 1.0 s 无敌")
+	assert_eq(health.current_hp(), 100, "revive_full 再次回满")
+	assert_eq(health.apply_damage(18), 0, "无敌期拒绝扣血")
+	health._physics_process(0.99)
+	assert_true(health.is_invulnerable(), "0.99 s 仍在窗内")
+	health._physics_process(0.02)
+	assert_false(health.is_invulnerable(), "1.01 s 出窗")
+	var invalid: HealthComponent = HealthComponent.new()
+	invalid.stats = Resource.new()
+	add_child_autofree(invalid)
+	invalid.revive_full(1.0)
+	assert_eq(invalid.current_hp(), 0, "无效组件 revive_full 不生效")
+

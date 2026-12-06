@@ -95,6 +95,8 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     "scenes/tests/weeping_idol_probe.tscn",
     # M4 批 3（RK-033）：苔鸦悬停/前摇/俯冲/拉升/受击六态 + 落点虚影/冷却/幂等守卫。
     "scenes/tests/moss_crow_probe.tscn",
+    # M4 批 4（RK-034）：检查点/回血泉/死亡重生（玩家 died 信号 → 延时复活 + 敌人复位）。
+    "scenes/tests/respawn_flow_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",

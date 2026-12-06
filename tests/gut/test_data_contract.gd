@@ -66,6 +66,8 @@ const MossguardStatsScript = preload("res://scripts/resources/mossguard_stats.gd
 const WeepingIdolStatsScript = preload("res://scripts/resources/weeping_idol_stats.gd")
 ## 苔鸦字段清单唯一来源（M4 批 3 交付）：FIELDS=20
 const MossCrowStatsScript = preload("res://scripts/resources/moss_crow_stats.gd")
+## 回血泉道具契约（M4 批 4）：heal 行为进白名单，used_modulate 由 .tres 提供。
+const PropDefScript = preload("res://scripts/resources/prop_def.gd")
 
 ## 在 tracked 文档里找含 marker 的表格行（begins_with("| ")）。
 func _table_row_line(doc_path: String, marker: String) -> String:
@@ -167,7 +169,7 @@ func test_parry_window_contract_declared() -> void:
 func test_player_combat_values_follow_data() -> void:
 	var tuning = load(PLAYER_TUNING)
 	assert_not_null(tuning, "player_tuning 可加载")
-	assert_eq(PlayerTuningScript.FIELDS.size(), 26, "FIELDS 数量 = 26（14 移动 + 12 战斗/受击）")
+	assert_eq(PlayerTuningScript.FIELDS.size(), 28, "FIELDS 数量 = 28（14 移动 + 12 战斗/受击 + 2 重生）")
 	assert_eq(tuning.max_hp, 100, "max_hp 数据值 100")
 	assert_almost_eq(tuning.hurt_invuln, 0.90, 0.0001, "hurt_invuln 数据值 0.90 s")
 	assert_almost_eq(tuning.hurt_stun, 0.22, 0.0001, "hurt_stun 数据值 0.22 s")
@@ -180,6 +182,8 @@ func test_player_combat_values_follow_data() -> void:
 	assert_almost_eq(tuning.land_duration, 0.08, 0.0001, "land_duration 数据值 0.08 s")
 	assert_eq(tuning.hurtbox_size, Vector2(10, 16), "hurtbox_size = 10×16（GDD §2.6）")
 	assert_eq(tuning.hurtbox_offset, Vector2(0, -8), "hurtbox_offset = (0,-8)（GDD §2.6）")
+	assert_almost_eq(tuning.respawn_delay, 1.2, 0.0001, "respawn_delay 数据值 1.2 s（M4 批 4）")
+	assert_almost_eq(tuning.respawn_invuln, 1.0, 0.0001, "respawn_invuln 数据值 1.0 s（M4 批 4）")
 
 
 ## ①kind 白名单与 (0,0) 偏移：拼写错误必须判缺，合法零偏移不得误判。
@@ -226,6 +230,21 @@ func test_weeping_idol_kind_whitelist_and_zero_offset() -> void:
 	stats.stone_kind = "projectile"
 	stats.hurtbox_offset = Vector2i.ZERO
 	assert_false(stats.missing_fields().has("hurtbox_offset"), "合法 (0,0) 偏移不被判缺")
+
+
+## ①M4 批 4：回血泉道具契约（behavior 白名单 + used_modulate 数据化）。
+func test_heal_spring_prop_contract() -> void:
+	assert_true(PropDefScript.BEHAVIORS.has("heal"), "prop_def BEHAVIORS 含 heal（M4 批 4 新增）")
+	var def: PropDefScript = PropDefScript.new()
+	def.behavior = "heal"
+	assert_true(def.is_known_behavior(), "is_known_behavior() 认 heal")
+	var prop = load("res://data/props/heal_fountain.tres")
+	assert_not_null(prop, "heal_fountain.tres 可加载")
+	assert_eq(prop.behavior, "heal", "behavior=heal")
+	assert_eq(prop.used_modulate, Color(0.42, 0.42, 0.5, 1.0), "used_modulate 落数据（约 45% 亮度）")
+	assert_eq(prop.missing_fields().size(), 0, "heal 分支缺字段为空")
+	prop.used_modulate = Color(0, 0, 0, 0)
+	assert_true(prop.missing_fields().has("used_modulate"), "used_modulate 全透明被判缺（heal 必填）")
 
 
 ## ③anim_table 结构有效：条目数下限（当前 57）+ 全量坏条目扫描（state 空/frames<1/fps<=0）。

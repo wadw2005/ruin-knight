@@ -2,6 +2,47 @@ extends GutTest
 ## 批 5 GUT 数据契约断言（t72，33 §7.9②）：
 ## ①A1 敌人桩数值单一真源声明（data/enemies/mossguard_stats.tres，M3 交付前为合同级断言）
 ## ②玩家 tuning 关键值来自 data/player_tuning.tres（missing_fields + 值断言 + 弹反窗口合同声明）
+## ①M4 批 3：苔鸦数据表 20 字段全部来自 data/enemies/moss_crow_stats.tres。
+func test_moss_crow_stats_values_follow_data() -> void:
+	assert_true(ResourceLoader.exists(MOSS_CROW_STATS), "moss_crow_stats.tres 已交付")
+	var stats = load(MOSS_CROW_STATS)
+	assert_not_null(stats, "moss_crow_stats 可加载")
+	assert_eq(MossCrowStatsScript.FIELDS.size(), 20, "FIELDS 数量 = 20（数据 9 + kind 1 + 时序 6 + 几何 4）")
+	assert_eq(stats.max_hp, 20, "max_hp 数据值 20（GDD:565）")
+	assert_eq(stats.hurtbox_size, Vector2i(12, 10), "hurtbox_size = 12×10（GDD §2.6）")
+	assert_eq(stats.hurtbox_offset, Vector2i(0, 0), "hurtbox_offset = (0,0)（锚点=中心）")
+	assert_eq(stats.hover_height, 48, "hover_height 数据值 48 px")
+	assert_eq(stats.hover_amplitude, 8, "hover_amplitude 数据值 8 px")
+	assert_almost_eq(stats.hover_s, 1.60, 0.0001, "hover_s 数据值 1.60 s")
+	assert_eq(stats.detect_range, Vector2i(120, 64), "detect_range = 120×64（y=64 为工程取值，无 GDD 依据）")
+	assert_almost_eq(stats.telegraph_s, 0.40, 0.0001, "telegraph_s 数据值 0.40 s")
+	assert_eq(stats.telegraph_sink, 4, "telegraph_sink 数据值 4 px")
+	assert_almost_eq(stats.dive_speed, 180.0, 0.0001, "dive_speed 数据值 180 px/s")
+	assert_eq(stats.dive_angle_deg, 45, "dive_angle_deg 数据值 45°")
+	assert_almost_eq(stats.dive_s, 0.35, 0.0001, "dive_s 数据值 0.35 s")
+	assert_eq(stats.dive_damage, 10, "dive_damage 数据值 10")
+	assert_eq(stats.dive_kind, "vertical", "dive_kind = vertical（不可格挡/不可弹反）")
+	assert_eq(stats.dive_hitbox_size, Vector2i(12, 10), "dive_hitbox_size = 12×10")
+	assert_eq(stats.dive_max_distance, 96, "dive_max_distance 数据值 96 px")
+	assert_almost_eq(stats.climb_s, 0.50, 0.0001, "climb_s 数据值 0.50 s")
+	assert_almost_eq(stats.cooldown_s, 2.00, 0.0001, "cooldown_s 数据值 2.00 s")
+	assert_almost_eq(stats.hurt_stun, 0.15, 0.0001, "hurt_stun 数据值 0.15 s")
+	assert_eq(stats.stagger_sink, 6, "stagger_sink 数据值 6 px")
+	assert_eq(stats.missing_fields().size(), 0, "20 字段全齐")
+
+
+## ①M4 批 3：苔鸦 kind 白名单与零偏移语义（与另两敌同一判据）。
+func test_moss_crow_kind_whitelist_and_zero_offset() -> void:
+	var stats: MossCrowStatsScript = MossCrowStatsScript.new()
+	stats.dive_kind = "verticall"
+	assert_true(stats.missing_fields().has("dive_kind"), "拼写错误 verticall 被判缺")
+	stats.dive_kind = "vertical"
+	stats.hurtbox_offset = Vector2i.ZERO
+	assert_false(stats.missing_fields().has("hurtbox_offset"), "合法 (0,0) 偏移不被判缺")
+	stats.hurtbox_size = Vector2i.ZERO
+	assert_true(stats.missing_fields().has("hurtbox_size"), "零尺寸受击框仍被判缺")
+
+
 ## ③anim_table 结构有效（条目数下限 + 全量坏条目扫描）
 ## ④golden 基线元数据（captured_commit/captured_at/scenes=19/art_full）
 ## ⑤gut_runner [gut] 计数行格式（fail>0 或 0 用例判退）。
@@ -14,6 +55,7 @@ const PLAYER_TUNING: String = "res://data/player_tuning.tres"
 const ANIM_TABLE: String = "res://data/anim_table.tres"
 const MOSSGUARD_STATS: String = "res://data/enemies/mossguard_stats.tres"
 const WEEPING_IDOL_STATS: String = "res://data/enemies/weeping_idol_stats.tres"
+const MOSS_CROW_STATS: String = "res://data/enemies/moss_crow_stats.tres"
 const GOLDEN_JSON: String = "res://tests/golden/scene_metrics.json"
 const GUT_RUNNER: String = "res://tests/gut_runner.gd"
 ## 字段清单唯一来源：断言文案用 FIELDS.size()，不在测试里复制字段数
@@ -22,6 +64,8 @@ const PlayerTuningScript = preload("res://scripts/resources/player_tuning.gd")
 const MossguardStatsScript = preload("res://scripts/resources/mossguard_stats.gd")
 ## 泣石像字段清单唯一来源（M4 批 2 交付）：FIELDS=18，断言文案同样用 FIELDS.size()
 const WeepingIdolStatsScript = preload("res://scripts/resources/weeping_idol_stats.gd")
+## 苔鸦字段清单唯一来源（M4 批 3 交付）：FIELDS=20
+const MossCrowStatsScript = preload("res://scripts/resources/moss_crow_stats.gd")
 
 ## 在 tracked 文档里找含 marker 的表格行（begins_with("| ")）。
 func _table_row_line(doc_path: String, marker: String) -> String:

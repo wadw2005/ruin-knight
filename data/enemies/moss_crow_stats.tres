@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/moss_crow_stats.gd" id="1_mcrow"]
+
+[resource]
+script = ExtResource("1_mcrow")
+max_hp = 20
+hurtbox_size = Vector2i(12, 10)
+hurtbox_offset = Vector2i(0, 0)
+hover_height = 48
+hover_amplitude = 8
+hover_s = 1.6
+detect_range = Vector2i(120, 64)
+telegraph_s = 0.4
+telegraph_sink = 4
+dive_speed = 180.0
+dive_angle_deg = 45
+dive_s = 0.35
+dive_damage = 10
+dive_kind = "vertical"
+dive_hitbox_size = Vector2i(12, 10)
+dive_max_distance = 96
+climb_s = 0.5
+cooldown_s = 2.0
+hurt_stun = 0.15
+stagger_sink = 6

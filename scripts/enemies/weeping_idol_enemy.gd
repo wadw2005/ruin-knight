@@ -153,8 +153,12 @@ func _on_died() -> void:
 
 
 ## 打开 AI：默认关，见文件头。break 后不可复活。
+## 幂等（M4-ACT）：已激活则直接返回——重复调用不得重置状态、清冷却或丢蓄力锁定；
+## break 早退保持在前，第一次激活语义（清冷却 + 进 dormant）不变。
 func activate_ai() -> void:
 	if _state == STATE_BREAK:
+		return
+	if ai_enabled:
 		return
 	ai_enabled = true
 	_cooldown_remaining = 0.0

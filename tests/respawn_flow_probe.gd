@@ -1,5 +1,6 @@
 extends Node
-## RK-034 检查点回血泉死亡重生探针（M4 批 4）：14 tag，见 out/exec-m1m2-fix/M4-batch04-dev.md §6。
+## RK-034 检查点回血泉死亡重生探针（M4 批 4）：15 tag（14 + 死亡淡出），见 out/exec-m1m2-fix/M4-batch04-dev.md §6。
+## M4 批 5B 追加 RS_death_fade（倒地 0.50 s 后线性淡出，参数来自 data/player_tuning.tres）。
 ## 在内存里给 l1_layout 追加一条 heal 摆放（不落盘），实例化 l1_graybox 走真实关卡路径；
 ## 敌人由探针自建并加入关卡（L1 场景本身没有敌人，见开发文档 §5.5）。
 ## 全局 MAXF=5400 帧护栏；fails>0 → exit 1（探针必须自 quit）。
@@ -25,6 +26,7 @@ var respawn_frame: int = 0
 var unused_mod: Color = Color(1, 1, 1, 1)
 var used_mod: Color = Color(0, 0, 0, 0)
 var _e1_at_respawn: float = 0.0
+var _death_frame: int = 0
 
 
 func _ready() -> void:
@@ -34,6 +36,7 @@ func _ready() -> void:
 	await _c_checkpoint_light()
 	await _c_enemy_prep()
 	await _c_death()
+	await _c_death_fade()
 	await _c_death_terminal()
 	await _c_pos()
 	await _c_full_hp()
@@ -97,6 +100,14 @@ func _check(tag: String, ok: bool, detail: String = "") -> void:
 	print("[probe] check tag=%s ok=%s %s" % [tag, str(ok), detail])
 
 
+## 等到死亡后 seconds 秒；用于死亡淡出三点采样。
+func _wait_since_death(seconds: float) -> void:
+	var target: int = int(ceil(seconds / dt))
+	var elapsed: int = seen - _death_frame
+	if target > elapsed:
+		await _step(target - elapsed)
+
+
 ## 等到 respawn_count 严格大于 before；返回等待帧数，超时 -1。
 func _wait_respawn(before: int, maxf: int) -> int:
 	for i: int in range(maxf):
@@ -153,14 +164,28 @@ func _c_death() -> void:
 		level.respawn_count(), death_y])
 	## RS_combo_clear：复活前记下死亡点，复活后再查战斗中间态（在 _c_pos 里一起断言）。
 	_death_y = death_y
+	_death_frame = seen
 
 
 var _death_y: float = 0.0
 
 
-## RS_death_terminal：死亡后 0.5 s 仍死亡、0 血、未被传送。
+## RS_death_fade：倒地 0.50 s 后开始线性淡出；0.85 s 半透明、1.15 s 接近全透明，全程未重生。
+func _c_death_fade() -> void:
+	var fade_start: float = maxf(PlayerTuning.respawn_delay - PlayerTuning.death_fade_duration, 0.0)
+	await _wait_since_death(fade_start)
+	var a_start: float = p._body_sprite.modulate.a
+	await _wait_since_death(fade_start + PlayerTuning.death_fade_duration * 0.5)
+	var a_mid: float = p._body_sprite.modulate.a
+	await _wait_since_death(PlayerTuning.respawn_delay - 0.05)
+	var a_end: float = p._body_sprite.modulate.a
+	var ok: bool = p._dead and level.respawn_count() == 0 			and a_start >= 0.99 and a_mid >= 0.40 and a_mid <= 0.60 and a_end <= 0.10
+	_check("RS_death_fade", ok, "start=%.3f mid=%.3f end=%.3f dead=%s count=%d" % [
+		a_start, a_mid, a_end, str(p._dead), level.respawn_count()])
+
+
+## RS_death_terminal：1.15 s（重生点前 0.05 s）仍死亡、0 血、未被传送。
 func _c_death_terminal() -> void:
-	await _step(30)
 	var ok: bool = p._dead and p._health.current_hp() == 0 			and absf(p.global_position.y - _death_y) <= 1.0 and level.respawn_count() == 0
 	_check("RS_death_terminal", ok, "dead=%s hp=%d dy=%.2f count=%d" % [
 		str(p._dead), p._health.current_hp(),
@@ -174,9 +199,10 @@ func _c_pos() -> void:
 	await _step(2)
 	var pos: Vector2 = p.global_position
 	var combo_clear: bool = p._combat_state == "none" and p._attack_index == -1 			and not p._combo_buffered and p._current_state == "idle" 			and not p._hitbox.monitorable and p.velocity.length() <= 0.01
-	var ok: bool = waited >= 0 and level.respawn_count() == 1 			and pos.distance_to(Vector2(CP_X, 148.0)) <= 1.0 and p.is_on_floor()
-	_check("RS_pos", ok, "waited=%d count=%d pos=(%.1f,%.1f) floor=%s" % [
-		waited, level.respawn_count(), pos.x, pos.y, str(p.is_on_floor())])
+	var alpha_reset: bool = absf(p._body_sprite.modulate.a - 1.0) <= 0.001
+	var ok: bool = waited >= 0 and level.respawn_count() == 1 			and pos.distance_to(Vector2(CP_X, 148.0)) <= 1.0 and p.is_on_floor() and alpha_reset
+	_check("RS_pos", ok, "waited=%d count=%d pos=(%.1f,%.1f) floor=%s alpha=%.3f" % [
+		waited, level.respawn_count(), pos.x, pos.y, str(p.is_on_floor()), p._body_sprite.modulate.a])
 	_check("RS_combo_clear", combo_clear, "combat=%s index=%d buffered=%s state=%s hitbox=%s v=%.2f" % [
 		p._combat_state, p._attack_index, str(p._combo_buffered), p._current_state,
 		str(p._hitbox.monitorable), p.velocity.length()])

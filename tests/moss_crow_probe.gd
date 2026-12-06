@@ -1,5 +1,6 @@
 extends Node
-## RK-033 苔鸦探针（M4 批 3）：12 tag（11 + 幂等守卫），见 out/exec-m1m2-fix/M4-batch03-dev.md §6。
+## RK-033 苔鸦探针（M4 批 3）：13 tag（12 + 地面 raycast），见 out/exec-m1m2-fix/M4-batch03-dev.md §6。
+## M4 批 5B 追加 MC_ground_raycast（激活时向下探测层 1；无命中回退 _ready 缓存）。
 ## 只读状态事实、不写 res://；阈值由 data/enemies/moss_crow_stats.tres 派生；
 ## 全局 MAXF=5400 帧护栏；fails>0 → exit 1（探针必须自 quit，否则 run_checks 判超时）。
 const E = preload("res://scripts/enemies/moss_crow_enemy.gd")
@@ -19,6 +20,7 @@ func _ready() -> void:
 	dt = 1.0 / float(Engine.physics_ticks_per_second)
 	_floor()
 	await _c_gate()
+	await _c_ground_raycast()
 	await _c_hover()
 	await _c_detect()
 	await _c_telegraph()
@@ -104,6 +106,34 @@ func _c_gate() -> void:
 	e.activate_ai()
 	ok = ok and e.ai_enabled
 	_check("MC_gate", ok, "ai=%s state=%s moved=%.2f" % [str(e.ai_enabled), e._state, moved])
+
+
+## MC_ground_raycast：激活时向下 raycast 层 1，命中点 y 作地面顶；无命中回退 _ready 缓存。
+## 命中用例把旧缓存预置为 8（哨兵），否则旧缓存 0 与新地面 0 相同，证明不了 raycast 生效。
+func _c_ground_raycast() -> void:
+	await _reset(130.0)
+	e.global_position = Vector2(130.0, -40.0)
+	e._ground_y = 8.0
+	e.activate_ai()
+	await _step(1)
+	var hit_y: float = e._ground_y
+	var landing_y: float = e.get_dive_landing_point().y
+	var hit_ok: bool = absf(hit_y) <= 0.01 and absf(landing_y) <= 0.01
+	await _reset(400.0)
+	e.global_position = Vector2(400.0, -40.0)
+	e._ground_y = 8.0
+	e.activate_ai()
+	await _step(1)
+	var fallback_y: float = e._ground_y
+	var no_body_shape: bool = true
+	for child: Node in e.get_children():
+		if child is CollisionShape2D:
+			no_body_shape = false
+	var fallback_ok: bool = absf(fallback_y - 8.0) <= 0.01
+	var ok: bool = hit_ok and fallback_ok and no_body_shape and e._ground_ready
+	_check("MC_ground_raycast", ok,
+			"hit=%.2f landing=%.2f fallback=%.2f body_shape=%s ready=%s" % [
+				hit_y, landing_y, fallback_y, str(no_body_shape), str(e._ground_ready)])
 
 
 ## MC_hover：±amplitude 正弦盘旋，周期 hover_s，x 不动。

@@ -169,7 +169,7 @@ func test_parry_window_contract_declared() -> void:
 func test_player_combat_values_follow_data() -> void:
 	var tuning = load(PLAYER_TUNING)
 	assert_not_null(tuning, "player_tuning 可加载")
-	assert_eq(PlayerTuningScript.FIELDS.size(), 28, "FIELDS 数量 = 28（14 移动 + 12 战斗/受击 + 2 重生）")
+	assert_eq(PlayerTuningScript.FIELDS.size(), 29, "FIELDS 数量 = 29（14 移动 + 12 战斗/受击 + 2 重生 + 1 死亡演出）")
 	assert_eq(tuning.max_hp, 100, "max_hp 数据值 100")
 	assert_almost_eq(tuning.hurt_invuln, 0.90, 0.0001, "hurt_invuln 数据值 0.90 s")
 	assert_almost_eq(tuning.hurt_stun, 0.22, 0.0001, "hurt_stun 数据值 0.22 s")
@@ -184,6 +184,8 @@ func test_player_combat_values_follow_data() -> void:
 	assert_eq(tuning.hurtbox_offset, Vector2(0, -8), "hurtbox_offset = (0,-8)（GDD §2.6）")
 	assert_almost_eq(tuning.respawn_delay, 1.2, 0.0001, "respawn_delay 数据值 1.2 s（M4 批 4）")
 	assert_almost_eq(tuning.respawn_invuln, 1.0, 0.0001, "respawn_invuln 数据值 1.0 s（M4 批 4）")
+	assert_almost_eq(tuning.death_fade_duration, 0.70, 0.0001, "death_fade_duration 数据值 0.70 s（M4 批 5B）")
+	assert_almost_eq(tuning.respawn_delay - tuning.death_fade_duration, 0.50, 0.0001, "倒地 death 4f@8=0.50 s 后开始淡出")
 
 
 ## ①kind 白名单与 (0,0) 偏移：拼写错误必须判缺，合法零偏移不得误判。

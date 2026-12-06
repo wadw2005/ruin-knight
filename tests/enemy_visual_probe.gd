@@ -175,14 +175,19 @@ func _c_mg_attack_cycle() -> void:
 	_check("EV_MG_active", active_fine, "state=%s boxes=%d shape=%s" % [_mg._state, _mg._live_hitboxes.size(), str(shape_ok)])
 	var recover_ok: bool = await _wait_mg(MG.STATE_RECOVER, 120)
 	await _step(1)
+	var recover_orange: int = _count_orange_frame(MG_WEAPON, String(weapon.animation), weapon.frame)
 	var recover_fine: bool = recover_ok and _mg._state == MG.STATE_RECOVER
-	recover_fine = recover_fine and String(body.animation) == "sweep"
-	recover_fine = recover_fine and body.frame == 1
+	recover_fine = recover_fine and String(body.animation) == "stagger"
+	recover_fine = recover_fine and body.frame == 0
 	recover_fine = recover_fine and not body.is_playing()
+	recover_fine = recover_fine and String(weapon.animation) == "stagger"
+	recover_fine = recover_fine and weapon.frame == 0
+	recover_fine = recover_fine and not weapon.is_playing()
 	recover_fine = recover_fine and _color_eq(weapon.modulate, Color.WHITE)
+	recover_fine = recover_fine and recover_orange == 0
 	recover_fine = recover_fine and _mg._live_hitboxes.is_empty()
 	recover_fine = recover_fine and not _mg._windup_hold_active
-	_check("EV_MG_recover", recover_fine, "state=%s frame=%d boxes=%d" % [_mg._state, body.frame, _mg._live_hitboxes.size()])
+	_check("EV_MG_recover", recover_fine, "state=%s frame=%d weapon_frame=%d orange=%d boxes=%d" % [_mg._state, body.frame, weapon.frame, recover_orange, _mg._live_hitboxes.size()])
 
 
 func _c_mg_stagger() -> void:
@@ -433,14 +438,24 @@ func _color_eq(a: Color, b: Color) -> bool:
 func _count_orange(frames: SpriteFrames, anim: String) -> int:
 	var count: int = 0
 	for index in range(frames.get_frame_count(anim)):
-		var image: Image = _frame_image(frames.get_frame_texture(anim, index))
-		if image == null:
-			continue
-		for y in range(image.get_height()):
-			for x in range(image.get_width()):
-				var color: Color = image.get_pixel(x, y)
-				if color.a > 0.0 and _is_orange(color):
-					count += 1
+		count += _count_orange_frame(frames, anim, index)
+	return count
+
+
+func _count_orange_frame(frames: SpriteFrames, anim: String, frame_index: int) -> int:
+	if frames == null or not frames.has_animation(anim):
+		return 0
+	if frame_index < 0 or frame_index >= frames.get_frame_count(anim):
+		return 0
+	var image: Image = _frame_image(frames.get_frame_texture(anim, frame_index))
+	if image == null:
+		return 0
+	var count: int = 0
+	for y in range(image.get_height()):
+		for x in range(image.get_width()):
+			var color: Color = image.get_pixel(x, y)
+			if color.a > 0.0 and _is_orange(color):
+				count += 1
 	return count
 
 

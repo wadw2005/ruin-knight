@@ -47,6 +47,8 @@ var _patrol_origin_x: float = 0.0
 ## 自身受击击退（M3-27）：方向 + 剩余时长（= stats.hurt_stun），在 stagger 期间写回 velocity。
 var _knockback_dir: int = 1
 var _knockback_remaining: float = 0.0
+## 出生点（RK-034 死亡重生复位）：_ready 时记录，reset_full() 回到此处。
+var _spawn_position: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -81,6 +83,9 @@ func _ready() -> void:
 	_hurtbox = hurtbox
 	_build_body()
 	_patrol_origin_x = global_position.x
+	## RK-034：登记 enemies 组供关卡死亡重生复位；出生点即 _ready 时的摆放位置。
+	_spawn_position = global_position
+	add_to_group("enemy")
 
 
 ## 身体碰撞盒（GDD:134 14×20）：脚底中心锚点，尺寸派生自 .tres，不硬编码。
@@ -420,3 +425,32 @@ func _clear_hitboxes() -> void:
 		var node: Node = entry["node"]
 		if is_instance_valid(node):
 			node.queue_free()
+
+
+## 出生点（RK-034）：关卡按 spawn_position().x 过滤「重生点左侧不复活」。
+func spawn_position() -> Vector2:
+	return _spawn_position
+
+
+## 复位（RK-034 死亡重生）：满血、清计时/判定盒/击退、回出生点、重开 AI 循环（patrol）。
+## 只在关卡死亡重生路径调用；M3 探针不调用，保持「死亡不复活」的旧契约。
+func reset_full() -> void:
+	if _health == null:
+		return
+	_health.revive_full(0.0)
+	_stagger_remaining = 0.0
+	_knockback_remaining = 0.0
+	_attack_elapsed = 0.0
+	_windup_hits = 0
+	_cooldown_remaining = 0.0
+	_alert_remaining = 0.0
+	_clear_hitboxes()
+	velocity = Vector2.ZERO
+	global_position = _spawn_position
+	_patrol_origin_x = _spawn_position.x
+	_patrol_dir = 1
+	_facing = 1
+	if _hurtbox != null:
+		_hurtbox.set_disabled(false)
+	_enter_state(STATE_PATROL)
+	print("[mossguard] ai event=reset")

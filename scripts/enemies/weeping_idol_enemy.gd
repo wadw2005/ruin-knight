@@ -43,6 +43,8 @@ var _launch_vy: float = 0.0
 var _gravity: float = 0.0
 ## 在飞石弹（本只计数：stone_max 按单只，多只叠加留 RK-039）。
 var _live_bullets: Array[Node] = []
+## 出生点（RK-034 死亡重生复位）：_ready 时记录，reset_full() 回到此处。
+var _spawn_position: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -76,6 +78,9 @@ func _ready() -> void:
 	add_child(hurtbox)
 	_hurtbox = hurtbox
 	_build_body()
+	## RK-034：登记 enemies 组供关卡死亡重生复位；出生点即 _ready 时的摆放位置。
+	_spawn_position = global_position
+	add_to_group("enemy")
 
 
 ## 身体碰撞盒：脚底中心锚点，尺寸派生自 .tres，不硬编码。
@@ -265,3 +270,32 @@ func _clear_bullets() -> void:
 		if is_instance_valid(bullet):
 			bullet.queue_free()
 	_live_bullets.clear()
+
+
+## 出生点（RK-034）：关卡按 spawn_position().x 过滤「重生点左侧不复活」。
+func spawn_position() -> Vector2:
+	return _spawn_position
+
+
+## 复位（RK-034 死亡重生）：满血、清硬直/冷却/计时/在飞弹/瞄准、回出生点、回 dormant。
+func reset_full() -> void:
+	if _health == null:
+		return
+	_health.revive_full(0.0)
+	_hurt_stun_remaining = 0.0
+	_cooldown_remaining = 0.0
+	_state_elapsed = 0.0
+	_clear_bullets()
+	velocity = Vector2.ZERO
+	global_position = _spawn_position
+	_aim_point = Vector2.ZERO
+	_muzzle_point = Vector2.ZERO
+	_landing_point = Vector2.ZERO
+	_launch_vx = 0.0
+	_launch_vy = 0.0
+	_gravity = 0.0
+	_facing = 1
+	if _hurtbox != null:
+		_hurtbox.set_disabled(false)
+	_enter_state(STATE_DORMANT)
+	print("[weeping_idol] ai event=reset")

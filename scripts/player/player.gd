@@ -22,6 +22,10 @@ const HitboxRes = preload("res://scripts/components/hitbox.gd")
 ## kind 允许集唯一来源：scripts/shared/combat_consts.gd
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 
+## 死亡广播（RK-034）：died 只由 _enter_dead 末尾 emit 一次，关卡据此延迟重生。
+## 服务端（玩家）不监听自身；监听方为 graybox_level（唯一监听者）。
+signal died
+
 ## 玩家唯一武器：data/weapon_rusted_blade.tres
 @export var weapon: WeaponDataRes = preload("res://data/weapon_rusted_blade.tres")
 
@@ -997,6 +1001,42 @@ func _enter_dead() -> void:
 		_weapon_sprite.visible = false
 	_enter_state("dead")
 	print("[player] combat event=dead")
+	died.emit()
+
+
+## 重生延迟（RK-034）：数值只来自 player_tuning.respawn_delay（data/player_tuning.tres）。
+## 关卡不直接读 tuning，经本方法取，避免跨层持有资源。
+func respawn_delay() -> float:
+	if tuning == null:
+		return 0.0
+	return tuning.respawn_delay
+
+
+## 回满血（RK-034 回血泉）：返回是否真的回了血。满血 / 已死 / 无组件 → false。
+## 回复量 = HealthComponent.max_hp()（源自 player_tuning.max_hp），不新增 heal_amount 字段。
+func heal_full() -> bool:
+	if _dead or _health == null:
+		return false
+	var before: int = _health.current_hp()
+	_health.heal(_health.max_hp())
+	return _health.current_hp() > before
+
+
+## 重生（RK-034）：仅 dead 终态可入；顺序见开发文档 §5.3（位置→清死→满血+无敌→开受击框→复位→播 idle）。
+## dead 是终态且 STATE_TRANSITIONS["dead"] 为空，故恢复动画用 _play_state("idle")，
+## 不走 _enter_state("idle")（会打印 illegal_transition 并触碰状态机合同）。
+func resurrect(at: Vector2) -> void:
+	if not _dead:
+		return
+	global_position = at
+	_dead = false
+	if _health != null:
+		_health.revive_full(tuning.respawn_invuln if tuning != null else 0.0)
+	if _hurtbox != null:
+		_hurtbox.set_disabled(false)
+	reset_motion_state()
+	_play_state("idle")
+	print("[player] respawn event=done")
 
 
 func _attack_step_total(index: int) -> float:

@@ -52,6 +52,8 @@ var _dive_start_x: float = 0.0
 var _climb_start_y: float = 0.0
 ## 俯冲判定框（入态生成、出态回收；GDD §4.3:294 12×10）
 var _dive_hitbox: Area2D = null
+## 出生点（RK-034 死亡重生复位）：_ready 时记录，reset_full() 回到此处。
+var _spawn_position: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -86,6 +88,9 @@ func _ready() -> void:
 	_hurtbox = hurtbox
 	## 单层地面：节点原点在受击盒中心，摆放高度 = 地面投影 - hover_height（开发文档 §4.2 / §11 B3）。
 	_cache_ground()
+	## RK-034：登记 enemies 组供关卡死亡重生复位；出生点即 _ready 时的摆放位置。
+	_spawn_position = global_position
+	add_to_group("enemy")
 
 
 func _physics_process(delta: float) -> void:
@@ -306,3 +311,33 @@ func _clear_dive_hitbox() -> void:
 
 func _target() -> Node2D:
 	return get_tree().get_first_node_in_group("player") as Node2D
+
+
+## 出生点（RK-034）：关卡按 spawn_position().x 过滤「重生点左侧不复活」。
+func spawn_position() -> Vector2:
+	return _spawn_position
+
+
+## 复位（RK-034 死亡重生）：满血、清硬直/冷却/计时/判定盒、回出生点、重缓存地面、回 hover。
+func reset_full() -> void:
+	if _health == null:
+		return
+	_health.revive_full(0.0)
+	_hurt_stun_remaining = 0.0
+	_cooldown_remaining = 0.0
+	_state_elapsed = 0.0
+	_clear_dive_hitbox()
+	velocity = Vector2.ZERO
+	global_position = _spawn_position
+	_facing = 1
+	_landing_x = 0.0
+	_telegraph_start_y = 0.0
+	_dive_vx = 0.0
+	_dive_vy = 0.0
+	_dive_start_x = 0.0
+	_climb_start_y = 0.0
+	if _hurtbox != null:
+		_hurtbox.set_disabled(false)
+	_cache_ground()
+	_enter_state(STATE_HOVER)
+	print("[moss_crow] ai event=reset")

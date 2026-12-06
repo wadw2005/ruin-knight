@@ -13,6 +13,8 @@ const PropPlacementRes := preload("res://scripts/resources/prop_placement.gd")
 const UIFontRes := preload("res://scripts/ui/ui_font_8x8.gd")
 ## 几何语义（可站立 / 重生点回退）：运行时与 tools/level_data_check.gd 共用同一份判据。
 const LevelGeometry := preload("res://scripts/shared/level_geometry.gd")
+## 回血泉（RK-034）：一次性回满，trigger 尺寸/压暗色调全部来自 prop_def。
+const HealSpringRes := preload("res://scripts/levels/heal_spring.gd")
 
 ## 换皮（RK-023）：true 时用瓦片铺地形视觉 + 贴图道具，碰撞仍由 StaticBody2D 提供；
 ## false 时画纯色灰盒块（地形色取 layout.debug_color_for()，道具色取 prop.debug_color），
@@ -71,6 +73,9 @@ var _cold_palette: bool = false
 var _settlement_layer: CanvasLayer = null
 ## 本局开始时刻（毫秒）：结算里的用时是运行时计时，不是调参数值。
 var _run_start_msec: int = 0
+## 死亡重生（RK-034）：died 只置标记，延迟 respawn_delay 后再落位（不在信号回调里传送）。
+var _respawn_pending: bool = false
+var _respawn_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -86,10 +91,14 @@ func _ready() -> void:
 	_build_zones()
 	_build_checkpoints()
 	_build_goal()
+	_build_heal_springs()
 	## BUG-023：未过存档点时的重生点就是关卡出生点（不是 (0,0)）；
 	## 过存档点后由 _on_checkpoint_body_entered 覆盖。
 	_checkpoint_position = _resolved_respawn(layout.player_spawn, "spawn")
 	_player.global_position = _checkpoint_position
+	## RK-034：死亡重生入口——玩家 died 信号（单一广播），关卡延迟后复活。
+	if _player != null and _player.has_signal("died"):
+		_player.died.connect(_on_player_died)
 	_camera.set("target", _player)
 	_camera.set("room_width", layout.level_width)
 	_camera.set("room_height", layout.room_height)
@@ -128,8 +137,14 @@ func _half_view_width() -> float:
 	return w * 0.5
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if layout == null or not is_instance_valid(_player):
+		return
+	## RK-034：死亡后先走延迟计时，期间不判断坠落/通关，避免二次传送。
+	if _respawn_pending:
+		_respawn_timer -= delta
+		if _respawn_timer <= 0.0:
+			_apply_death_respawn()
 		return
 	if _goal_reached:
 		## 通关即锁（BUG-081）：门开之后不再计数重生，掉出房间也拉回门口，避免无限下坠。
@@ -146,6 +161,40 @@ func _physics_process(_delta: float) -> void:
 		_player.global_position = target
 		_player.call("reset_motion_state")
 		_camera.call("reset_look_ahead")
+
+
+## 玩家死亡（RK-034）：只置标记与计时，落位在 _physics_process 里做。
+## 延迟只用于表现预留（当前无倒地演出），不得在信号回调里直接传送。
+func _on_player_died() -> void:
+	_respawn_pending = true
+	_respawn_timer = float(_player.call("respawn_delay")) if _player.has_method("respawn_delay") else 0.0
+	print("[level] player_dead")
+
+
+## 死亡重生落位：检查点位置 → player.resurrect（满血/无敌/开受击框/复位）→ 敌人复位。
+## 与坠落重生分开打日志：reason=death 与 reason=fell 可各自计数。
+func _apply_death_respawn() -> void:
+	_respawn_pending = false
+	_respawn_timer = 0.0
+	_respawn_count += 1
+	var target: Vector2 = _resolved_respawn(_checkpoint_position, "respawn")
+	if is_instance_valid(_player) and _player.has_method("resurrect"):
+		_player.call("resurrect", target)
+	_reset_enemies(target.x)
+	print("[level] respawn reason=death")
+
+
+## 敌人复位（RK-034，单层）：只复位出生 x ≥ 重生点的敌人——重生点左侧已清过的区域不复活。
+## 多层关卡（RK-038/039）需要按楼层/区域过滤，本批不支持，见开发文档 §11。
+func _reset_enemies(anchor_x: float) -> void:
+	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(enemy):
+			continue
+		if not enemy.has_method("reset_full") or not enemy.has_method("spawn_position"):
+			continue
+		if float(enemy.call("spawn_position").x) + 0.5 < anchor_x:
+			continue
+		enemy.call("reset_full")
 
 
 ## 落点整形：能站就原样返回；放不下时按 LevelGeometry 的规则回退并留日志。
@@ -413,7 +462,7 @@ func _build_markers() -> void:
 		if prop == null:
 			push_error("[level] placement_missing_prop x=%.0f" % placement.x)
 			continue
-		if prop.behavior == "checkpoint" or prop.behavior == "goal":
+		if prop.behavior == "checkpoint" or prop.behavior == "goal" or prop.behavior == "heal":
 			continue
 		_add_marker_prop(placement, prop)
 
@@ -430,18 +479,38 @@ func _add_marker_prop(placement: PropPlacementRes, prop: PropDefRes) -> void:
 		prop.collision_size != Vector2.ZERO, prop.texture, prop.debug_color)
 
 
+## 回血泉（RK-034）：视觉复用通用 marker（换皮贴图 / 灰盒色块），碰撞与触发在 heal_spring.gd。
+## 触发盒位置 = 摆放锚点 + prop.trigger_offset（盒中心），尺寸 = prop.trigger_size。
+func _build_heal_springs() -> void:
+	for placement: PropPlacementRes in layout.props:
+		var prop: PropDefRes = placement.prop
+		if prop == null or prop.behavior != "heal":
+			continue
+		_check_prop_data(prop, "x=%.0f" % placement.x)
+		var size: Vector2 = prop.visual_size()
+		var visual: Node2D = _add_marker(placement.x, placement.y, size.x, size.y,
+			false, prop.texture, prop.debug_color)
+		var spring: Area2D = HealSpringRes.new()
+		spring.configure(prop, _player, visual)
+		spring.position = Vector2(placement.x + prop.trigger_offset.x,
+			placement.y + prop.trigger_offset.y)
+		add_child(spring)
+
+
 ## 场景标记：左缘对齐 x - w/2、帧底贴地；换皮且有贴图时画道具精灵，否则画灰盒色块。
 ## solid 时额外挂一个 1 层 StaticBody2D 挡路（石碑就是这条路）。
 func _add_marker(x: float, base_y: float, w: float, h: float,
-		solid: bool, texture: Texture2D, debug_color: Color) -> void:
+		solid: bool, texture: Texture2D, debug_color: Color) -> Node2D:
+	var visual: Node2D = null
 	if art_skin and texture != null:
 		var prop: Sprite2D = _add_prop_sprite(_prop_node_name(texture, x), texture,
 			Vector2(x - w * 0.5, base_y - h))
 		print("[level] prop name=%s x=%.0f w=%.0f h=%.0f" % [prop.name, x, w, h])
+		visual = prop
 	else:
-		_add_marker_box(x, base_y, w, h, debug_color)
+		visual = _add_marker_box(x, base_y, w, h, debug_color)
 	if not solid:
-		return
+		return visual
 	var body: StaticBody2D = StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -452,10 +521,11 @@ func _add_marker(x: float, base_y: float, w: float, h: float,
 	shape_node.shape = rect
 	body.add_child(shape_node)
 	add_child(body)
+	return visual
 
 
 ## 灰盒色块：左缘 x - w/2、底边 base_y（与精灵的锚点口径一致，两种表现可以逐像素叠合）。
-func _add_marker_box(x: float, base_y: float, w: float, h: float, color: Color) -> void:
+func _add_marker_box(x: float, base_y: float, w: float, h: float, color: Color) -> Polygon2D:
 	var marker: Polygon2D = Polygon2D.new()
 	marker.color = color
 	marker.z_index = PROP_Z
@@ -466,6 +536,7 @@ func _add_marker_box(x: float, base_y: float, w: float, h: float, color: Color) 
 		Vector2(x - w * 0.5, base_y)
 	])
 	add_child(marker)
+	return marker
 
 
 ## 道具精灵：centered = false，position 就是物件左上角、帧底行贴地（style-bible §1.3 props 锚点通则）。

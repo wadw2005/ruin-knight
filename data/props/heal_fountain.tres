@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/prop_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/props_heal_fountain_24x24.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_def")
+behavior = "heal"
+prop_id = "heal_fountain"
+texture = ExtResource("2_tex")
+frames = 1
+frame_size = Vector2i(24, 24)
+fps = 0.0
+idle_fps = 0.0
+loop = false
+debug_color = Color(0.337255, 0.705882, 0.541176, 1)
+debug_color_on = Color(0.337255, 0.705882, 0.541176, 1)
+used_modulate = Color(0.42, 0.42, 0.5, 1)
+trigger_size = Vector2(24, 48)
+trigger_offset = Vector2(0, -24)

@@ -100,11 +100,21 @@ func apply_damage(damage: int, mult: float = 1.0, apply_invuln: bool = true) -> 
 	return applied
 
 
-## 治疗（M3-15）：死亡（_hp<=0）后不可回血；M4 重生走满血初始化，本批不开 revive API。
+## 治疗（M3-15）：死亡（_hp<=0）后不可回血；重生不走本函数（见 revive_full）。
 func heal(amount: int) -> void:
 	if not _valid or amount <= 0 or _hp <= 0 or _hp >= _max_hp:
 		return
 	_hp = mini(_hp + amount, _max_hp)
+	health_changed.emit(_hp, _max_hp)
+
+
+## 重生/复位专用满血入口（M4 批 4 RK-034）：与 heal 分离——heal 在 _hp<=0 时拒绝（M3-15），
+## 这里允许从 0 回到满血。无敌计时覆盖写入（不与旧残窗取 max），0 表示清掉残窗。
+func revive_full(invuln_s: float = 0.0) -> void:
+	if not _valid:
+		return
+	_hp = _max_hp
+	_invuln_timer = maxf(invuln_s, 0.0)
 	health_changed.emit(_hp, _max_hp)
 
 

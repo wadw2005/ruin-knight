@@ -14,7 +14,7 @@ extends Resource
 ## 行为分支：none = 纯装饰 / 实体道具，character = 播动画，checkpoint = 可点亮存档点，goal = 终点门。
 ## 下面 @export_enum 的字面量只是编辑器下拉提示；真正的合法集合是 BEHAVIORS，
 ## 未知值不再静默降级成普通装饰（CAND-2-01），由 missing_fields() 报出。
-@export_enum("none", "character", "checkpoint", "goal") var behavior: String = "none"
+@export_enum("none", "character", "checkpoint", "goal", "heal") var behavior: String = "none"
 ## @required
 ## 资产 id：静态道具节点名由 "Prop_<prop_id>_<x>" 生成，也用于日志。
 @export var prop_id: String = ""
@@ -41,6 +41,8 @@ extends Resource
 @export var debug_color: Color = Color(0, 0, 0, 0)
 ## art_skin = false 时点亮后的颜色（检查点用；其余道具不用）。
 @export var debug_color_on: Color = Color(0, 0, 0, 0)
+## 被使用后的贴图色调（回血泉用）：压暗表示已空；全透明 = 未配置（heal 必填）。
+@export var used_modulate: Color = Color(0, 0, 0, 0)
 
 @export_group("角色")
 ## 帧表资源（data/sprite_frames/）；非空时用 AnimatedSprite2D 播动画。
@@ -61,7 +63,7 @@ extends Resource
 
 ## 合法 behavior 集合的唯一来源：@export_enum 只是编辑器下拉，序列化时不校验，
 ## 所以运行时与静态门禁都必须查这里（否则写错一个字母就静默变成纯装饰道具）。
-const BEHAVIORS: Array[String] = ["none", "character", "checkpoint", "goal"]
+const BEHAVIORS: Array[String] = ["none", "character", "checkpoint", "goal", "heal"]
 
 
 ## behavior 是否合法（静态门禁与运行时体检共用）。
@@ -99,6 +101,13 @@ func missing_fields() -> PackedStringArray:
 				missing.append("texture")
 			if trigger_size.x <= 0.0 or trigger_size.y <= 0.0:
 				missing.append("trigger_size")
+		"heal":
+			if texture == null:
+				missing.append("texture")
+			if trigger_size.x <= 0.0 or trigger_size.y <= 0.0:
+				missing.append("trigger_size")
+			if used_modulate.a <= 0.0:
+				missing.append("used_modulate")
 		_:
 			if texture == null:
 				missing.append("texture")

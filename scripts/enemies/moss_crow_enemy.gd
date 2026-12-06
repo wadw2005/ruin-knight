@@ -14,6 +14,7 @@ const HealthComponentRes = preload("res://scripts/components/health_component.gd
 const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
 const HitboxRes = preload("res://scripts/components/hitbox.gd")
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
+const MossCrowBodyFrames = preload("res://data/sprite_frames/moss_crow_body_frames.tres")
 
 const STATE_HOVER: String = "hover"
 const STATE_TELEGRAPH: String = "telegraph"
@@ -54,6 +55,9 @@ var _climb_start_y: float = 0.0
 var _dive_hitbox: Area2D = null
 ## 出生点（RK-034 死亡重生复位）：_ready 时记录，reset_full() 回到此处。
 var _spawn_position: Vector2 = Vector2.ZERO
+## 视觉层（M4 批 5A 方案 A）：运行时 AnimatedSprite2D，零场景改动。
+var _visual_root: Node2D
+var _body_sprite: AnimatedSprite2D
 
 
 func _ready() -> void:
@@ -88,6 +92,8 @@ func _ready() -> void:
 	_hurtbox = hurtbox
 	## 单层地面：节点原点在受击盒中心，摆放高度 = 地面投影 - hover_height（开发文档 §4.2 / §11 B3）。
 	_cache_ground()
+	_build_visual()
+	_update_visual(0.0)
 	## RK-034：登记 enemies 组供关卡死亡重生复位；出生点即 _ready 时的摆放位置。
 	_spawn_position = global_position
 	add_to_group("enemy")
@@ -110,6 +116,7 @@ func _physics_process(delta: float) -> void:
 			_tick_climb(delta)
 		STATE_STAGGER:
 			_tick_stagger(delta)
+	_update_visual(delta)
 
 
 ## 悬停：AI 关时原地静止（探针 MC_gate 依赖）；开时按 hover_s 周期做 ±amplitude 正弦盘旋，
@@ -222,6 +229,7 @@ func activate_ai() -> void:
 	## 悬停相位从激活时刻起算（AI 关期间 _state_elapsed 仍在走，不重置会让首拍相位随机）。
 	_state_elapsed = 0.0
 	_enter_state(STATE_HOVER)
+	_update_visual(0.0)
 
 
 ## 落点（前摇入态锁定，供落点虚影/探针查询；水平地面上的落点世界坐标）。
@@ -232,6 +240,84 @@ func get_dive_landing_point() -> Vector2:
 func _cache_ground() -> void:
 	_ground_y = global_position.y + float(stats.hover_height)
 	_ground_ready = true
+
+
+## 视觉接入（方案 A）：运行时建 Visual 容器 + Body 精灵，零场景改动。
+## 苔鸦 center 锚点（GDD:136）：centered=true、offset=ZERO；帧高 32，不按脚底偏移。
+func _build_visual() -> void:
+	_visual_root = Node2D.new()
+	_visual_root.name = "Visual"
+	add_child(_visual_root)
+	_body_sprite = AnimatedSprite2D.new()
+	_body_sprite.name = "Body"
+	_body_sprite.sprite_frames = MossCrowBodyFrames
+	_body_sprite.centered = true
+	_body_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_body_sprite.offset = Vector2.ZERO
+	_visual_root.add_child(_body_sprite)
+
+
+## 动画播放时长全部由 SpriteFrames 派生；脚本不复制 gameplay 时长常量。
+func _anim_duration(frames: SpriteFrames, anim: String) -> float:
+	if frames == null or not frames.has_animation(anim):
+		return 0.0
+	return float(frames.get_frame_count(anim)) / maxf(frames.get_animation_speed(anim), 0.001)
+
+
+func _ensure_anim(sprite: AnimatedSprite2D, anim: String) -> void:
+	if sprite == null:
+		return
+	if sprite.animation != anim:
+		sprite.play(anim)
+
+
+func _hold_frame(sprite: AnimatedSprite2D, anim: String, frame_index: int) -> void:
+	if sprite == null:
+		return
+	_ensure_anim(sprite, anim)
+	var count: int = sprite.sprite_frames.get_frame_count(anim)
+	sprite.frame = clampi(frame_index, 0, count - 1)
+	sprite.pause()
+
+
+func _hold_last_frame(sprite: AnimatedSprite2D, anim: String) -> void:
+	if sprite == null:
+		return
+	_hold_frame(sprite, anim, sprite.sprite_frames.get_frame_count(anim) - 1)
+
+
+## 每帧同步 state→动画；只读写精灵属性，不改 _state/_state_elapsed/position/velocity。
+## 无 stagger 条带：STAGGER 复用 telegraph 第 0 帧（收翅）暂停，不新增动画。
+func _update_visual(_delta: float) -> void:
+	if _body_sprite == null:
+		return
+	_body_sprite.flip_h = _facing < 0
+	_body_sprite.modulate = Color.WHITE
+	var body_anim: String = "hover"
+	match _state:
+		STATE_HOVER:
+			body_anim = "hover"
+		STATE_TELEGRAPH:
+			body_anim = "telegraph"
+		STATE_DIVE:
+			body_anim = "dive"
+		STATE_CLIMB:
+			body_anim = "climb"
+		STATE_STAGGER:
+			body_anim = "telegraph"
+		STATE_DEAD:
+			body_anim = "death"
+		_:
+			body_anim = "hover"
+	_ensure_anim(_body_sprite, body_anim)
+	if _state == STATE_STAGGER:
+		_hold_frame(_body_sprite, body_anim, 0)
+	elif _state == STATE_TELEGRAPH and _state_elapsed >= _anim_duration(MossCrowBodyFrames, body_anim):
+		_hold_last_frame(_body_sprite, body_anim)
+	elif _state == STATE_DIVE and _state_elapsed >= _anim_duration(MossCrowBodyFrames, body_anim):
+		_hold_last_frame(_body_sprite, body_anim)
+	elif _state == STATE_CLIMB and _state_elapsed >= _anim_duration(MossCrowBodyFrames, body_anim):
+		_hold_last_frame(_body_sprite, body_anim)
 
 
 ## 前摇入态锁定：朝向按水平差；45° 斜率求与地面的交点，按 dive_max_distance 截断。
@@ -270,6 +356,7 @@ func _enter_state(next: String) -> void:
 			_climb_start_y = global_position.y
 		STATE_DEAD:
 			velocity = Vector2.ZERO
+	_update_visual(0.0)
 
 
 ## 俯冲入态：按 dive_angle_deg 分解速度（y 轴向下为正），生成 1 个判定盒。
@@ -340,4 +427,5 @@ func reset_full() -> void:
 		_hurtbox.set_disabled(false)
 	_cache_ground()
 	_enter_state(STATE_HOVER)
+	_update_visual(0.0)
 	print("[moss_crow] ai event=reset")

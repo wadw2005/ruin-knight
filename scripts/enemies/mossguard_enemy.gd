@@ -13,6 +13,11 @@ const HealthComponentRes = preload("res://scripts/components/health_component.gd
 const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
 const HitboxRes = preload("res://scripts/components/hitbox.gd")
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
+const MossguardBodyFrames = preload("res://data/sprite_frames/mossguard_body_frames.tres")
+const MossguardWeaponFrames = preload("res://data/sprite_frames/mossguard_weapon_frames.tres")
+
+## 前摇 hold 期 body 临界闪：只提亮，不改色相（style-bible §6.9）；武器层运行时零染色。
+const WINDUP_FLASH_COLOR := Color(1.6, 1.6, 1.6, 1.0)
 
 const STATE_PATROL: String = "patrol"
 const STATE_ALERT: String = "alert"
@@ -49,6 +54,12 @@ var _knockback_dir: int = 1
 var _knockback_remaining: float = 0.0
 ## 出生点（RK-034 死亡重生复位）：_ready 时记录，reset_full() 回到此处。
 var _spawn_position: Vector2 = Vector2.ZERO
+## 视觉层（M4 批 5A 方案 A）：运行时节点，不建 .tscn、不改预览场景；Visual 容器避让 CollisionShape2D 的 Body。
+var _visual_root: Node2D
+var _body_sprite: AnimatedSprite2D
+var _weapon_sprite: AnimatedSprite2D
+## windup 末帧 hold 是否生效（探针判别用；视觉状态，不参与行为）。
+var _windup_hold_active: bool = false
 
 
 func _ready() -> void:
@@ -82,6 +93,8 @@ func _ready() -> void:
 	add_child(hurtbox)
 	_hurtbox = hurtbox
 	_build_body()
+	_build_visual()
+	_update_visual(0.0)
 	_patrol_origin_x = global_position.x
 	## RK-034：登记 enemies 组供关卡死亡重生复位；出生点即 _ready 时的摆放位置。
 	_spawn_position = global_position
@@ -97,6 +110,126 @@ func _build_body() -> void:
 	shape.shape = rect
 	shape.position = Vector2(0.0, -float(stats.body_size.y) * 0.5)
 	add_child(shape)
+
+
+## 视觉接入（方案 A）：运行时建 Visual 容器 + Body/Weapon 精灵，零场景改动。
+## 容器必须存在：上面 _build_body() 的 CollisionShape2D 已命名 Body，直接挂同名精灵会冲突。
+func _build_visual() -> void:
+	_visual_root = Node2D.new()
+	_visual_root.name = "Visual"
+	add_child(_visual_root)
+	_body_sprite = AnimatedSprite2D.new()
+	_body_sprite.name = "Body"
+	_body_sprite.sprite_frames = MossguardBodyFrames
+	_body_sprite.centered = true
+	_body_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_body_sprite.offset = _sprite_offset(MossguardBodyFrames, "idle")
+	_visual_root.add_child(_body_sprite)
+	_weapon_sprite = AnimatedSprite2D.new()
+	_weapon_sprite.name = "Weapon"
+	_weapon_sprite.sprite_frames = MossguardWeaponFrames
+	_weapon_sprite.centered = true
+	_weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_weapon_sprite.offset = _sprite_offset(MossguardWeaponFrames, "idle")
+	_weapon_sprite.z_index = -1
+	_visual_root.add_child(_weapon_sprite)
+
+
+## feet 锚点：offset.y = -帧高/2（style-bible §1.20），由 SpriteFrames 首帧派生，不写字面量。
+func _sprite_offset(frames: SpriteFrames, anim: String) -> Vector2:
+	var texture: Texture2D = frames.get_frame_texture(anim, 0)
+	if texture == null:
+		return Vector2.ZERO
+	return Vector2(0.0, -texture.get_size().y * 0.5)
+
+
+## 动画播放时长全部由 SpriteFrames 派生；脚本不复制 gameplay 时长常量。
+func _anim_duration(frames: SpriteFrames, anim: String) -> float:
+	if frames == null or not frames.has_animation(anim):
+		return 0.0
+	return float(frames.get_frame_count(anim)) / maxf(frames.get_animation_speed(anim), 0.001)
+
+
+func _ensure_anim(sprite: AnimatedSprite2D, anim: String) -> void:
+	if sprite == null:
+		return
+	if sprite.animation != anim:
+		sprite.play(anim)
+
+
+func _hold_frame(sprite: AnimatedSprite2D, anim: String, frame_index: int) -> void:
+	if sprite == null:
+		return
+	_ensure_anim(sprite, anim)
+	var count: int = sprite.sprite_frames.get_frame_count(anim)
+	sprite.frame = clampi(frame_index, 0, count - 1)
+	sprite.pause()
+
+
+func _hold_last_frame(sprite: AnimatedSprite2D, anim: String) -> void:
+	if sprite == null:
+		return
+	_hold_frame(sprite, anim, sprite.sprite_frames.get_frame_count(anim) - 1)
+
+
+## §6.9 临界闪：只作用于 body，亮度在 WHITE/1.6× 间逐物理帧切换；不碰武器层。
+func _apply_windup_flash(active: bool) -> void:
+	if _body_sprite == null:
+		return
+	if not active:
+		_body_sprite.modulate = Color.WHITE
+		return
+	_body_sprite.modulate = WINDUP_FLASH_COLOR if Engine.get_physics_frames() % 2 == 0 else Color.WHITE
+
+
+## 每帧同步 state→动画；只读写精灵属性，不改 velocity/_state/_state_elapsed/hitbox/health。
+## 武器橙由烘焙帧提供（windup/sweep 条带已含 #f77622），运行时零染色，避免整层染色。
+func _update_visual(_delta: float) -> void:
+	if _body_sprite == null or _weapon_sprite == null:
+		return
+	_body_sprite.flip_h = _facing < 0
+	_weapon_sprite.flip_h = _facing < 0
+	_weapon_sprite.visible = _state != STATE_DEAD
+	_weapon_sprite.modulate = Color.WHITE
+	_windup_hold_active = false
+	var body_anim: String = "idle"
+	match _state:
+		STATE_PATROL:
+			body_anim = "walk" if ai_enabled else "idle"
+		STATE_ALERT:
+			body_anim = "idle"
+		STATE_CHASE:
+			body_anim = "walk"
+		STATE_WINDUP:
+			body_anim = "windup"
+			_ensure_anim(_body_sprite, body_anim)
+			_ensure_anim(_weapon_sprite, body_anim)
+			if _attack_elapsed >= _anim_duration(MossguardBodyFrames, body_anim):
+				_windup_hold_active = true
+				_hold_last_frame(_body_sprite, body_anim)
+				_hold_last_frame(_weapon_sprite, body_anim)
+				_apply_windup_flash(true)
+			else:
+				_apply_windup_flash(false)
+			return
+		STATE_ACTIVE:
+			body_anim = "sweep"
+		STATE_RECOVER:
+			body_anim = "sweep"
+		STATE_STAGGER:
+			body_anim = "stagger"
+		STATE_DEAD:
+			body_anim = "death"
+		_:
+			body_anim = "idle"
+	_apply_windup_flash(false)
+	_ensure_anim(_body_sprite, body_anim)
+	if _state == STATE_DEAD:
+		return
+	_ensure_anim(_weapon_sprite, body_anim)
+	if _state == STATE_RECOVER:
+		_hold_last_frame(_body_sprite, body_anim)
+		_hold_last_frame(_weapon_sprite, body_anim)
 
 
 ## 每帧推进弹反硬直计时与判定框生命周期（M3 批 6）。D6-2：招式 spawn 即 active，
@@ -115,6 +248,7 @@ func _physics_process(delta: float) -> void:
 				node.queue_free()
 		index -= 1
 	_ai_tick(delta)
+	_update_visual(delta)
 
 
 ## 受击唯一入口（由玩家 Hitbox → Hurtbox 转交）：kind 白名单 → 无敌早退 → 扣血 → 日志 → 反应。
@@ -303,6 +437,7 @@ func activate_ai() -> void:
 	_windup_hits = 0
 	ai_enabled = true
 	_enter_state(STATE_PATROL)
+	_update_visual(0.0)
 
 
 func _ai_tick(delta: float) -> void:
@@ -388,6 +523,7 @@ func _enter_state(next: String) -> void:
 	_state = next
 	## 纯字符串日志，不带数字 key（数字 key 会成为新 golden 指标）
 	print("[mossguard] ai event=state from=%s to=%s" % [previous, next])
+	_update_visual(0.0)
 
 
 func _target() -> Node2D:
@@ -453,4 +589,5 @@ func reset_full() -> void:
 	if _hurtbox != null:
 		_hurtbox.set_disabled(false)
 	_enter_state(STATE_PATROL)
+	_update_visual(0.0)
 	print("[mossguard] ai event=reset")

@@ -1,5 +1,5 @@
 extends Node
-## RK-031 苔甲卫 AI 探针（M4 批 1）：13 个 tag，见 out/exec-m1m2-fix/M4-batch01-dev.md §6。
+## RK-031 苔甲卫 AI 探针（M4 批 1）：14 个 tag，见 out/exec-m1m2-fix/M4-batch01-dev.md §6。
 ## 只读状态事实、不写 res://；阈值由 .tres 派生；全局帧护栏；fails>0 → exit 1。
 const E = preload("res://scripts/enemies/mossguard_enemy.gd")
 const P = preload("res://scripts/player/player.gd")
@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _c_hurt_kb()
 	await _c_death()
 	await _c_parry()
+	await _c_stagger_dormant()
 	print("[probe] summary fails=%d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 func _floor() -> void:
@@ -189,6 +190,16 @@ func _c_death() -> void:
 	await _step(20)
 	_check("AI_death", hp_before == 5 and lethal and dead and no_atk and e._state == "dead",
 		"hp=%d lethal=%s dead=%s" % [hp_before, str(lethal), str(dead)])
+## F3：ai_enabled=false（休眠/探针态）时 stagger 到期不得自行转 chase/windup/active，也不得位移。
+func _c_stagger_dormant() -> void:
+	await _reset(160.0)
+	var x0: float = e.global_position.x
+	e.stagger(S.stagger_duration)
+	await _step(_frames(S.stagger_duration) + 6)
+	var st: String = e._state
+	_check("AI_stagger_dormant", not e.ai_enabled and st != "chase" and st != "windup" and st != "active"
+		and e.velocity == Vector2.ZERO and absf(e.global_position.x - x0) < 0.01 and _boxes() == 0,
+		"state=%s v=%s" % [st, str(e.velocity)])
 func _c_parry() -> void:
 	if await _windup(20.0) < 0:
 		_check("AI_parry", false, "no_windup")

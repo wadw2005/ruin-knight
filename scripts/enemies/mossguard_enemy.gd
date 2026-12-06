@@ -316,7 +316,7 @@ func _ai_tick(delta: float) -> void:
 		velocity = Vector2(float(_knockback_dir) * stats.knockback, 0.0) if _knockback_remaining > 0.0 else Vector2.ZERO
 		if ai_enabled:
 			move_and_slide()
-		if _stagger_remaining <= 0.0:
+		if _stagger_remaining <= 0.0 and ai_enabled:
 			_enter_state(STATE_CHASE if _target() != null else STATE_PATROL)
 		return
 	if not ai_enabled:

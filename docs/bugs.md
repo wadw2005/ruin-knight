@@ -125,6 +125,12 @@
 > 2026-12-06 追加 BUG-167（RK031-VIS 转正，苔甲卫视觉四缺口方案 A 批 5A 落地：前摇 0.55 s 变色/锤头橙可弹反/3f@6+0.05 s 预警帧 hold/AnimatedSprite2D 挂点），转自:RK031-VIS
 > 2026-12-06 追加 BUG-168（RK033-VIS 转正，苔鸦六态映射 + telegraph 0.40 s hold 承接落点虚影 + STAGGER 复用收翅，批 5A 落地），转自:RK033-VIS
 
+> 2026-12-06 追加 BUG-169（RK031-VIS-RECOVER 转正，RECOVER 改 stagger frame0 零橙像素 + EV_MG_recover 判别化断言橙==0，批 5B 落地），转自:RK031-VIS-RECOVER
+> 2026-12-06 追加 BUG-170（RK031-VIS-PROBE 转正，EV_MG_recover 复用 _count_orange 判别化消除假绿，批 5B 落地），转自:RK031-VIS-PROBE
+> 2026-12-06 追加 BUG-171（RK031-VIS-DOC 转正，batch05A dev §5.7 回改注记 m02004 取代运行时染橙为烘焙橙静态断言，文档未入库），转自:RK031-VIS-DOC
+> 2026-12-06 追加 BUG-172（RK033-GROUND 转正，_probe_ground 向下 raycast 层 1 命中/回退两路探针，批 5B 落地），转自:RK033-GROUND
+> 2026-12-06 追加 BUG-173（RK034-VIS 转正，倒地淡出 death_fade_duration=0.70 入 player_tuning.tres + 重生 alpha 复位探针，批 5B 落地），转自:RK034-VIS
+
 ### 2.3 初版编号对照（2026-11-28 对账）
 
 初版 B-01..B-10 只在 2026-11-15 的初版计划中使用；B-01..B-05 的现行号仍有效。

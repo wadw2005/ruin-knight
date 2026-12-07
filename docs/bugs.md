@@ -130,6 +130,7 @@
 > 2026-12-06 追加 BUG-171（RK031-VIS-DOC 转正，batch05A dev §5.7 回改注记 m02004 取代运行时染橙为烘焙橙静态断言，文档未入库），转自:RK031-VIS-DOC
 > 2026-12-06 追加 BUG-172（RK033-GROUND 转正，_probe_ground 向下 raycast 层 1 命中/回退两路探针，批 5B 落地），转自:RK033-GROUND
 > 2026-12-06 追加 BUG-173（RK034-VIS 转正，倒地淡出 death_fade_duration=0.70 入 player_tuning.tres + 重生 alpha 复位探针，批 5B 落地），转自:RK034-VIS
+> 2026-12-07 追加 BUG-174（M4-CI-P4 转正，P4_hole_no_skin 恒假——现象=CI runtime_probes exit 1 / data_contract_runtime_test exit 1；根因=6A terrain 替换 TextureRect 皮肤口径、graybox_level.gd:306 旧 skin 路径不再执行两边 0；修复=t47 双路判据 terrain tiles 与旧 TextureRect 两路都过才 PASS；防复发=每批本地跑全部 17 个运行时场景（12 探针 + 5 回归）不只探针；证据=CI job 146660471065 + 本机复现），转自:M4-CI-P4
 
 ### 2.3 初版编号对照（2026-11-28 对账）
 

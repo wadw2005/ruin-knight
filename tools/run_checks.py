@@ -101,6 +101,8 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     "scenes/tests/enemy_visual_probe.tscn",
     # M4 批 6B（RK-036）：L1 成品 S5–S8 验收（地形/检查点/敌人休眠/S5 空域/回血/重生/目标）。
     "scenes/tests/l1_final_probe.tscn",
+    # M4 批 7（RK-037）：玩家血条 HUD（60x4 常驻 (8,8)，受伤同帧掉格）。
+    "scenes/tests/hud_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",

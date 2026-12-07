@@ -19,6 +19,8 @@ const AnimConsts = preload("res://scripts/shared/anim_consts.gd")
 const HealthComponentRes = preload("res://scripts/components/health_component.gd")
 const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
 const HitboxRes = preload("res://scripts/components/hitbox.gd")
+## 血条 HUD（RK-037）：运行时装配到 Player 子树，不改 scenes/player.tscn。
+const PlayerHpBarRes = preload("res://scripts/ui/player_hp_bar.gd")
 ## kind 允许集唯一来源：scripts/shared/combat_consts.gd
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
 
@@ -151,6 +153,7 @@ func _ready() -> void:
 	_apply_graybox_visibility()
 	_play_state("idle")
 	_setup_combat_components()
+	_setup_hud()
 
 
 ## 装配受击组件（M3 批 2）：HealthComponent 管血/无敌，Hurtbox 检测攻击框。
@@ -196,6 +199,18 @@ func _setup_combat_components() -> void:
 	add_child(_hitbox)
 	## add_child 触发 _ready 把 monitorable 置 true；此处再关，active 窗口才开（R6）
 	_hitbox.monitorable = false
+
+
+## 血条 HUD（RK-037）：只在 Player 子树内建 CanvasLayer；graybox_dump 的 SKIP_NAMES
+## 含 "Player"（tools/graybox_dump.gd:25），整棵子树不入 dump，故不新增 golden 指标。
+## _health 为空（tuning 缺失）时静默跳过，不产生半初始化 HUD。
+func _setup_hud() -> void:
+	if _health == null:
+		return
+	var hud: PlayerHpBarRes = PlayerHpBarRes.new()
+	hud.name = "PlayerHpBar"
+	add_child(hud)
+	hud.setup(_health)
 
 
 ## 灰盒可见性：默认关（看精灵），调试时把 show_graybox 打开做位置对照。

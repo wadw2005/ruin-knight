@@ -1,0 +1,28 @@
+[gd_scene format=3 uid="uid://cu8q2m3kjpfce"]
+
+[ext_resource type="Script" path="res://scripts/levels/graybox_level.gd" id="1_level"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/debug/fps_monitor.gd" id="4_fps"]
+[ext_resource type="PackedScene" path="res://scenes/backgrounds/parallax_bg.tscn" id="5_bg"]
+[ext_resource type="Resource" path="res://data/levels/l2_layout.tres" id="6_layout"]
+
+[node name="L2Ruin" type="Node2D"]
+script = ExtResource("1_level")
+art_skin = true
+use_terrain = true
+layout = ExtResource("6_layout")
+level_id = "l2"
+
+[node name="Background" parent="." instance=ExtResource("5_bg")]
+scene_key = "l2_ruin"
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector2(24, 148)
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(160, 90)
+script = ExtResource("3_camera")
+
+[node name="FpsMonitor" type="Node" parent="."]
+script = ExtResource("4_fps")

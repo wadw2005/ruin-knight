@@ -176,6 +176,11 @@ func _probe_graybox_hole() -> void:
 	var hole: Dictionary = await _graybox_with_segments(true, false)
 	var solid_skin: Dictionary = await _graybox_with_segments(false, true)
 	var hole_skin: Dictionary = await _graybox_with_segments(true, true)
+	## 旧纹理路径（use_terrain=false）独立留一组，保证 P4 双路判据都被真实执行。
+	var legacy_solid: Dictionary = await _graybox_with_segments(false, false, false)
+	var legacy_hole: Dictionary = await _graybox_with_segments(true, false, false)
+	var legacy_solid_skin: Dictionary = await _graybox_with_segments(false, true, false)
+	var legacy_hole_skin: Dictionary = await _graybox_with_segments(true, true, false)
 	var layout: Variant = solid["layout"]
 	_check("P4_base_solid", int(solid["bodies"]) >= 1 and int(solid["shapes"]) >= 1,
 		"bodies=%d shapes=%d" % [int(solid["bodies"]), int(solid["shapes"])])
@@ -189,21 +194,31 @@ func _probe_graybox_hole() -> void:
 		"want=%s got=%s" % [str(pit_color), str(hole["polygons"])])
 	_check("P4_solid_visual", (solid["polygons"] as Array).has(ground_color),
 		"want=%s got=%s" % [str(ground_color), str(solid["polygons"])])
-	_check("P4_hole_no_skin",
-		int(hole_skin["textures"]) == int(hole["textures"])
-			and int(solid_skin["textures"]) > int(solid["textures"]),
-		"hole_skin=%d hole=%d solid_skin=%d solid=%d" % [
+	## Terrain 路径：坑段不能刷瓦片，且实心段必须真的刷出瓦片。
+	var terrain_ok: bool = int(solid["tiles"]) > 0 \
+		and int(hole["tiles"]) == 0 \
+		and int(hole_skin["tiles"]) == int(hole["tiles"])
+	## 旧纹理路径：沿用原判据（坑不换皮，实心换皮后 TextureRect 增量 > 0）。
+	var legacy_ok: bool = int(legacy_hole_skin["textures"]) == int(legacy_hole["textures"]) \
+		and int(legacy_solid_skin["textures"]) > int(legacy_solid["textures"])
+	_check("P4_hole_no_skin", terrain_ok and legacy_ok,
+		"terrain: hole_skin_tiles=%d hole_tiles=%d solid_tiles=%d; legacy: hole_skin_textures=%d hole_textures=%d solid_skin_textures=%d solid_textures=%d; textures: hole_skin=%d hole=%d solid_skin=%d solid=%d" % [
+			int(hole_skin["tiles"]), int(hole["tiles"]), int(solid["tiles"]),
+			int(legacy_hole_skin["textures"]), int(legacy_hole["textures"]),
+			int(legacy_solid_skin["textures"]), int(legacy_solid["textures"]),
 			int(hole_skin["textures"]), int(hole["textures"]),
 			int(solid_skin["textures"]), int(solid["textures"])])
 
 
-## 用单段 layout 副本实例化 L1 灰盒关卡，返回碰撞体 / 碰撞形状 / 换皮矩形数 / 多边形颜色。
-func _graybox_with_segments(hole: bool, art_skin: bool) -> Dictionary:
+## 用单段 layout 副本实例化 L1 灰盒关卡，返回碰撞体 / 碰撞形状 / 换皮矩形数 / 瓦片数 / 多边形颜色。
+func _graybox_with_segments(hole: bool, art_skin: bool, use_terrain: bool = true) -> Dictionary:
 	var level: Node2D = LevelScene.instantiate() as Node2D
 	var base: Resource = level.get("layout")
 	var copy: Resource = base.duplicate()
 	var seg: Resource = SegmentRes.new()
-	seg.set("rect", Rect2(64.0, 96.0, 32.0, 32.0))
+	## 纵向 100 = 4 + 16*6，与 _build_terrain 的 16 px 网格（原点 y=4）对齐；
+	## 若用 96，terrain 守卫会判 off-grid 并跳过，P4 的 tiles 分支就永远取不到正值。
+	seg.set("rect", Rect2(64.0, 100.0, 32.0, 32.0))
 	seg.set("kind", "ground")
 	seg.set("hole", hole)
 	var segs: Array = (copy.get("segments") as Array).duplicate()
@@ -213,6 +228,7 @@ func _graybox_with_segments(hole: bool, art_skin: bool) -> Dictionary:
 	copy.set("debug_pit", PROBE_PIT_COLOR)
 	level.set("layout", copy)
 	level.set("art_skin", art_skin)
+	level.set("use_terrain", use_terrain)
 	add_child(level)
 	await get_tree().process_frame
 	var info: Dictionary = {
@@ -220,6 +236,7 @@ func _graybox_with_segments(hole: bool, art_skin: bool) -> Dictionary:
 		"bodies": _count_class(level, "StaticBody2D"),
 		"shapes": _count_class(level, "CollisionShape2D"),
 		"textures": _count_class(level, "TextureRect"),
+		"tiles": _count_tiles(level),
 		"polygons": _polygon_colors(level),
 	}
 	level.queue_free()
@@ -231,6 +248,16 @@ func _count_class(node: Node, cls: String) -> int:
 	var total: int = 1 if node.get_class() == cls else 0
 	for child: Node in node.get_children():
 		total += _count_class(child, cls)
+	return total
+
+
+## TileMapLayer 已用格数（递归）；没有 Terrain 层时返回 0，供 P4 选判据口径。
+func _count_tiles(node: Node) -> int:
+	var total: int = 0
+	if node is TileMapLayer:
+		total += (node as TileMapLayer).get_used_cells().size()
+	for child: Node in node.get_children():
+		total += _count_tiles(child)
 	return total
 
 

@@ -20,7 +20,7 @@ var _fails: int = 0
 func _ready() -> void:
 	await get_tree().process_frame
 
-	var cold: Node = await _spawn(LAYOUT, "cold")
+	var cold: Node = await _spawn(LAYOUT, "cold", false)
 	var cold_stats: Dictionary = _palette_stats(cold)
 	_check("palette_cold", cold_stats["cold"] > 0 and cold_stats["warm"] == 0,
 		"cold_skin=%d warm_skin=%d" % [cold_stats["cold"], cold_stats["warm"]])
@@ -31,28 +31,38 @@ func _ready() -> void:
 
 	var warm_layout: Resource = LAYOUT.duplicate()
 	warm_layout.set("tile_palette", "warm")
-	var warm: Node = await _spawn(warm_layout, "warm")
+	var warm: Node = await _spawn(warm_layout, "warm", false)
 	var warm_stats: Dictionary = _palette_stats(warm)
 	_check("palette_warm", warm_stats["warm"] > 0 and warm_stats["cold"] == 0,
 		"cold_skin=%d warm_skin=%d" % [warm_stats["cold"], warm_stats["warm"]])
 
 	var bad_layout: Resource = LAYOUT.duplicate()
 	bad_layout.set("tile_palette", "sepia")
-	var bad: Node = await _spawn(bad_layout, "unknown")
+	var bad: Node = await _spawn(bad_layout, "unknown", false)
 	var bad_stats: Dictionary = _palette_stats(bad)
 	_check("palette_unknown_fallback", bad_stats["warm"] > 0 and bad_stats["cold"] == 0,
 		"cold_skin=%d warm_skin=%d" % [bad_stats["cold"], bad_stats["warm"]])
 
 	_check("tileset_cold", _l2_uses_cold_tileset(), "l2_temple tile_set")
 
+	## RK-035：L1 主路径改为运行时 Terrain 整块刷；旧 Skin* 节点在 use_terrain=true 时必须一个都不出现。
+	var terrain: Node = await _spawn(LAYOUT, "terrain", true)
+	var terrain_layer: TileMapLayer = terrain.get_node_or_null("Terrain") as TileMapLayer
+	var terrain_cells: int = terrain_layer.get_used_cells().size() if terrain_layer != null else 0
+	var skin_nodes: int = _count_skin_nodes(terrain)
+	_check("terrain_layer", terrain_layer != null and terrain_layer.tile_set != null
+		and terrain_cells > 0 and skin_nodes == 0,
+		"layer=%s cells=%d skin=%d" % [str(terrain_layer != null), terrain_cells, skin_nodes])
+
 	print("[verify] tile_palette fails=%d" % _fails)
 	get_tree().quit(1 if _fails > 0 else 0)
 
 
 ## 按给定 layout 起一份关卡实例，等一帧让它建完 Skin* 节点。
-func _spawn(layout: Resource, tag: String) -> Node:
+func _spawn(layout: Resource, tag: String, use_terrain: bool = false) -> Node:
 	var inst: Node = LEVEL_SCENE.instantiate()
 	inst.set("layout", layout)
+	inst.set("use_terrain", use_terrain)
 	inst.name = "Probe_" + tag
 	add_child(inst)
 	await get_tree().process_frame
@@ -88,6 +98,16 @@ func _palette_stats(level: Node) -> Dictionary:
 			continue
 		stats["single"] += 1
 	return stats
+
+
+## Terrain 路径下不应再出现任何旧 Skin* 视觉节点。
+func _count_skin_nodes(level: Node) -> int:
+	var count: int = 0
+	for child: Node in level.get_children():
+		var node_name: String = String(child.name)
+		if node_name.begins_with("SkinTop_") or node_name.begins_with("SkinFill_") or node_name.begins_with("SkinFoundation_"):
+			count += 1
+	return count
 
 
 ## L2 是纯 TileMapLayer 场景：断言它挂的是冷色 TileSet（同一套暖色原件仍是 Boss 关的备选）。

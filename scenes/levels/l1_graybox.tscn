@@ -10,6 +10,7 @@
 [node name="L1Graybox" type="Node2D" unique_id=529717648]
 script = ExtResource("1_level")
 art_skin = true
+use_terrain = true
 layout = ExtResource("6_layout")
 level_id = "l1"
 

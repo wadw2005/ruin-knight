@@ -15,11 +15,22 @@ const UIFontRes := preload("res://scripts/ui/ui_font_8x8.gd")
 const LevelGeometry := preload("res://scripts/shared/level_geometry.gd")
 ## 回血泉（RK-034）：一次性回满，trigger 尺寸/压暗色调全部来自 prop_def。
 const HealSpringRes := preload("res://scripts/levels/heal_spring.gd")
+## RK-035：L1 地形用 temple_tileset 的 Terrain 数据整块刷；碰撞仍由 _add_segment 的 StaticBody2D 提供。
+const TEMPLE_TILESET: TileSet = preload("res://assets/tiles/temple/temple_tileset.tres")
 
 ## 换皮（RK-023）：true 时用瓦片铺地形视觉 + 贴图道具，碰撞仍由 StaticBody2D 提供；
 ## false 时画纯色灰盒块（地形色取 layout.debug_color_for()，道具色取 prop.debug_color），
 ## 用于排查历史遗留 / 未换皮关卡。瓦片表仍在脚本里（tile_skin 资源类未接线，已按 GX-08 删除）。
 @export var art_skin: bool = false
+## true 时运行时建 TileMapLayer 并用 set_cells_terrain_connect 整块刷 terrain（RK-035）；
+## false 保留旧的逐段 TextureRect skin 路径（test_room / tile_palette_test 的 warm/cold 分支）。
+@export var use_terrain: bool = false
+## false 时敌人只实例化、不进入战斗：受击框/碰撞层关闭且不激活 AI（l1_traversal_test 用）。
+@export var combat_enabled: bool = true
+
+## 敌人唤醒的纵向容差：高台泣石像 y=84 与地面玩家 y=148 差 64 px，
+## 若只按敌人自身 detect_range.y（48）判定会永不被唤醒；该常量只用于唤醒判定，不参与战斗结算。
+const VERTICAL_WAKE_TOLERANCE: float = 64.0
 
 @export var layout: LevelLayoutRes = null
 ## 关卡身份：存档只记这个 id（不记 .tres 路径），三关从头搭建时各场景自己填。
@@ -76,6 +87,8 @@ var _run_start_msec: int = 0
 ## 死亡重生（RK-034）：died 只置标记，延迟 respawn_delay 后再落位（不在信号回调里传送）。
 var _respawn_pending: bool = false
 var _respawn_timer: float = 0.0
+## 本关实例化的敌人（RK-035）：只在玩家靠近时激活，combat_enabled=false 时不参与战斗。
+var _spawned_enemies: Array[Node2D] = []
 
 
 func _ready() -> void:
@@ -87,6 +100,7 @@ func _ready() -> void:
 	_cold_palette = _resolve_cold_palette()
 	_run_start_msec = Time.get_ticks_msec()
 	_build_segments()
+	_build_terrain()
 	_build_markers()
 	_build_zones()
 	_build_checkpoints()
@@ -150,6 +164,8 @@ func _physics_process(delta: float) -> void:
 		## 通关即锁（BUG-081）：门开之后不再计数重生，掉出房间也拉回门口，避免无限下坠。
 		_keep_in_arena()
 		return
+	if combat_enabled:
+		_activate_nearby_enemies()
 	if _player.global_position.y > layout.fall_limit:
 		_respawn_count += 1
 		## CAND-2-03：检查点重生点不再直接信任 (x - trigger_offset.x, floor_y)——
@@ -187,6 +203,9 @@ func _apply_death_respawn() -> void:
 ## 敌人复位（RK-034，单层）：只复位出生 x ≥ 重生点的敌人——重生点左侧已清过的区域不复活。
 ## 多层关卡（RK-038/039）需要按楼层/区域过滤，本批不支持，见开发文档 §11。
 func _reset_enemies(anchor_x: float) -> void:
+	## combat_enabled=false 时敌人受击框被禁用；reset_full 会重新打开，必须整段跳过。
+	if not combat_enabled:
+		return
 	for enemy: Node in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(enemy):
 			continue
@@ -284,7 +303,7 @@ func _add_segment(top_left: Vector2, size: Vector2, kind: String, hole: bool, on
 		segment_visual.position = Vector2(0.0, h * 0.5 - 2.0)
 	body.add_child(segment_visual)
 	add_child(body)
-	if art_skin:
+	if art_skin and not use_terrain:
 		_add_skin(x, y, w, h, kind)
 
 
@@ -336,6 +355,74 @@ func _atlas_cell(atlas: Texture2D, cell: Vector2i) -> AtlasTexture:
 	tex.atlas = atlas
 	tex.region = Rect2(float(cell.x) * SKIN_TILE, float(cell.y) * SKIN_TILE, SKIN_TILE, SKIN_TILE)
 	return tex
+
+
+## RK-035：运行时 Terrain 整块刷（A 方案）。只处理 ground/step/platform/ceiling；
+## 碰撞不交给 TileMapLayer（collision_enabled=false），避免与 _add_segment 的 StaticBody2D 双碰撞。
+func _build_terrain() -> void:
+	if not use_terrain:
+		return
+	var layer: TileMapLayer = TileMapLayer.new()
+	layer.name = "Terrain"
+	layer.tile_set = TEMPLE_TILESET
+	## 格子行 9 的顶 = 4 + 9*16 = 148（与 data/levels/l1_layout.tres 的地面顶一致）。
+	layer.position = Vector2(0.0, 4.0)
+	layer.z_index = -2
+	layer.collision_enabled = false
+	var terrain_cells: Array[Vector2i] = []
+	var terrain_seen: Dictionary = {}
+	var special_cells: Array[Dictionary] = []
+	for seg: LevelSegmentRes in layout.segments:
+		if seg.hole:
+			continue
+		var rect: Rect2 = seg.rect
+		if not _terrain_rect_on_grid(rect, seg.kind):
+			continue
+		var x0: int = int(round(rect.position.x / SKIN_TILE))
+		var y0: int = int(round((rect.position.y - 4.0) / SKIN_TILE))
+		var x1: int = int(round((rect.position.x + rect.size.x) / SKIN_TILE)) - 1
+		var y1: int = int(round((rect.position.y + rect.size.y - 4.0) / SKIN_TILE)) - 1
+		match seg.kind:
+			"ground", "step":
+				for cy: int in range(y0, y1 + 1):
+					for cx: int in range(x0, x1 + 1):
+						_add_terrain_cell(terrain_cells, terrain_seen, Vector2i(cx, cy))
+				if seg.kind == "ground" and rect.size.y <= SKIN_TILE:
+					for row: int in range(FOUNDATION_ROWS):
+						for cx: int in range(x0, x1 + 1):
+							_add_terrain_cell(terrain_cells, terrain_seen,
+								Vector2i(cx, y1 + 1 + row))
+			"platform":
+				for cx: int in range(x0, x1 + 1):
+					special_cells.append({"cell": Vector2i(cx, y0), "atlas": Vector2i(2, 1)})
+			"ceiling":
+				for cx: int in range(x0, x1 + 1):
+					special_cells.append({"cell": Vector2i(cx, y0), "atlas": Vector2i(3, 1)})
+	if not terrain_cells.is_empty():
+		layer.set_cells_terrain_connect(terrain_cells, 0, 0)
+	for entry: Dictionary in special_cells:
+		layer.set_cell(entry["cell"], 1, entry["atlas"], 0)
+	add_child(layer)
+
+
+## 16 px 网格守卫：Terrain 不能落半格；布局数据越界时报错并跳过该段，不静默贴错。
+func _terrain_rect_on_grid(rect: Rect2, kind: String) -> bool:
+	## 横向 0 起算，纵向 4 起算：地面顶 y=148 必须保持（148 = 4 + 9*16），TileMapLayer 原点也在 y=4。
+	var x_ok: bool = absf(rect.position.x - round(rect.position.x / SKIN_TILE) * SKIN_TILE) <= 0.01
+	var y_ok: bool = absf((rect.position.y - 4.0) - round((rect.position.y - 4.0) / SKIN_TILE) * SKIN_TILE) <= 0.01
+	var w_ok: bool = absf(rect.size.x - round(rect.size.x / SKIN_TILE) * SKIN_TILE) <= 0.01
+	var h_ok: bool = absf(rect.size.y - round(rect.size.y / SKIN_TILE) * SKIN_TILE) <= 0.01
+	if x_ok and y_ok and w_ok and h_ok:
+		return true
+	push_error("[level] terrain_off_grid kind=%s rect=%s" % [kind, str(rect)])
+	return false
+
+
+func _add_terrain_cell(cells: Array[Vector2i], seen: Dictionary, cell: Vector2i) -> void:
+	if seen.has(cell):
+		return
+	seen[cell] = true
+	cells.append(cell)
 
 
 ## 段首行贴哪一格：地表用带苔藓帽的苔藓格，薄平台用 named 图集的平台格，天花板没有图集格可用。
@@ -471,6 +558,9 @@ func _build_markers() -> void:
 func _add_marker_prop(placement: PropPlacementRes, prop: PropDefRes) -> void:
 	_check_prop_data(prop, "x=%.0f" % placement.x)
 	if prop.behavior == "character":
+		if prop.enemy_script != null:
+			_add_enemy(prop, placement.x, placement.y)
+			return
 		_add_character_marker(prop.node_name, placement.x, placement.y,
 			prop.sprite_frames, prop.default_anim, prop.anim_offset)
 		return
@@ -597,6 +687,58 @@ func _add_character_marker(node_name: String, x: float, base_y: float,
 	else:
 		push_error("[level] character_anim_missing name=%s state=%s" % [node_name, state])
 	print("[level] character name=%s state=%s x=%.0f y=%.0f" % [node_name, state, x, base_y])
+
+
+## 敌人实例化（RK-035）：character prop 带 enemy_script 时直接生成 AI 实体，
+## 视觉由敌人脚本自己的 _build_visual() 建；不再额外叠一个动画 marker（避免双份视觉）。
+func _add_enemy(prop: PropDefRes, x: float, base_y: float) -> void:
+	if prop.enemy_stats == null:
+		push_error("[level] enemy_stats_missing prop=%s x=%.0f" % [prop.prop_id, x])
+		return
+	var enemy: Node2D = prop.enemy_script.new() as Node2D
+	if enemy == null:
+		push_error("[level] enemy_script_invalid prop=%s x=%.0f" % [prop.prop_id, x])
+		return
+	enemy.name = "%s_%.0f" % [prop.node_name, x]
+	enemy.set("stats", prop.enemy_stats)
+	enemy.position = Vector2(x, base_y)
+	add_child(enemy)
+	_spawned_enemies.append(enemy)
+	if not combat_enabled:
+		_disable_enemy_combat(enemy)
+	print("[level] enemy spawn name=%s x=%.0f y=%.0f combat=%s"
+		% [enemy.name, x, base_y, "on" if combat_enabled else "off"])
+
+
+## 只关战斗相关：碰撞层归零 + 受击框禁用；AI 本身在 ai_enabled=false 时已静止。
+func _disable_enemy_combat(enemy: Node2D) -> void:
+	enemy.set("collision_layer", 0)
+	enemy.set("collision_mask", 0)
+	var hurtbox: Node = enemy.get_node_or_null("Hurtbox")
+	if hurtbox is Area2D:
+		var area: Area2D = hurtbox as Area2D
+		area.collision_layer = 0
+		area.collision_mask = 0
+		area.monitoring = false
+		area.monitorable = false
+		if area.has_method("set_disabled"):
+			area.call("set_disabled", true)
+
+
+## 近距离激活：按各敌人自身探测盒（activation_extent）唤醒，避免全图敌人一起追玩家。
+## 纵向至少保留 VERTICAL_WAKE_TOLERANCE，保证高台敌人在玩家从下方经过时也能被唤醒。
+func _activate_nearby_enemies() -> void:
+	for enemy: Node2D in _spawned_enemies:
+		if not is_instance_valid(enemy):
+			continue
+		if not enemy.has_method("activate_ai"):
+			continue
+		if bool(enemy.get("ai_enabled")):
+			continue
+		var delta: Vector2 = enemy.global_position - _player.global_position
+		var extent: Vector2 = enemy.call("activation_extent")
+		if absf(delta.x) <= extent.x and absf(delta.y) <= maxf(extent.y, VERTICAL_WAKE_TOLERANCE):
+			enemy.call("activate_ai")
 
 
 # --- 检查点与终点 -----------------------------------------------------------

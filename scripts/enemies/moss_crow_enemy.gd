@@ -352,6 +352,13 @@ func _in_detect_range(target: Node2D) -> bool:
 	return absf(delta.x) <= float(stats.detect_range.x) and absf(delta.y) <= float(stats.detect_range.y)
 
 
+## 关卡唤醒半径：取自身探测盒尺寸，避免 level 端按敌人类型分支。
+func activation_extent() -> Vector2:
+	if stats == null:
+		return Vector2.ZERO
+	return Vector2(float(stats.detect_range.x), float(stats.detect_range.y))
+
+
 func _enter_state(next: String) -> void:
 	if next == _state:
 		return

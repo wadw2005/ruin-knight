@@ -196,6 +196,13 @@ func _in_detect_range(target: Node2D) -> bool:
 	return absf(delta.x) <= float(stats.detect_range.x) and absf(delta.y) <= float(stats.detect_range.y)
 
 
+## 关卡唤醒半径：取自身探测盒尺寸，避免 level 端按敌人类型分支。
+func activation_extent() -> Vector2:
+	if stats == null:
+		return Vector2.ZERO
+	return Vector2(float(stats.detect_range.x), float(stats.detect_range.y))
+
+
 ## 蓄力入态锁定：瞄准点 = 玩家脚底；朝向按水平差；弹道参数按开发文档 §4.4 一次算死。
 func _lock_aim(target: Node2D) -> void:
 	_aim_point = target.global_position

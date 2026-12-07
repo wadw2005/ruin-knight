@@ -537,6 +537,13 @@ func _can_detect(target: Node2D) -> bool:
 	return dx <= stats.detect_range and dy <= float(stats.attack_range.y)
 
 
+## 关卡唤醒半径：取自身探测盒尺寸，避免 level 端按敌人类型分支。
+func activation_extent() -> Vector2:
+	if stats == null:
+		return Vector2.ZERO
+	return Vector2(stats.detect_range, stats.detect_range)
+
+
 func _lost(target: Node2D) -> bool:
 	return absf(target.global_position.x - global_position.x) > stats.lose_range
 

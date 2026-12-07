@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/prop_def.gd" id="1_def"]
+[ext_resource type="SpriteFrames" path="res://data/sprite_frames/mossguard_body_frames.tres" id="2_frames"]
+[ext_resource type="Script" path="res://scripts/enemies/mossguard_enemy.gd" id="3_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/mossguard_stats.tres" id="4_stats"]
+
+[resource]
+script = ExtResource("1_def")
+behavior = "character"
+prop_id = "mossguard"
+node_name = "MossGuard"
+sprite_frames = ExtResource("2_frames")
+default_anim = "idle"
+anim_offset = Vector2(0, -16)
+enemy_script = ExtResource("3_enemy")
+enemy_stats = ExtResource("4_stats")

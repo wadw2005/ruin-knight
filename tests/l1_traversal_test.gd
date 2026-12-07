@@ -17,6 +17,8 @@ var _camera_y: float = 0.0
 
 func _ready() -> void:
 	_level = LEVEL_SCENE.instantiate() as Node2D
+	## RK-035：L1 现在有真实敌人；通行测试只测地形/机关，进关前关闭战斗，敌人保持 dormant。
+	_level.set("combat_enabled", false)
 	add_child(_level)
 	await get_tree().physics_frame
 	_player = _level.get_node("Player") as CharacterBody2D

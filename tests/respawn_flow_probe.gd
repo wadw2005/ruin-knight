@@ -79,8 +79,9 @@ func _build() -> void:
 
 
 func _find_spring() -> HealSpring:
+	## L1 布局现在自带 1184 的回血泉；探针追加的泉在 x=300，按位置取，避免取错实体。
 	for child: Node in level.get_children():
-		if child is Area2D and child.has_method("is_used"):
+		if child is Area2D and child.has_method("is_used") 			and absf((child as Area2D).position.x - HEAL_X) <= 0.5:
 			return child as HealSpring
 	return null
 

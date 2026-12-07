@@ -1,7 +1,9 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/resources/prop_def.gd" id="1_def"]
 [ext_resource type="SpriteFrames" path="res://data/sprite_frames/moss_crow_body_frames.tres" id="2_frames"]
+[ext_resource type="Script" path="res://scripts/enemies/moss_crow_enemy.gd" id="3_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/moss_crow_stats.tres" id="4_stats"]
 
 [resource]
 script = ExtResource("1_def")
@@ -11,3 +13,5 @@ node_name = "MossCrow"
 sprite_frames = ExtResource("2_frames")
 default_anim = "hover"
 anim_offset = Vector2(0, 0)
+enemy_script = ExtResource("3_enemy")
+enemy_stats = ExtResource("4_stats")

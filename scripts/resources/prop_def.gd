@@ -51,6 +51,12 @@ extends Resource
 @export var default_anim: String = ""
 ## 动画锚点偏移（像素）。
 @export var anim_offset: Vector2 = Vector2.ZERO
+## 可选：非空时该 character 不再播静态 marker，而是实例化敌人脚本（RK-035）。
+## 默认 null = 旧行为，保持动画 marker；不标 @required，避免所有 character .tres 被门禁强制带键。
+@export var enemy_script: Script
+## 敌人脚本的 stats 资源（mossguard_stats.tres / weeping_idol_stats.tres / moss_crow_stats.tres）。
+## 仅当 enemy_script 非空时必填；由 missing_fields() 按组合报缺。
+@export var enemy_stats: Resource
 
 @export_group("碰撞与触发")
 ## 实体碰撞盒尺寸（像素）；零 = 不挡人，不建 StaticBody2D。
@@ -83,6 +89,8 @@ func missing_fields() -> PackedStringArray:
 				missing.append("sprite_frames")
 			if default_anim == "":
 				missing.append("default_anim")
+			if enemy_script != null and enemy_stats == null:
+				missing.append("enemy_stats")
 		"checkpoint":
 			if texture == null:
 				missing.append("texture")

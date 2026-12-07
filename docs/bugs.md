@@ -131,6 +131,10 @@
 > 2026-12-06 追加 BUG-172（RK033-GROUND 转正，_probe_ground 向下 raycast 层 1 命中/回退两路探针，批 5B 落地），转自:RK033-GROUND
 > 2026-12-06 追加 BUG-173（RK034-VIS 转正，倒地淡出 death_fade_duration=0.70 入 player_tuning.tres + 重生 alpha 复位探针，批 5B 落地），转自:RK034-VIS
 > 2026-12-07 追加 BUG-174（M4-CI-P4 转正，P4_hole_no_skin 恒假——现象=CI runtime_probes exit 1 / data_contract_runtime_test exit 1；根因=6A terrain 替换 TextureRect 皮肤口径、graybox_level.gd:306 旧 skin 路径不再执行两边 0；修复=t47 双路判据 terrain tiles 与旧 TextureRect 两路都过才 PASS；防复发=每批本地跑全部 17 个运行时场景（12 探针 + 5 回归）不只探针；证据=CI job 146660471065 + 本机复现），转自:M4-CI-P4
+> 2026-12-07 追加 BUG-175（RK033-FLY-RULE 转正，飞行单位不参与物理碰撞 + L1 空域布置约束由批 6B l1_final_probe LF_s5_airspace 固化——S5 天窗 gap=64.0 mid=2000.0 ground=116.0 y=68.5 空域贯通、LF_enemy_count=9、LF_enemy_dormant 全休眠，exit 0 10/10；实体碰撞盒需求归 RK033-GROUND-L2），转自:RK033-FLY-RULE
+> 2026-12-07 追加 BUG-176（RK036-F1 转正，6B dev doc 抽样 cell 写错 (120,9)；根因=手写样本误取 S5 台阶下方空域 source=-1；修复=t53 改 dev doc :116 为 (120,7)、:130 注明 S5 平台顶 y=116→local112→cy=7 且 (120,9) 是平台下方空域；防复发=文档样本与探针实测值逐字对拍；证据=t54 复审确认探针 :120 输出 (120,7)=0 与文档一致），转自:RK036-F1
+> 2026-12-07 追加 BUG-177（RK036-F2 转正，LF_enemy_dormant 反向验证 R3；根因=t50 漏做 R3 且 t53 首测误改 l1_traversal 的 combat_enabled=false（错对象，traversal 不断言敌人休眠）致误判 R3 无法构造——属叙事错误非判别力缺失；修复=t54 复审按文档 §7 R3 正确执行——注释探针 tests/l1_final_probe.gd:47 的 combat_enabled=false（默认 true）——实测 LF_enemy_dormant ok=false detail=(combat=true woke=1) + summary fails=1 + exit1；防复发=反向验证先对文档、再对探针自身注入点执行；证据=t54 独立实跑红，恢复后 10/10 绿），转自:RK036-F2
+> 2026-12-07 追加 BUG-178（RK036-F3 转正，l1_final_probe 缺 Player 假绿；根因=_ready 只判 level==null 未判 p==null，Player 缺失会 null 解引用、协程中断、永不 quit(1)（挂起至超时非干净红）；修复=t53 加 p 空守卫（p==null → LF_build ok=false detail=(player_missing) + summary fails=1 + quit(1)），_build 改 get_node_or_null 且不重复计数；防复发=探针节点获取统一 get_node_or_null + fail-closed 守卫；证据=缺 Player 无守卫时 exit0 + null SCRIPT ERROR=假绿，加守卫后 exit1；t54 复审 Player_MISSING 改名夹具 exit1 确认），转自:RK036-F3
 
 ### 2.3 初版编号对照（2026-11-28 对账）
 

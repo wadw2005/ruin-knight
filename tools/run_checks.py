@@ -103,6 +103,8 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     "scenes/tests/l1_final_probe.tscn",
     # M4 批 7（RK-037）：玩家血条 HUD（60x4 常驻 (8,8)，受伤同帧掉格）。
     "scenes/tests/hud_probe.tscn",
+    # M4 批 8A（RK-038）：L2 成品灰盒 S0–S4（地形/坑/崩台/检查点/敌人分区）。
+    "scenes/tests/l2_final_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",
@@ -112,6 +114,8 @@ RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     # C-02 静态几何门禁：level_data_check 校验 spawn/segment/zone/trigger/goal 落点，
     # 不接进这里就只在人工采集 golden 时才跑，等于「有判据没门禁」。
     "scenes/tests/level_data_check.tscn",
+    # M4 批 8A（RK-038）：L2 成品灰盒有界启动（场景不自退，靠 --quit-after 600 收尾）。
+    "scenes/levels/l2_ruin.tscn",
 )
 RUNTIME_TIMEOUT_S = 180
 
@@ -210,6 +214,9 @@ def run_runtime_probes(require_godot: bool = False) -> tuple[str, int, str]:
     scenes += [(scene, False) for scene in RUNTIME_REGRESSION_SCENES]
     for scene, expect_probe in scenes:
         cmd = [godot, "--headless", "--path", str(ROOT), "--scene", scene]
+        # 关卡场景不自退（顶部有 FpsMonitor / 没有探针的 quit），回归必须加有界帧数。
+        if scene.startswith("scenes/levels/"):
+            cmd += ["--quit-after", "600"]
         try:
             proc = subprocess.run(
                 cmd,

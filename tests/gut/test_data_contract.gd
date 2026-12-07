@@ -68,6 +68,10 @@ const WeepingIdolStatsScript = preload("res://scripts/resources/weeping_idol_sta
 const MossCrowStatsScript = preload("res://scripts/resources/moss_crow_stats.gd")
 ## 回血泉道具契约（M4 批 4）：heal 行为进白名单，used_modulate 由 .tres 提供。
 const PropDefScript = preload("res://scripts/resources/prop_def.gd")
+## 关卡段/布局字段清单（M4 批 8A）：崩台三字段默认必须是空值。
+const LevelSegmentScript = preload("res://scripts/resources/level_segment.gd")
+const LevelLayoutScript = preload("res://scripts/resources/level_layout.gd")
+const L2_LAYOUT: String = "res://data/levels/l2_layout.tres"
 
 ## 在 tracked 文档里找含 marker 的表格行（begins_with("| ")）。
 func _table_row_line(doc_path: String, marker: String) -> String:
@@ -284,3 +288,36 @@ func test_gut_runner_count_line_format() -> void:
 	assert_true("[gut] pass=%d fail=%d" in text, "runner 打印 [gut] pass/fail 计数行")
 	assert_true("fail_count > 0" in text and "pass_count == 0" in text, "fail>0 或 0 用例 → exit 1")
 
+## ①M4 批 8A：L2 布局/崩台数据契约（17 segments/10 zones/24 props + 三字段落数据）。
+func test_l2_layout_and_collapse_contract() -> void:
+	var seg: LevelSegmentScript = LevelSegmentScript.new()
+	assert_false(seg.collapse, "LevelSegment.collapse 默认 false（普通段旧行为）")
+	assert_almost_eq(seg.collapse_delay, 0.0, 0.0001, "collapse_delay 默认 0，不写死 0.60")
+	assert_almost_eq(seg.collapse_reset_delay, 0.0, 0.0001, "collapse_reset_delay 默认 0，不写死 2.00")
+
+	assert_true(ResourceLoader.exists(L2_LAYOUT), "l2_layout.tres 已交付")
+	var layout: LevelLayoutScript = load(L2_LAYOUT)
+	assert_not_null(layout, "l2_layout 可加载")
+	assert_almost_eq(layout.level_width, 4208.0, 0.0001, "level_width = 4208（16 网格终点）")
+	assert_eq(layout.segments.size(), 17, "segments = 17")
+	assert_eq(layout.zones.size(), 10, "zones = 10")
+	assert_eq(layout.props.size(), 24, "props = 24（7 非敌 + 17 敌）")
+
+	var collapse_count: int = 0
+	var grid_bad: int = 0
+	for item: LevelSegmentScript in layout.segments:
+		if item.collapse:
+			collapse_count += 1
+			assert_almost_eq(item.collapse_delay, 0.60, 0.0001, "崩台 collapse_delay = 0.60 s")
+			assert_almost_eq(item.collapse_reset_delay, 2.00, 0.0001, "崩台 collapse_reset_delay = 2.00 s")
+		var x: float = item.rect.position.x
+		var y: float = item.rect.position.y - 4.0
+		var w: float = item.rect.size.x
+		var h: float = item.rect.size.y
+		if absf(x - roundf(x / 16.0) * 16.0) > 0.01 \
+				or absf(y - roundf(y / 16.0) * 16.0) > 0.01 \
+				or absf(w - roundf(w / 16.0) * 16.0) > 0.01 \
+				or absf(h - roundf(h / 16.0) * 16.0) > 0.01:
+			grid_bad += 1
+	assert_eq(collapse_count, 4, "4 块崩台")
+	assert_eq(grid_bad, 0, "全部 segments 按 16 px 网格对齐（y 以 4 为原点）")

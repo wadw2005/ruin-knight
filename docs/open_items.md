@@ -153,6 +153,8 @@
 | RK036-F2 | closed | BUG-177 | repair-tech | 2026-12-07 | 批 6B 收尾（2026-12-07） | t53 修复 + t54 复审；tests/l1_final_probe.gd:47；out/exec-m1m2-fix/M4-batch06B-dev.md §7 R3 | t50 漏做 R3。t53 首测误改 l1_traversal 的 combat_enabled=false（错对象：traversal 不断言敌人休眠）致误判 R3 无法构造——属叙事错误非判别力缺失。t54 复审按文档 §7 R3 正确执行（注释探针 :47 的 combat_enabled=false，默认 true）→ LF_enemy_dormant ok=false detail=(combat=true woke=1) + summary fails=1 + exit1，判别力真实。severity=low，已闭合。 |
 | RK036-F3 | closed | BUG-178 | repair-tech | 2026-12-07 | 批 6B 收尾（2026-12-07） | t53 修复 + t54 复审；tests/l1_final_probe.gd:23-27/:49 | _ready() 只判 level==null 未判 p==null，Player 缺失会 null 解引用、协程中断、永不 quit(1)（挂起非干净红）。t53 加 p 空守卫（p==null → LF_build ok=false detail=(player_missing) + summary fails=1 + quit(1)），_build 改 get_node_or_null 且不重复计数；缺 Player 无守卫时 exit0 + null SCRIPT ERROR=假绿，加守卫后 exit1。t54 复审 Player_MISSING 夹具 exit1 确认。severity=low，已闭合。 |
 
+| RK037-F1 | open | M4 | repair-tech | 2026-12-08 | 批 8 开发文档前 | t63 审查 F1（low）；scripts/ui/player_hp_bar.gd:19 | FILL_MAX=60.0 与 BAR_SIZE.x=60.0 双常量同步风险：_on_health_changed(:105) 用 FILL_MAX 计宽、节点尺寸用 BAR_SIZE（:14/:62），当前同值但改 BAR_SIZE.x 漏改 FILL_MAX 会静默错位；修法=单一来源（删 FILL_MAX 改引 BAR_SIZE.x，或 const FILL_MAX := BAR_SIZE.x）；本批登记不修（t63 非阻塞） |
+
 #### 4.1 已闭合清单（2026-12-02 批 4 收口＋2026-12-03 M3 前置收口，证据化归档）
 
 以下 15 行原为 §4 未处置行：修复均已落地并经非作者轨复验（批 4 收口 12 行：S-12 批 4 第二轮；2026-12-03 M3 前置收口 3 行：V-02/V-04/V-06，CI run 46901372176 与批 5 重采证据），按 Captain 收口裁定闭合归档（状态=closed，§1 五状态之一）。本组为审计发现修复项、未转正 BUG 编号，依 MF-04 转正双向约定（closed 行须带 BUG 编号）置于主表之外；逐行证据见 out/exec-m1m2-fix/b4-t67-handoff.md。

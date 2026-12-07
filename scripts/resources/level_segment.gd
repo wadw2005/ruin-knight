@@ -20,3 +20,14 @@ extends Resource
 ## 按住下 + 跳可穿下。与 kind 正交（BUG-100）：kind 只决定视觉材质，one_way 只决定碰撞形态。
 ## 默认 false = 实心（旧行为）。本字段不标 @required——false 本身就是合法取值。
 @export var one_way: bool = false
+
+## 崩塌石台（RK-038）：true 时本段由 CollapsePlatform 建造（可隐藏/恢复的 StaticBody2D），
+## 不进 Terrain、不建普通 StaticBody。默认 false = 普通地形（L1 旧行为）。
+## 与 hole 互斥：hole 是可坠落竖井（无碰撞），collapse 是可站但会塌的实体。
+@export var collapse: bool = false
+## 玩家踩上后到塌落的秒数。只有 collapse=true 时由关卡校验 >0；数值来自 data/*.tres，
+## 不在脚本里写 0.60。默认 0 表示未配置（普通段不使用）。
+@export var collapse_delay: float = 0.0
+## 塌落后到恢复的秒数（玩家离开传感器后才恢复）。只有 collapse=true 时由关卡校验 >0；
+## 数值来自 data/*.tres，不在脚本里写 2.00。默认 0 表示未配置。
+@export var collapse_reset_delay: float = 0.0

@@ -17,6 +17,10 @@ const LevelGeometry := preload("res://scripts/shared/level_geometry.gd")
 const HealSpringRes := preload("res://scripts/levels/heal_spring.gd")
 ## RK-035：L1 地形用 temple_tileset 的 Terrain 数据整块刷；碰撞仍由 _add_segment 的 StaticBody2D 提供。
 const TEMPLE_TILESET: TileSet = preload("res://assets/tiles/temple/temple_tileset.tres")
+## 崩台（RK-038）：16x16 薄平台瓦片，崩台自己显示/隐藏，不进 Terrain。
+const TEMPLE_PLATFORM: Texture2D = preload("res://assets/tiles/temple/temple_platform_thin_16x16.png")
+## 崩台行为脚本：时序/几何全部由 LevelSegment 字段与段矩形传入。
+const CollapsePlatformRes := preload("res://scripts/levels/collapse_platform.gd")
 
 ## 换皮（RK-023）：true 时用瓦片铺地形视觉 + 贴图道具，碰撞仍由 StaticBody2D 提供；
 ## false 时画纯色灰盒块（地形色取 layout.debug_color_for()，道具色取 prop.debug_color），
@@ -89,6 +93,8 @@ var _respawn_pending: bool = false
 var _respawn_timer: float = 0.0
 ## 本关实例化的敌人（RK-035）：只在玩家靠近时激活，combat_enabled=false 时不参与战斗。
 var _spawned_enemies: Array[Node2D] = []
+## 本关建造的崩台（RK-038）：重生时统一 reset_now()，防止回到空坑连续坠落。
+var _collapse_platforms: Array[Node] = []
 
 
 func _ready() -> void:
@@ -174,6 +180,7 @@ func _physics_process(delta: float) -> void:
 		var target: Vector2 = _resolved_respawn(_checkpoint_position, "respawn")
 		print("[level] respawn reason=fell x=%.1f fallback=%s"
 			% [_checkpoint_position.x, "false" if target.is_equal_approx(_checkpoint_position) else "true"])
+		_reset_collapse_platforms()
 		_player.global_position = target
 		_player.call("reset_motion_state")
 		_camera.call("reset_look_ahead")
@@ -194,6 +201,7 @@ func _apply_death_respawn() -> void:
 	_respawn_timer = 0.0
 	_respawn_count += 1
 	var target: Vector2 = _resolved_respawn(_checkpoint_position, "respawn")
+	_reset_collapse_platforms()
 	if is_instance_valid(_player) and _player.has_method("resurrect"):
 		_player.call("resurrect", target)
 	_reset_enemies(target.x)
@@ -268,7 +276,39 @@ func _checkpoint_total() -> int:
 ## hole 是物理语义（不建碰撞），kind 只是材质/形状；两者正交（BUG-100）。
 func _build_segments() -> void:
 	for seg: LevelSegmentRes in layout.segments:
+		if seg.collapse:
+			if seg.hole:
+				push_error("[level] collapse_hole_conflict")
+				continue
+			## collapse=true 时两个时序必须由数据给出；不在脚本里兜底 0.60/2.00。
+			if seg.collapse_delay <= 0.0 or seg.collapse_reset_delay <= 0.0:
+				push_error("[level] collapse_delay_missing")
+				continue
+			_add_collapse_platform(seg)
+			continue
 		_add_segment(seg.rect.position, seg.rect.size, seg.kind, seg.hole, seg.one_way)
+
+
+## 崩台：节点中心=段中心；视觉用 16x16 薄平台瓦片（换皮）或灰盒色，传感器/碰撞由
+## collapse_platform.gd 自己按段尺寸建。时序字段原样传入，脚本不读默认值。
+func _add_collapse_platform(seg: LevelSegmentRes) -> void:
+	var rect: Rect2 = seg.rect
+	var platform: Node = CollapsePlatformRes.new()
+	platform.name = "Collapse_%.0f_%.0f" % [rect.position.x, rect.position.y]
+	platform.position = Vector2(rect.position.x + rect.size.x * 0.5,
+		rect.position.y + rect.size.y * 0.5)
+	var texture: Texture2D = TEMPLE_PLATFORM if art_skin else null
+	platform.call("setup", rect.size, seg.collapse_delay, seg.collapse_reset_delay,
+		texture, layout.debug_color_for(seg.kind))
+	add_child(platform)
+	_collapse_platforms.append(platform)
+
+
+## 重生兜底：把所有已塌/未塌的崩台恢复到可站状态（未塌的也清计时）。
+func _reset_collapse_platforms() -> void:
+	for platform: Node in _collapse_platforms:
+		if is_instance_valid(platform) and platform.has_method("reset_now"):
+			platform.call("reset_now")
 
 
 ## 单段地形：碰撞盒 + 视觉（换皮时瓦片平铺，未换皮时纯色块）。
@@ -373,7 +413,8 @@ func _build_terrain() -> void:
 	var terrain_seen: Dictionary = {}
 	var special_cells: Array[Dictionary] = []
 	for seg: LevelSegmentRes in layout.segments:
-		if seg.hole:
+		## 坑与崩台都不进 Terrain：坑无碰撞，崩台要能整体隐藏/恢复。
+		if seg.hole or seg.collapse:
 			continue
 		var rect: Rect2 = seg.rect
 		if not _terrain_rect_on_grid(rect, seg.kind):

@@ -99,6 +99,8 @@ RUNTIME_PROBE_SCENES: tuple[str, ...] = (
     "scenes/tests/respawn_flow_probe.tscn",
     # M4 批 5A（RK031-VIS + RK033-VIS）：敌人 state→动画 / hold / flip / 资产橙静态断言。
     "scenes/tests/enemy_visual_probe.tscn",
+    # M4 批 6B（RK-036）：L1 成品 S5–S8 验收（地形/检查点/敌人休眠/S5 空域/回血/重生/目标）。
+    "scenes/tests/l1_final_probe.tscn",
 )
 RUNTIME_REGRESSION_SCENES: tuple[str, ...] = (
     "scenes/tests/movement_test.tscn",

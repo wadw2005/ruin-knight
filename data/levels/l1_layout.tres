@@ -10,6 +10,8 @@
 [ext_resource type="Resource" path="res://data/props/goal_gate.tres" id="8_goal_gate"]
 [ext_resource type="Resource" path="res://data/props/weeping_idol.tres" id="9_weeping_idol"]
 [ext_resource type="Resource" path="res://data/props/moss_crow.tres" id="10_moss_crow"]
+[ext_resource type="Resource" path="res://data/props/mossguard.tres" id="11_mossguard"]
+[ext_resource type="Resource" path="res://data/props/heal_fountain.tres" id="12_heal_fountain"]
 
 [sub_resource type="Resource" id="Resource_segment_00"]
 script = ExtResource("2_segment")
@@ -28,56 +30,71 @@ kind = "step"
 
 [sub_resource type="Resource" id="Resource_segment_03"]
 script = ExtResource("2_segment")
-rect = Rect2(512, 116, 88, 32)
+rect = Rect2(512, 116, 96, 32)
 kind = "step"
 
 [sub_resource type="Resource" id="Resource_segment_04"]
 script = ExtResource("2_segment")
-rect = Rect2(600, 148, 480, 16)
+rect = Rect2(608, 148, 800, 16)
 kind = "ground"
 
 [sub_resource type="Resource" id="Resource_segment_05"]
 script = ExtResource("2_segment")
-rect = Rect2(1080, 148, 720, 16)
+rect = Rect2(1408, 148, 400, 16)
 kind = "ground"
 
 [sub_resource type="Resource" id="Resource_segment_06"]
 script = ExtResource("2_segment")
-rect = Rect2(1400, 116, 120, 16)
+rect = Rect2(1408, 116, 112, 16)
 kind = "platform"
 one_way = true
 
 [sub_resource type="Resource" id="Resource_segment_07"]
 script = ExtResource("2_segment")
-rect = Rect2(1520, 84, 120, 16)
+rect = Rect2(1520, 84, 128, 16)
 kind = "platform"
 one_way = true
 
 [sub_resource type="Resource" id="Resource_segment_08"]
 script = ExtResource("2_segment")
-rect = Rect2(1800, 148, 40, 16)
+rect = Rect2(1808, 148, 32, 16)
 kind = "ground"
 
 [sub_resource type="Resource" id="Resource_segment_09"]
 script = ExtResource("2_segment")
-rect = Rect2(1840, 116, 360, 32)
+rect = Rect2(1840, 116, 368, 32)
 kind = "step"
 
 [sub_resource type="Resource" id="Resource_segment_10"]
 script = ExtResource("2_segment")
-rect = Rect2(1840, 52, 360, 16)
+rect = Rect2(1840, 52, 128, 16)
 kind = "ceiling"
 
 [sub_resource type="Resource" id="Resource_segment_11"]
 script = ExtResource("2_segment")
-rect = Rect2(2200, 148, 1000, 16)
-kind = "ground"
+rect = Rect2(2032, 52, 176, 16)
+kind = "ceiling"
 
 [sub_resource type="Resource" id="Resource_segment_12"]
 script = ExtResource("2_segment")
-rect = Rect2(2740, 116, 160, 16)
+rect = Rect2(2208, 148, 400, 16)
+kind = "ground"
+
+[sub_resource type="Resource" id="Resource_segment_13"]
+script = ExtResource("2_segment")
+rect = Rect2(2608, 148, 400, 16)
+kind = "ground"
+
+[sub_resource type="Resource" id="Resource_segment_14"]
+script = ExtResource("2_segment")
+rect = Rect2(2752, 116, 160, 16)
 kind = "platform"
 one_way = true
+
+[sub_resource type="Resource" id="Resource_segment_15"]
+script = ExtResource("2_segment")
+rect = Rect2(3008, 148, 192, 16)
+kind = "ground"
 
 [sub_resource type="Resource" id="Resource_zone_00"]
 script = ExtResource("3_zone")
@@ -127,51 +144,105 @@ rect = Rect2(3000, 0, 200, 0)
 [sub_resource type="Resource" id="Resource_place_00"]
 script = ExtResource("4_placement")
 prop = ExtResource("5_stele")
-x = 900.0
+x = 160.0
 y = 148.0
 
 [sub_resource type="Resource" id="Resource_place_01"]
 script = ExtResource("4_placement")
-prop = ExtResource("9_weeping_idol")
-x = 1580.0
-y = 84.0
+prop = ExtResource("5_stele")
+x = 900.0
+y = 148.0
 
 [sub_resource type="Resource" id="Resource_place_02"]
 script = ExtResource("4_placement")
-prop = ExtResource("10_moss_crow")
-x = 2000.0
-y = 92.0
+prop = ExtResource("9_weeping_idol")
+x = 1584.0
+y = 84.0
 
 [sub_resource type="Resource" id="Resource_place_03"]
+script = ExtResource("4_placement")
+prop = ExtResource("9_weeping_idol")
+x = 2832.0
+y = 116.0
+
+[sub_resource type="Resource" id="Resource_place_04"]
+script = ExtResource("4_placement")
+prop = ExtResource("10_moss_crow")
+x = 2000.0
+y = 116.0
+
+[sub_resource type="Resource" id="Resource_place_05"]
+script = ExtResource("4_placement")
+prop = ExtResource("10_moss_crow")
+x = 2560.0
+y = 116.0
+
+[sub_resource type="Resource" id="Resource_place_06"]
+script = ExtResource("4_placement")
+prop = ExtResource("11_mossguard")
+x = 800.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_07"]
+script = ExtResource("4_placement")
+prop = ExtResource("11_mossguard")
+x = 1000.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_08"]
+script = ExtResource("4_placement")
+prop = ExtResource("11_mossguard")
+x = 2320.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_09"]
+script = ExtResource("4_placement")
+prop = ExtResource("11_mossguard")
+x = 2480.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_10"]
+script = ExtResource("4_placement")
+prop = ExtResource("11_mossguard")
+x = 2720.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_11"]
 script = ExtResource("4_placement")
 prop = ExtResource("6_save_marker")
 x = 60.0
 y = 148.0
 
-[sub_resource type="Resource" id="Resource_place_04"]
+[sub_resource type="Resource" id="Resource_place_12"]
 script = ExtResource("4_placement")
 prop = ExtResource("6_save_marker")
-x = 3060.0
+x = 3088.0
 y = 148.0
 
-[sub_resource type="Resource" id="Resource_place_05"]
+[sub_resource type="Resource" id="Resource_place_13"]
 script = ExtResource("4_placement")
 prop = ExtResource("7_checkpoint_pillar")
 x = 1080.0
 y = 148.0
 id = 1
 
-[sub_resource type="Resource" id="Resource_place_06"]
+[sub_resource type="Resource" id="Resource_place_14"]
 script = ExtResource("4_placement")
 prop = ExtResource("7_checkpoint_pillar")
-x = 2200.0
+x = 2208.0
 y = 148.0
 id = 2
 
-[sub_resource type="Resource" id="Resource_place_07"]
+[sub_resource type="Resource" id="Resource_place_15"]
+script = ExtResource("4_placement")
+prop = ExtResource("12_heal_fountain")
+x = 1184.0
+y = 148.0
+
+[sub_resource type="Resource" id="Resource_place_16"]
 script = ExtResource("4_placement")
 prop = ExtResource("8_goal_gate")
-x = 3150.0
+x = 3152.0
 y = 148.0
 
 [resource]
@@ -185,6 +256,6 @@ debug_step = Color(0.419608, 0.478431, 0.560784, 1)
 debug_platform = Color(0.545098, 0.607843, 0.705882, 1)
 debug_ceiling = Color(0.184314, 0.207843, 0.258824, 1)
 tile_palette = "cold"
-segments = Array[ExtResource("2_segment")]([SubResource("Resource_segment_00"), SubResource("Resource_segment_01"), SubResource("Resource_segment_02"), SubResource("Resource_segment_03"), SubResource("Resource_segment_04"), SubResource("Resource_segment_05"), SubResource("Resource_segment_06"), SubResource("Resource_segment_07"), SubResource("Resource_segment_08"), SubResource("Resource_segment_09"), SubResource("Resource_segment_10"), SubResource("Resource_segment_11"), SubResource("Resource_segment_12")])
+segments = Array[ExtResource("2_segment")]([SubResource("Resource_segment_00"), SubResource("Resource_segment_01"), SubResource("Resource_segment_02"), SubResource("Resource_segment_03"), SubResource("Resource_segment_04"), SubResource("Resource_segment_05"), SubResource("Resource_segment_06"), SubResource("Resource_segment_07"), SubResource("Resource_segment_08"), SubResource("Resource_segment_09"), SubResource("Resource_segment_10"), SubResource("Resource_segment_11"), SubResource("Resource_segment_12"), SubResource("Resource_segment_13"), SubResource("Resource_segment_14"), SubResource("Resource_segment_15")])
 zones = Array[ExtResource("3_zone")]([SubResource("Resource_zone_00"), SubResource("Resource_zone_01"), SubResource("Resource_zone_02"), SubResource("Resource_zone_03"), SubResource("Resource_zone_04"), SubResource("Resource_zone_05"), SubResource("Resource_zone_06"), SubResource("Resource_zone_07"), SubResource("Resource_zone_08")])
-props = Array[ExtResource("4_placement")]([SubResource("Resource_place_00"), SubResource("Resource_place_01"), SubResource("Resource_place_02"), SubResource("Resource_place_03"), SubResource("Resource_place_04"), SubResource("Resource_place_05"), SubResource("Resource_place_06"), SubResource("Resource_place_07")])
+props = Array[ExtResource("4_placement")]([SubResource("Resource_place_00"), SubResource("Resource_place_01"), SubResource("Resource_place_02"), SubResource("Resource_place_03"), SubResource("Resource_place_04"), SubResource("Resource_place_05"), SubResource("Resource_place_06"), SubResource("Resource_place_07"), SubResource("Resource_place_08"), SubResource("Resource_place_09"), SubResource("Resource_place_10"), SubResource("Resource_place_11"), SubResource("Resource_place_12"), SubResource("Resource_place_13"), SubResource("Resource_place_14"), SubResource("Resource_place_15"), SubResource("Resource_place_16")])

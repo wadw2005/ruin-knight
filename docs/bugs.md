@@ -153,6 +153,7 @@
 > 2026-12-08 追加 BUG-194（RK034-F2 转正，reset_full 清判定盒假绿已修——e1 5.0s/e2 0.5s 盒+_e1_box_active_s 守卫，反向 A4 靠 e1_ok 打红），转自:RK034-F2
 > 2026-12-08 追加 BUG-195（RK034-PROBE-TERMINAL 转正，终态取样顺序耦合已修——_c_death_terminal 显式 await+elapsed_ok，反向 A6 打红），转自:RK034-PROBE-TERMINAL
 > 2026-12-08 追加 BUG-196（RK031-VIS-STAGGER 转正，RECOVER/STAGGER 同帧已修——RECOVER body=idle/weapon=stagger，EV_MG_recover 区分），转自:RK031-VIS-STAGGER
+> 2026-12-08 追加 BUG-197（M4-S5-AIRSPACE 转正，LF_s5_airspace 硬编码苔鸦悬停期望 68.0 随 hover_height 48→64 后 CI runtime_probes 会红——改 .tres 派生 116.0-hover_height + cy<=60 判别，反向两条唯一红），转自:M4-S5-AIRSPACE
 
 ### 2.3 初版编号对照（2026-11-28 对账）
 

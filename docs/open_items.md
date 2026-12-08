@@ -168,6 +168,7 @@
 | 8A-FXCONST | open | M4（8A 后观察） | impl-docs | 2026-12-08 | 批 8 后观察（非阻断） | t72 审查 F2（low）；scripts/player/player.gd:28-29 | PARRY_FX_FPS=12.0/PARRY_FX_FRAMES=2 硬编码表现常量，与 dev §5 帧率字面存在张力：攻击 FX 帧率走 fx_frames 由 .tres 派生，弹反火花帧率写死。已裁定保持现状（dev §2.5 白名单口径：表现常量非 gameplay，12 在 style-bible §6.1 白名单内），非阻断可延后；如需改为由资产/数据派生另议；t81 后仍保留，理由见 dev §5 |
 | 8A-COMBO | closed | BUG-190 | repair-play | 2026-12-08 | M4 出口前 | t76 实现；t77 审查（verdict=pass）；out/exec-m1m2-fix/M4-batch08A-FIX-dev.md §11 | 连段输入窗口过短：attack 态早段（windup/active）按攻击键因 in_combo_window 门槛被 locked 丢弃，连段手感割裂。已修：_on_attack_pressed 除最后一段外任意 elapsed 一律 _combo_buffered=true（只置缓冲不立即起段，当前段完整走完），末段仍 locked（无第 4 段），hurt 打断清零；m3_probe 新增 M_combo_early（tag 23→24），反向改回 in_combo_window → 仅 M_combo_early 红（buffered=false state=idle） |
 | 8A-COMBO-DEAD | closed | BUG-192 | tech-debt | 2026-12-08 | 2026-12-08（批 8A-CLEAN） | t79 dev §2.2；t80 实现；t81 审查（pass）；scripts/player/player.gd | 已修（转 BUG-192）：_attack_active_end 死 helper 已删（grep scripts+tests=0），_attack_step_total 保留（:851/:945/:1184）；无运行时反向，以 grep=0+编译+GUT/探针绿为证 |
+| M4-S5-AIRSPACE | closed | BUG-197 | repair-tech | 2026-12-08 | 2026-12-08（收口热修 t83） | t83 实现；t84 审查（verdict=pass）；tests/l1_final_probe.gd:231 | 收口期发现（不影响玩法/golden）：LF_s5_airspace 期望 cy 硬编码 68.0 仅旧 hover_height=48 成立，8A 改 64 后 CI runtime_probes 会红。已修：cy 改 116.0-load(moss_crow_stats.tres).get(hover_height) 派生（±1.0）+ cy<=60.0 判别（防 hover 调回 48 假绿）；反向两条唯一红（改回字面 68.0→y=52.5 红；tres 64→48→y=68.5 红，恢复后绿） |
 
 #### 4.1 已闭合清单（2026-12-02 批 4 收口＋2026-12-03 M3 前置收口，证据化归档）
 

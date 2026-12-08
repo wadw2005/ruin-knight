@@ -228,7 +228,9 @@ func _c_s5_airspace() -> void:
 		await _step(1)
 		gy = float(crow.get("_ground_y"))
 		cy = crow.global_position.y
-		ok = ok and absf(gy - 116.0) <= 0.5 and absf(cy - 68.0) <= 1.0
+		## 派生子句验悬停公式真读 hover_height；cy<=60 验数值已降到新悬停（60=(旧 68+新 52)/2）。
+		## 两者互补；阈值 60 仅判别用，不参与玩法。
+		ok = ok and absf(gy - 116.0) <= 0.5 and absf(cy - (116.0 - float(load("res://data/enemies/moss_crow_stats.tres").get("hover_height")))) <= 1.0 and cy <= 60.0
 	_check("LF_s5_airspace", ok, "ceilings=%d gap=%.1f mid=%.1f ground=%.1f y=%.1f" % [ceilings.size(), gap, mid, gy, cy])
 
 

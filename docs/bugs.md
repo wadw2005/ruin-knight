@@ -135,6 +135,24 @@
 > 2026-12-07 追加 BUG-176（RK036-F1 转正，6B dev doc 抽样 cell 写错 (120,9)；根因=手写样本误取 S5 台阶下方空域 source=-1；修复=t53 改 dev doc :116 为 (120,7)、:130 注明 S5 平台顶 y=116→local112→cy=7 且 (120,9) 是平台下方空域；防复发=文档样本与探针实测值逐字对拍；证据=t54 复审确认探针 :120 输出 (120,7)=0 与文档一致），转自:RK036-F1
 > 2026-12-07 追加 BUG-177（RK036-F2 转正，LF_enemy_dormant 反向验证 R3；根因=t50 漏做 R3 且 t53 首测误改 l1_traversal 的 combat_enabled=false（错对象，traversal 不断言敌人休眠）致误判 R3 无法构造——属叙事错误非判别力缺失；修复=t54 复审按文档 §7 R3 正确执行——注释探针 tests/l1_final_probe.gd:47 的 combat_enabled=false（默认 true）——实测 LF_enemy_dormant ok=false detail=(combat=true woke=1) + summary fails=1 + exit1；防复发=反向验证先对文档、再对探针自身注入点执行；证据=t54 独立实跑红，恢复后 10/10 绿），转自:RK036-F2
 > 2026-12-07 追加 BUG-178（RK036-F3 转正，l1_final_probe 缺 Player 假绿；根因=_ready 只判 level==null 未判 p==null，Player 缺失会 null 解引用、协程中断、永不 quit(1)（挂起至超时非干净红）；修复=t53 加 p 空守卫（p==null → LF_build ok=false detail=(player_missing) + summary fails=1 + quit(1)），_build 改 get_node_or_null 且不重复计数；防复发=探针节点获取统一 get_node_or_null + fail-closed 守卫；证据=缺 Player 无守卫时 exit0 + null SCRIPT ERROR=假绿，加守卫后 exit1；t54 复审 Player_MISSING 改名夹具 exit1 确认），转自:RK036-F3
+> 2026-12-08 追加 BUG-179（8A-ATKFX 转正，玩家攻击 FX 层从未渲染已修——player.gd 运行时 AttackFx + 探针 M_attack_fx + R1 反向），转自:8A-ATKFX
+> 2026-12-08 追加 BUG-180（8A-IDOLVIS 转正，泣石像四态/石弹/落点虚影不可见已修——_build_visual + stone_bullet _sprite + 探针 EV_WI_build/states/mark/bullet），转自:8A-IDOLVIS
+> 2026-12-08 追加 BUG-181（8A-CROWDEAD 转正，苔鸦空中死亡卡半空已修——_tick_dead 下落落地隐藏 + MC_dead_fall），转自:8A-CROWDEAD
+> 2026-12-08 追加 BUG-182（8A-PARRYCD 转正，弹反后立刻出手已修——apply_attack_cooldown + STAGGER 冻结冷却 + AI/M_parry_cooldown），转自:8A-PARRYCD
+> 2026-12-08 追加 BUG-183（8A-PARRYFX 转正，弹反火花未接线已修——player.gd 运行时 ParryFx 2f@12 + M_parry_fx），转自:8A-PARRYFX
+> 2026-12-08 追加 BUG-184（8A-FACING 转正，出招转向已修——只在 PATROL/ALERT/CHASE 更新朝向 + AI_facing_lock），转自:8A-FACING
+> 2026-12-08 追加 BUG-185（8A-RECOVER 转正，recover 冗余 0.55→0.35 用户实玩裁定 + GUT 范围断言），转自:8A-RECOVER
+> 2026-12-08 追加 BUG-186（8A-HOVER 转正，苔鸦 hover 48→64 用户实玩裁定 + GUT hover==64 精确断言），转自:8A-HOVER
+> 2026-12-08 追加 BUG-187（8A-GUT 转正，GUT 锁死调参值改 6 字段范围断言），转自:8A-GUT
+> 2026-12-08 追加 BUG-188（8A-HOVERREG 转正，hover 64+amplitude 8 使悬停峰值纵向 72 px 超 detect_range.y=64 回归——t74 改 detect_range.y 96 + MC_detect_vertical 判别化），转自:8A-HOVERREG
+> 2026-12-08 追加 BUG-189（8A-PROBETAG 转正，MC_detect_vertical 第 15 tag 未登记 dev §6.1——本批收口补一行 12 tag 与实现一致），转自:8A-PROBETAG
+> 2026-12-08 追加 BUG-190（8A-COMBO 转正，连段输入窗口过短已修——全时段缓存、M_combo_early 反向必红），转自:8A-COMBO
+> 2026-12-08 追加 BUG-191（RK037-F1 转正，血条 FILL_MAX 双常量已修——删 FILL_MAX 宽度唯一 BAR_SIZE.x，反向 A1 改 width 打红 hud 5 tag），转自:RK037-F1
+> 2026-12-08 追加 BUG-192（8A-COMBO-DEAD 转正，_attack_active_end 死 helper 已删——grep=0 保留 _attack_step_total，无运行时反向以编译+全绿为证），转自:8A-COMBO-DEAD
+> 2026-12-08 追加 BUG-193（RK034-F1 转正，亡敌复位探针缺证已修——e1/e2 都 take_hit(999)+_e1_pre_hp，反向 A3 打红），转自:RK034-F1
+> 2026-12-08 追加 BUG-194（RK034-F2 转正，reset_full 清判定盒假绿已修——e1 5.0s/e2 0.5s 盒+_e1_box_active_s 守卫，反向 A4 靠 e1_ok 打红），转自:RK034-F2
+> 2026-12-08 追加 BUG-195（RK034-PROBE-TERMINAL 转正，终态取样顺序耦合已修——_c_death_terminal 显式 await+elapsed_ok，反向 A6 打红），转自:RK034-PROBE-TERMINAL
+> 2026-12-08 追加 BUG-196（RK031-VIS-STAGGER 转正，RECOVER/STAGGER 同帧已修——RECOVER body=idle/weapon=stagger，EV_MG_recover 区分），转自:RK031-VIS-STAGGER
 
 ### 2.3 初版编号对照（2026-11-28 对账）
 

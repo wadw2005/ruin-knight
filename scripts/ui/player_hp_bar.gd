@@ -15,9 +15,6 @@ const BAR_SIZE: Vector2 = Vector2(60.0, 4.0)
 const BAR_POSITION: Vector2 = Vector2(8.0, 8.0)
 ## 层级：HUD 在所有世界/角色绘制之上；具体 layer 值是工程选择，无 GDD 依据。
 const BAR_LAYER: int = 10
-## 满血可视宽度；与 BAR_SIZE.x 同值，单列便于宽度映射阅读。
-const FILL_MAX: float = 60.0
-
 var _health: HealthComponentRes
 var _root: Control
 var _track: TextureRect
@@ -94,7 +91,7 @@ func _ensure_built() -> void:
 	_fill_clip.add_child(_fill)
 
 
-## 同步宽度映射：ratio 夹到 0..1，roundf(60*ratio)；1 HP 仍保留 1 px，0 HP 为 0。
+## 同步宽度映射：ratio 夹到 0..1，roundf(BAR_SIZE.x*ratio)；1 HP 仍保留 1 px，0 HP 为 0。
 ## 无 defer/tween/_process；信号发出者 apply_damage/heal/revive_full 都在同一调用栈。
 func _on_health_changed(current: int, max_hp: int) -> void:
 	if _fill_clip == null:
@@ -102,6 +99,6 @@ func _on_health_changed(current: int, max_hp: int) -> void:
 	var ratio: float = 0.0
 	if max_hp > 0:
 		ratio = clampf(float(current) / float(max_hp), 0.0, 1.0)
-	var width: float = roundf(FILL_MAX * ratio)
+	var width: float = roundf(BAR_SIZE.x * ratio)
 	_fill_clip.size = Vector2(width, BAR_SIZE.y)
 	_fill_clip.queue_redraw()

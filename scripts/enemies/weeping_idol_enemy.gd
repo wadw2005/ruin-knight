@@ -11,6 +11,8 @@ const HealthComponentRes = preload("res://scripts/components/health_component.gd
 const HurtboxRes = preload("res://scripts/components/hurtbox.gd")
 const StoneBulletRes = preload("res://scripts/enemies/stone_bullet.gd")
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
+const WeepingIdolBodyFrames: SpriteFrames = preload("res://data/sprite_frames/weeping_idol_body_frames.tres")
+const TelegraphMarkTexture: Texture2D = preload("res://assets/sprites/fx/fx_telegraph_mark_16x16.png")
 
 const STATE_DORMANT: String = "dormant"
 const STATE_CHARGE: String = "charge"
@@ -45,6 +47,10 @@ var _gravity: float = 0.0
 var _live_bullets: Array[Node] = []
 ## 出生点（RK-034 死亡重生复位）：_ready 时记录，reset_full() 回到此处。
 var _spawn_position: Vector2 = Vector2.ZERO
+## 视觉层（8A-FIX）：运行时精灵/落点虚影，零场景改动；break 保留尸体姿态。
+var _visual_root: Node2D
+var _body_sprite: AnimatedSprite2D
+var _telegraph_mark: Sprite2D
 
 
 func _ready() -> void:
@@ -78,6 +84,7 @@ func _ready() -> void:
 	add_child(hurtbox)
 	_hurtbox = hurtbox
 	_build_body()
+	_build_visual()
 	## RK-034：登记 enemies 组供关卡死亡重生复位；出生点即 _ready 时的摆放位置。
 	_spawn_position = global_position
 	add_to_group("enemy")
@@ -92,6 +99,29 @@ func _build_body() -> void:
 	shape.shape = rect
 	shape.position = Vector2(0.0, -float(stats.body_size.y) * 0.5)
 	add_child(shape)
+
+
+## 视觉层（8A-FIX）：Body 精灵 + 落点虚影。精灵 offset 由首帧 idle 纹理高派生（脚底锚点）。
+func _build_visual() -> void:
+	_visual_root = Node2D.new()
+	_visual_root.name = "Visual"
+	add_child(_visual_root)
+	_body_sprite = AnimatedSprite2D.new()
+	_body_sprite.name = "Body"
+	_body_sprite.sprite_frames = WeepingIdolBodyFrames
+	_body_sprite.centered = true
+	_body_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var idle_tex: Texture2D = WeepingIdolBodyFrames.get_frame_texture("idle", 0)
+	_body_sprite.offset = Vector2(0.0, -float(idle_tex.get_height()) * 0.5)
+	_visual_root.add_child(_body_sprite)
+	_telegraph_mark = Sprite2D.new()
+	_telegraph_mark.name = "TelegraphMark"
+	_telegraph_mark.texture = TelegraphMarkTexture
+	_telegraph_mark.centered = true
+	_telegraph_mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_telegraph_mark.z_index = 1
+	_telegraph_mark.visible = false
+	_visual_root.add_child(_telegraph_mark)
 
 
 ## 状态计时与弹体生命周期：计时与 ai_enabled 无关（shatter 在 AI 关时也能走完），
@@ -123,6 +153,7 @@ func _physics_process(delta: float) -> void:
 				_enter_state(STATE_DORMANT)
 		STATE_DORMANT:
 			_tick_dormant()
+	_update_visual(delta)
 
 
 ## 受击唯一入口：kind 白名单 → 无敌/0 血早退 → 扣血 → 日志 → 状态反应。
@@ -258,6 +289,64 @@ func _enter_state(next: String) -> void:
 	print("[weeping_idol] ai event=state from=%s to=%s" % [previous, next])
 	if next == STATE_FIRE:
 		_fire_once()
+	_update_visual(0.0)
+
+
+## 动画播放时长由 SpriteFrames 派生，不复制 gameplay 时长常量。
+func _anim_duration(frames: SpriteFrames, anim: String) -> float:
+	if frames == null or not frames.has_animation(anim):
+		return 0.0
+	return float(frames.get_frame_count(anim)) / maxf(frames.get_animation_speed(anim), 0.001)
+
+
+func _ensure_anim(sprite: AnimatedSprite2D, anim: String) -> void:
+	if sprite == null or sprite.sprite_frames == null or not sprite.sprite_frames.has_animation(anim):
+		return
+	if sprite.animation != anim:
+		sprite.play(anim)
+
+
+func _hold_last_frame(sprite: AnimatedSprite2D, anim: String) -> void:
+	if sprite == null or sprite.sprite_frames == null or not sprite.sprite_frames.has_animation(anim):
+		return
+	var count: int = sprite.sprite_frames.get_frame_count(anim)
+	if count <= 0:
+		return
+	_ensure_anim(sprite, anim)
+	sprite.frame = count - 1
+	sprite.pause()
+
+
+## 每帧同步 state→动画与落点虚影；只读写精灵属性，不改状态/计时/位置。
+func _update_visual(_delta: float) -> void:
+	if _body_sprite == null:
+		return
+	_body_sprite.flip_h = _facing < 0
+	var body_anim: String = "idle"
+	match _state:
+		STATE_DORMANT, STATE_RECOVER:
+			body_anim = "idle"
+		STATE_CHARGE:
+			body_anim = "charge"
+		STATE_FIRE:
+			body_anim = "fire"
+		STATE_SHATTER, STATE_BREAK:
+			body_anim = "shatter"
+	_ensure_anim(_body_sprite, body_anim)
+	if _state == STATE_CHARGE:
+		_telegraph_mark.visible = true
+		_telegraph_mark.global_position = _landing_point
+		if _state_elapsed >= _anim_duration(WeepingIdolBodyFrames, body_anim):
+			_hold_last_frame(_body_sprite, body_anim)
+	elif _state == STATE_SHATTER:
+		_telegraph_mark.visible = false
+		if _state_elapsed >= stats.shatter_s:
+			_hold_last_frame(_body_sprite, body_anim)
+	elif _state == STATE_BREAK:
+		_telegraph_mark.visible = false
+		_hold_last_frame(_body_sprite, body_anim)
+	else:
+		_telegraph_mark.visible = false
 
 
 func _target() -> Node2D:

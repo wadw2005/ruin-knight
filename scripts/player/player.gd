@@ -23,6 +23,10 @@ const HitboxRes = preload("res://scripts/components/hitbox.gd")
 const PlayerHpBarRes = preload("res://scripts/ui/player_hp_bar.gd")
 ## kind 允许集唯一来源：scripts/shared/combat_consts.gd
 const CombatConsts = preload("res://scripts/shared/combat_consts.gd")
+## 弹反火花（8A-FIX）：素材与 2 帧@12fps 表现常量，不进 gameplay 数据。
+const ParryFxTexture: Texture2D = preload("res://assets/sprites/fx/fx_guard_parry_sheet_2f_48x32.png")
+const PARRY_FX_FRAMES: int = 2
+const PARRY_FX_FPS: float = 12.0
 
 ## 死亡广播（RK-034）：died 只由 _enter_dead 末尾 emit 一次，关卡据此延迟重生。
 ## 服务端（玩家）不监听自身；监听方为 graybox_level（唯一监听者）。
@@ -108,6 +112,10 @@ var _flash_timer: float = 0.0
 var _dead: bool = false
 ## 死亡淡出已推进时长（s）：入 dead 清零，仅表现层；时长来自 tuning.death_fade_duration。
 var _death_fade_elapsed: float = 0.0
+## 运行时 FX（8A-FIX）：刀光跟随攻击帧、弹反火花 2 帧后自隐；不挂场景、不产 golden 指标。
+var _attack_fx: Sprite2D
+var _parry_fx: Sprite2D
+var _parry_fx_elapsed: float = 0.0
 
 
 ## ── 13 态迁移表（M3 批 4，GDD §3.2）──────────────────────────────
@@ -199,6 +207,94 @@ func _setup_combat_components() -> void:
 	add_child(_hitbox)
 	## add_child 触发 _ready 把 monitorable 置 true；此处再关，active 窗口才开（R6）
 	_hitbox.monitorable = false
+	_build_fx_layers()
+
+
+## 运行时 FX 层（8A-FIX）：刀光与弹反火花都程序化建在 Player 子树，不改 scenes/player.tscn。
+## offset 由素材/段帧高派生，不写死 -16；不参与判定，不打印日志。
+func _build_fx_layers() -> void:
+	_attack_fx = Sprite2D.new()
+	_attack_fx.name = "AttackFx"
+	_attack_fx.centered = true
+	_attack_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_attack_fx.z_index = 1
+	_attack_fx.visible = false
+	add_child(_attack_fx)
+	_parry_fx = Sprite2D.new()
+	_parry_fx.name = "ParryFx"
+	_parry_fx.texture = ParryFxTexture
+	_parry_fx.hframes = PARRY_FX_FRAMES
+	_parry_fx.vframes = 1
+	_parry_fx.centered = true
+	_parry_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_parry_fx.z_index = 2
+	_parry_fx.offset = Vector2(0.0, -float(ParryFxTexture.get_height()) * 0.5)
+	_parry_fx.visible = false
+	add_child(_parry_fx)
+
+
+## 每帧推进弹反火花：0.1667 s（2/12）后隐藏；不改战斗状态与判定。
+func _update_parry_fx(delta: float) -> void:
+	if _parry_fx == null or not _parry_fx.visible:
+		return
+	_parry_fx_elapsed += delta
+	var total: float = float(PARRY_FX_FRAMES) / PARRY_FX_FPS
+	if _parry_fx_elapsed >= total:
+		_hide_parry_fx()
+		return
+	_parry_fx.frame = clampi(int(_parry_fx_elapsed * PARRY_FX_FPS), 0, PARRY_FX_FRAMES - 1)
+	_parry_fx.flip_h = _facing_left
+
+
+func _show_parry_fx() -> void:
+	if _parry_fx == null:
+		return
+	_parry_fx_elapsed = 0.0
+	_parry_fx.frame = 0
+	_parry_fx.flip_h = _facing_left
+	_parry_fx.visible = true
+
+
+func _hide_parry_fx() -> void:
+	if _parry_fx != null:
+		_parry_fx.visible = false
+	_parry_fx_elapsed = 0.0
+
+
+## 刀光按段条带播放：帧号 = 攻击 elapsed × 该段 body_fps（与武器层同帧序），
+## 到本段结束由 _end_combat 隐藏；offset 由段帧高派生，不写死 -16。
+func _show_attack_fx(step: Resource) -> void:
+	if _attack_fx == null:
+		return
+	if step.fx_strip == null or step.fx_frames <= 0:
+		_attack_fx.visible = false
+		return
+	_attack_fx.texture = step.fx_strip
+	_attack_fx.hframes = maxi(step.fx_frames, 1)
+	_attack_fx.vframes = 1
+	_attack_fx.frame = 0
+	_attack_fx.offset = Vector2(0.0, -float(step.frame_size.y) * 0.5)
+	_attack_fx.flip_h = _facing_left
+	_attack_fx.visible = true
+
+
+func _update_attack_fx() -> void:
+	if _attack_fx == null or not _attack_fx.visible:
+		return
+	if _combat_state != "attack" or _attack_index < 0 or _attack_index >= weapon.steps.size():
+		_attack_fx.visible = false
+		return
+	var step: Resource = weapon.steps[_attack_index]
+	if step.fx_strip == null or step.fx_frames <= 0:
+		_attack_fx.visible = false
+		return
+	_attack_fx.frame = clampi(int(_attack_elapsed * step.body_fps), 0, step.fx_frames - 1)
+	_attack_fx.flip_h = _facing_left
+
+
+func _hide_attack_fx() -> void:
+	if _attack_fx != null:
+		_attack_fx.visible = false
 
 
 ## 血条 HUD（RK-037）：只在 Player 子树内建 CanvasLayer；graybox_dump 的 SKIP_NAMES
@@ -291,6 +387,8 @@ func _physics_process(delta: float) -> void:
 	## 非法配置：tuning 为空时不再进入重力/移动，避免在缺失资源上反复报错
 	if tuning == null:
 		return
+	## 弹反火花先推进：dead/锁定态也要走完 2 帧，不依赖 _update_combat。
+	_update_parry_fx(delta)
 	## 把上一帧信号栈内排队的关框在此落盘（M3-24）：此刻无物理 flush，改 monitorable/disabled 安全
 	_apply_pending_hitbox_close()
 	## 落地硬直计时先推进（哪怕通关锁定），否则 land 永冻
@@ -340,6 +438,7 @@ func lock_control() -> void:
 	_combo_buffered = false
 	_buffer_timer = 0.0
 	velocity.x = 0.0
+	_hide_attack_fx()
 	print("[player] control event=locked")
 
 
@@ -628,6 +727,8 @@ func reset_motion_state() -> void:
 	## 传送/回拉先关攻击判定（批 5 R9）：本函数清 _combat_state 但不走 _end_combat，
 	## 不关会让攻击框停在上一段伤害、在落点旁误伤（实测 40→32）。
 	_close_attack_hitbox()
+	_hide_attack_fx()
+	_hide_parry_fx()
 	## dead 是终态（GDD:191）：尸体不复活。位置仍由调用方设置（掉出边界会回拉），
 	## 但不清 _dead/血量/动画，避免 0 血僵尸站起来走动。
 	if _dead:
@@ -746,6 +847,7 @@ func _update_combat(delta: float) -> void:
 	if _combat_state == "attack":
 		_attack_elapsed += delta
 		_update_attack_hitbox()
+		_update_attack_fx()
 		if _attack_elapsed >= _attack_step_total(_attack_index):
 			if _combo_buffered and _attack_index + 1 < weapon.steps.size():
 				_start_attack(_attack_index + 1)
@@ -797,16 +899,11 @@ func _update_combat(delta: float) -> void:
 ## 攻击键：起始、连段缓冲、或明确拒绝（后摇内过早按下）。
 func _on_attack_pressed() -> void:
 	if _combat_state == "attack":
-		var active_end: float = _attack_active_end(_attack_index)
-		var total: float = _attack_step_total(_attack_index)
-		if in_combo_window(_attack_elapsed, active_end, weapon.combo_window):
+		## 连段容错（批 8A-FIX t76）：除最后一段外，攻击动画整个持续时间内按下攻击都缓存下一段。
+		## 旧实现只认 active+combo_window 与末段 attack_buffer 前输入，前摇早段会直接丢弃（用户「只打出第一段」）。
+		if _attack_index + 1 < weapon.steps.size():
 			_combo_buffered = true
 			print("[player] combat event=combo_buffer index=%d elapsed=%.2f" % [
-				_attack_index + 2, _attack_elapsed,
-			])
-		elif _attack_elapsed >= total - weapon.attack_buffer:
-			_combo_buffered = true
-			print("[player] combat event=combo_buffer index=%d elapsed=%.2f preinput=true" % [
 				_attack_index + 2, _attack_elapsed,
 			])
 		else:
@@ -849,6 +946,7 @@ func _start_attack(index: int) -> void:
 	])
 	_enter_state(String(step.state_name))
 	_play_state(step.state_name)
+	_show_attack_fx(step)
 
 
 ## 收招/取消：回到 movement 状态，动画由 _sync_animation 下一帧接管。
@@ -859,6 +957,7 @@ func _end_combat(reason: String) -> void:
 	_combo_buffered = false
 	_block_hold = 0.0
 	_close_attack_hitbox()
+	_hide_attack_fx()
 	## 收招即回到真实派生态：否则 _current_state 残留 attack_N，同帧再起手会被判非法迁移。
 	_current_state = _movement_state()
 	print("[player] combat event=%s" % reason)
@@ -913,6 +1012,7 @@ func take_hit(damage: int, kind: String, source: Node = null, knockback: float =
 	## 只在本支路关框——无敌/已死/0 伤害都不算打断，不能拆掉正在挥的这段攻击
 	## （否则 shape 停用，本段剩余 active 帧不再命中）。
 	_close_attack_hitbox()
+	_hide_attack_fx()
 	_hurt_timer = tuning.hurt_stun
 	_land_timer = 0.0
 	## 受击打断空中缓冲：否则 hurt 结束时残留的缓冲会在落地沿起跳（M3-09 同源问题）
@@ -961,10 +1061,14 @@ func _resolve_parry(source: Node) -> bool:
 	_block_elapsed = 0.0
 	_block_hold = 0.0
 	_block_walk_logged = false
+	_show_parry_fx()
 	var stagger_suffix: String = ""
 	if source != null and source.has_method("stagger"):
 		source.stagger(tuning.parry_stagger)
 		stagger_suffix = " stagger=%.2f" % tuning.parry_stagger
+	## 弹反后写入满额冷却（8A-FIX）：硬直期间冻结，结束不得立刻起手；只对支持该方法的敌人。
+	if source != null and source.has_method("apply_attack_cooldown"):
+		source.apply_attack_cooldown()
 	_enter_state("parry")
 	print("[player] combat event=parry target=%s%s" % [
 		_source_name(source), stagger_suffix,
@@ -1008,6 +1112,8 @@ func _resolve_block_hit(damage: int, source: Node) -> bool:
 func _enter_dead() -> void:
 	## 尸体不得保留活判定（批 5 R9）：死亡路径不走 _end_combat
 	_close_attack_hitbox()
+	_hide_attack_fx()
+	_hide_parry_fx()
 	## 死亡即禁用受击盒（M3-18 的 M3 范围）：回调栈内只置标志，monitoring 由 set_deferred 落盘
 	if _hurtbox != null:
 		_hurtbox.set_disabled(true)
@@ -1078,12 +1184,6 @@ func resurrect(at: Vector2) -> void:
 func _attack_step_total(index: int) -> float:
 	var step: Resource = weapon.steps[index]
 	return step.windup_s + step.active_s + step.recover_s
-
-
-## 判定结束时刻（windup+active）：连段窗口从这里起算（§1.1 combo_window 注释）。
-func _attack_active_end(index: int) -> float:
-	var step: Resource = weapon.steps[index]
-	return step.windup_s + step.active_s
 
 
 ## 攻击判定框 active 窗口开关（M3 批 5，RK-025）：前摇结束到判定结束之间 monitorable，

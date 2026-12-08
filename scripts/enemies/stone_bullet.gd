@@ -4,6 +4,7 @@ extends CharacterBody2D
 signal finished
 
 const HitboxRes = preload("res://scripts/components/hitbox.gd")
+const StoneBulletTexture: Texture2D = preload("res://assets/sprites/fx/fx_stone_bullet_6x6.png")
 
 ## 水平/竖直速度（px/s，y 向下为正）与重力（px/s²）——探针只读校验弹道。
 var vx: float = 0.0
@@ -15,11 +16,19 @@ var kind: String = ""
 var _elapsed: float = 0.0
 var _finished: bool = false
 var _hitbox: HitboxRes
+var _sprite: Sprite2D
 
 
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 0
+	_sprite = Sprite2D.new()
+	_sprite.name = "Sprite"
+	_sprite.texture = StoneBulletTexture
+	_sprite.centered = true
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.z_index = 1
+	add_child(_sprite)
 
 
 ## 装配：弹体本身不参与物理，伤害由子 Hitbox（projectile 层）转交玩家 Hurtbox。

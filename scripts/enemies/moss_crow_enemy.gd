@@ -60,6 +60,8 @@ var _spawn_position: Vector2 = Vector2.ZERO
 ## 视觉层（M4 批 5A 方案 A）：运行时 AnimatedSprite2D，零场景改动。
 var _visual_root: Node2D
 var _body_sprite: AnimatedSprite2D
+## 死亡下坠是否已落地：落地后播完 death 再隐藏精灵；reset_full 复位。
+var _dead_landed: bool = false
 
 
 func _ready() -> void:
@@ -118,6 +120,8 @@ func _physics_process(delta: float) -> void:
 			_tick_climb(delta)
 		STATE_STAGGER:
 			_tick_stagger(delta)
+		STATE_DEAD:
+			_tick_dead(delta)
 	_update_visual(delta)
 
 
@@ -188,6 +192,26 @@ func _tick_stagger(delta: float) -> void:
 		_enter_state(STATE_CLIMB)
 
 
+## 死亡下坠（8A-FIX）：以 hover_height / climb_s 为下坠速度落到地面投影，
+## 落地后播完 death 动画（3f@10=0.30 s）再隐藏精灵；不改状态机/受击框。
+func _tick_dead(delta: float) -> void:
+	_state_elapsed += delta
+	if _dead_landed:
+		velocity = Vector2.ZERO
+		if _body_sprite != null and _body_sprite.visible \
+				and _state_elapsed >= _anim_duration(MossCrowBodyFrames, "death"):
+			_body_sprite.visible = false
+		return
+	velocity = Vector2(0.0, float(stats.hover_height) / maxf(float(stats.climb_s), 0.001))
+	var rest_y: float = _ground_y - float(stats.hurtbox_size.y) * 0.5
+	if global_position.y < rest_y:
+		global_position.y = minf(global_position.y + velocity.y * delta, rest_y)
+	else:
+		global_position.y = rest_y
+		_dead_landed = true
+		velocity = Vector2.ZERO
+
+
 ## 受击唯一入口：kind 白名单 → 无敌/0 血早退 → 扣血 → 日志 → 任意状态进 stagger（无霸体区间）。
 func take_hit(damage: int, kind: String, source: Node = null, knockback: float = 0.0) -> bool:
 	if not CombatConsts.KINDS.has(kind):
@@ -216,6 +240,11 @@ func _on_died() -> void:
 	_clear_dive_hitbox()
 	if _hurtbox != null:
 		_hurtbox.set_disabled(true)
+	## 死亡先以可见姿态开始下坠，落地后由 _tick_dead 隐藏；避免复活时残留隐藏。
+	_dead_landed = false
+	velocity = Vector2.ZERO
+	if _body_sprite != null:
+		_body_sprite.visible = true
 	_enter_state(STATE_DEAD)
 	print("[moss_crow] ai event=dead")
 
@@ -439,6 +468,9 @@ func reset_full() -> void:
 	_state_elapsed = 0.0
 	_clear_dive_hitbox()
 	velocity = Vector2.ZERO
+	_dead_landed = false
+	if _body_sprite != null:
+		_body_sprite.visible = true
 	global_position = _spawn_position
 	_facing = 1
 	_landing_x = 0.0

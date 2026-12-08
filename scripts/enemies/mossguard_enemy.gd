@@ -215,8 +215,8 @@ func _update_visual(_delta: float) -> void:
 		STATE_ACTIVE:
 			body_anim = "sweep"
 		STATE_RECOVER:
-			## 收招卸力姿：stagger 1 帧（weapon 0 橙），hold 到后摇结束；不再复用 sweep 第 2 帧（11 橙/帧）。
-			body_anim = "stagger"
+			## 收招卸力：body 用 idle 站姿（frame0 hold），weapon 仍 stagger（0 橙）；与 STAGGER 区分。
+			body_anim = "idle"
 		STATE_STAGGER:
 			body_anim = "stagger"
 		STATE_DEAD:
@@ -227,10 +227,13 @@ func _update_visual(_delta: float) -> void:
 	_ensure_anim(_body_sprite, body_anim)
 	if _state == STATE_DEAD:
 		return
-	_ensure_anim(_weapon_sprite, body_anim)
+	var weapon_anim: String = body_anim
 	if _state == STATE_RECOVER:
-		_hold_last_frame(_body_sprite, body_anim)
-		_hold_last_frame(_weapon_sprite, body_anim)
+		weapon_anim = "stagger"
+	_ensure_anim(_weapon_sprite, weapon_anim)
+	if _state == STATE_RECOVER:
+		_hold_frame(_body_sprite, body_anim, 0)
+		_hold_frame(_weapon_sprite, weapon_anim, 0)
 
 
 ## 每帧推进弹反硬直计时与判定框生命周期（M3 批 6）。D6-2：招式 spawn 即 active，
@@ -441,8 +444,15 @@ func activate_ai() -> void:
 	_update_visual(0.0)
 
 
+## 弹反/外部硬直后写入满额攻击冷却：与 STAGGER 冻结配合，硬直结束不得立刻起手。
+## 时长只来自 .tres（stats.attack_cooldown），玩家侧不写 1.40。
+func apply_attack_cooldown() -> void:
+	if stats == null:
+		return
+	_cooldown_remaining = maxf(_cooldown_remaining, stats.attack_cooldown)
+
+
 func _ai_tick(delta: float) -> void:
-	_cooldown_remaining = maxf(_cooldown_remaining - delta, 0.0)
 	_alert_remaining = maxf(_alert_remaining - delta, 0.0)
 	_knockback_remaining = maxf(_knockback_remaining - delta, 0.0)
 	if _state == STATE_DEAD:
@@ -458,8 +468,12 @@ func _ai_tick(delta: float) -> void:
 	if not ai_enabled:
 		velocity = Vector2.ZERO
 		return
+	## 冷却只在非 STAGGER/DEAD 分支递减：弹反写入的满额 1.40 s 在 1.10 s 硬直内不缩水。
+	_cooldown_remaining = maxf(_cooldown_remaining - delta, 0.0)
 	var target: Node2D = _target()
-	_update_facing(target)
+	## 出招朝向锁定（8A-FIX）：只有 patrol/alert/chase 追向；windup 起手后不再转身。
+	if _state == STATE_PATROL or _state == STATE_ALERT or _state == STATE_CHASE:
+		_update_facing(target)
 	match _state:
 		STATE_PATROL:
 			_tick_patrol(target)

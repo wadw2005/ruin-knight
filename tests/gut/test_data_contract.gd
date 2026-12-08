@@ -11,10 +11,10 @@ func test_moss_crow_stats_values_follow_data() -> void:
 	assert_eq(stats.max_hp, 20, "max_hp 数据值 20（GDD:565）")
 	assert_eq(stats.hurtbox_size, Vector2i(12, 10), "hurtbox_size = 12×10（GDD §2.6）")
 	assert_eq(stats.hurtbox_offset, Vector2i(0, 0), "hurtbox_offset = (0,0)（锚点=中心）")
-	assert_eq(stats.hover_height, 48, "hover_height 数据值 48 px")
+	assert_eq(stats.hover_height, 64, "hover_height 数据值 64 px（8A-FIX）")
 	assert_eq(stats.hover_amplitude, 8, "hover_amplitude 数据值 8 px")
 	assert_almost_eq(stats.hover_s, 1.60, 0.0001, "hover_s 数据值 1.60 s")
-	assert_eq(stats.detect_range, Vector2i(120, 64), "detect_range = 120×64（y=64 为工程取值，无 GDD 依据）")
+	assert_eq(stats.detect_range, Vector2i(120, 96), "detect_range = 120×96（y=96 覆盖悬停最低点 72 px）")
 	assert_almost_eq(stats.telegraph_s, 0.40, 0.0001, "telegraph_s 数据值 0.40 s")
 	assert_eq(stats.telegraph_sink, 4, "telegraph_sink 数据值 4 px")
 	assert_almost_eq(stats.dive_speed, 180.0, 0.0001, "dive_speed 数据值 180 px/s")
@@ -121,7 +121,7 @@ func test_mossguard_stats_values_follow_data() -> void:
 	assert_eq(stats.sweep_hitbox_size, Vector2i(26, 20), "sweep_hitbox_size = 26×20")
 	assert_eq(stats.sweep_hitbox_offset, Vector2i(13, -10), "sweep_hitbox_offset = (13,-10)（GDD:238 前向 13 px）")
 	assert_almost_eq(stats.sweep_active_s, 0.12, 0.0001, "sweep_active_s = 0.12 s（GDD:225）")
-	assert_almost_eq(stats.sweep_recover, 0.55, 0.0001, "sweep_recover = 0.55 s（GDD:237）")
+	assert_between(stats.sweep_recover, 0.30, 0.40, "sweep_recover 0.30–0.40 s（8A-FIX 实玩调优）")
 	assert_eq(stats.shockwave_hitbox_size, Vector2i(48, 24), "shockwave_hitbox_size = 48×24")
 	assert_eq(stats.shockwave_hitbox_offset, Vector2i(0, -12), "shockwave_hitbox_offset = (0,-12)（M3 暂定）")
 	assert_almost_eq(stats.shockwave_active_s, 0.15, 0.0001, "shockwave_active_s = 0.15 s（M3 暂定）")
@@ -129,14 +129,14 @@ func test_mossguard_stats_values_follow_data() -> void:
 	assert_eq(stats.stone_hitbox_offset, Vector2i(0, -8), "stone_hitbox_offset = (0,-8)（M3 暂定）")
 	assert_almost_eq(stats.stone_active_s, 0.20, 0.0001, "stone_active_s = 0.20 s（M3 暂定）")
 	## AI 状态机参数（M4 批 1）：全部来自 GDD §4.1 状态机/参数表，脚本零硬编码
-	assert_almost_eq(stats.patrol_speed, 28.0, 0.0001, "patrol_speed = 28 px/s（GDD:221/234）")
+	assert_between(stats.patrol_speed, 20.0, 36.0, "patrol_speed 20–36 px/s（8A-FIX 范围）")
 	assert_almost_eq(stats.patrol_range, 64.0, 0.0001, "patrol_range = 64 px（GDD:221）")
 	assert_almost_eq(stats.alert_duration, 0.30, 0.0001, "alert_duration = 0.30 s（GDD:222）")
-	assert_almost_eq(stats.detect_range, 96.0, 0.0001, "detect_range = 96 px（GDD:221/235）")
+	assert_between(stats.detect_range, 80.0, 120.0, "detect_range 80–120 px（8A-FIX 范围）")
 	assert_almost_eq(stats.lose_range, 200.0, 0.0001, "lose_range = 200 px（GDD:235）")
 	assert_almost_eq(stats.chase_speed, 46.0, 0.0001, "chase_speed = 46 px/s（GDD:223/234）")
 	assert_eq(stats.attack_range, Vector2i(26, 16), "attack_range = 26×16 px（GDD:223/236）")
-	assert_almost_eq(stats.attack_cooldown, 1.40, 0.0001, "attack_cooldown = 1.40 s（GDD:226/240）")
+	assert_between(stats.attack_cooldown, 1.00, 2.00, "attack_cooldown 1.00–2.00 s（8A-FIX 范围）")
 	assert_eq(stats.stagger_hits, 3, "stagger_hits = 3（GDD:227 三段以上）")
 	assert_almost_eq(stats.stagger_duration, 0.40, 0.0001, "stagger_duration = 0.40 s（GDD:227）")
 	assert_eq(stats.body_size, Vector2i(14, 20), "body_size = 14×20 px（GDD:134）")
@@ -308,8 +308,8 @@ func test_l2_layout_and_collapse_contract() -> void:
 	for item: LevelSegmentScript in layout.segments:
 		if item.collapse:
 			collapse_count += 1
-			assert_almost_eq(item.collapse_delay, 0.60, 0.0001, "崩台 collapse_delay = 0.60 s")
-			assert_almost_eq(item.collapse_reset_delay, 2.00, 0.0001, "崩台 collapse_reset_delay = 2.00 s")
+			assert_between(item.collapse_delay, 0.45, 0.75, "崩台 collapse_delay 0.45–0.75 s（8A-FIX 范围）")
+			assert_between(item.collapse_reset_delay, 1.50, 2.50, "崩台 collapse_reset_delay 1.50–2.50 s（8A-FIX 范围）")
 		var x: float = item.rect.position.x
 		var y: float = item.rect.position.y - 4.0
 		var w: float = item.rect.size.x

@@ -1,5 +1,5 @@
 extends Node
-## RK-033 苔鸦探针（M4 批 3）：13 tag（12 + 地面 raycast），见 out/exec-m1m2-fix/M4-batch03-dev.md §6。
+## RK-033 苔鸦探针（M4 批 3 + 8A-FIX）：15 tag，见 out/exec-m1m2-fix/M4-batch03-dev.md §6。
 ## M4 批 5B 追加 MC_ground_raycast（激活时向下探测层 1；无命中回退 _ready 缓存）。
 ## 只读状态事实、不写 res://；阈值由 data/enemies/moss_crow_stats.tres 派生；
 ## 全局 MAXF=5400 帧护栏；fails>0 → exit 1（探针必须自 quit，否则 run_checks 判超时）。
@@ -23,6 +23,7 @@ func _ready() -> void:
 	await _c_ground_raycast()
 	await _c_hover()
 	await _c_detect()
+	await _c_detect_vertical()
 	await _c_telegraph()
 	await _c_shadow()
 	await _c_dive()
@@ -30,6 +31,7 @@ func _ready() -> void:
 	await _c_stagger()
 	await _c_cooldown()
 	await _c_death()
+	await _c_dead_fall()
 	await _c_dive_miss()
 	await _c_activate_idempotent()
 	print("[probe] summary fails=%d" % fails)
@@ -173,11 +175,30 @@ func _c_detect() -> void:
 	e.activate_ai()
 	await _step(60)
 	var far_hover: bool = e._state == E.STATE_HOVER
+	## 玩家按真实站地位放置（y=0），不再抬到 -16 掩盖纵向门限；纵向最差情形由 MC_detect_vertical 专测。
 	p.global_position = Vector2(120.0, 0.0)
 	p.velocity = Vector2.ZERO
 	var frames: int = await _wait(E.STATE_TELEGRAPH, 5)
 	var ok: bool = far_hover and frames >= 0
 	_check("MC_detect", ok, "far_hover=%s frames=%d" % [str(far_hover), frames])
+
+
+## MC_detect_vertical（8A-FIX repair）：玩家站地（y=0），苔鸦悬停最低点 = hover_height + amplitude = 72 px，
+## 仍须落在 detect_range.y 内并真实触发前摇；回退 y=64 时本用例必红。
+func _c_detect_vertical() -> void:
+	await _reset(130.0)
+	e.activate_ai()
+	p.global_position = Vector2(100.0, 0.0)
+	p.velocity = Vector2.ZERO
+	## 相位取 sin=-1（elapsed=1.2 s）的下一帧，让悬停位置精确落在最低点。
+	e._state_elapsed = 1.2 - dt
+	await _step(1)
+	var delta_y: float = absf(p.global_position.y - e.global_position.y)
+	var expected: float = float(S.hover_height) + float(S.hover_amplitude)
+	var ok: bool = absf(delta_y - expected) <= 0.5 and e._state == E.STATE_TELEGRAPH
+	_check("MC_detect_vertical", ok,
+			"delta_y=%.1f expect=%.1f limit=%d state=%s" % [
+				delta_y, expected, S.detect_range.y, e._state])
 
 
 ## MC_telegraph：0.40 s = 24 帧、下沉 telegraph_sink、前摇无判定盒、落点全程锁定。
@@ -307,12 +328,10 @@ func _c_death() -> void:
 	await _reset(120.0)
 	e.activate_ai()
 	var hit: bool = e.take_hit(999, "horizontal")
-	var y0: float = e.global_position.y
 	var ok: bool = hit and e._state == E.STATE_DEAD and e._hurtbox.is_disabled() \
 			and e.is_inside_tree() and e._health.current_hp() == 0
 	await _step(60)
-	ok = ok and e._state == E.STATE_DEAD and absf(e.global_position.y - y0) < 0.01 \
-			and e.is_inside_tree()
+	ok = ok and e._state == E.STATE_DEAD and e.is_inside_tree()
 	e.activate_ai()
 	await _step(1)
 	ok = ok and e._state == E.STATE_DEAD and e._health.current_hp() == 0
@@ -320,6 +339,28 @@ func _c_death() -> void:
 			"state=%s disabled=%s hp=%d in_tree=%s" % [
 				e._state, str(e._hurtbox.is_disabled()), e._health.current_hp(),
 				str(e.is_inside_tree())])
+
+
+## MC_dead_fall（8A-FIX）：死亡不再悬空——下坠到地面投影，落地后播完 death 再隐藏精灵。
+func _c_dead_fall() -> void:
+	await _reset(120.0)
+	e.activate_ai()
+	var y0: float = e.global_position.y
+	e.take_hit(999, "horizontal")
+	var guard: int = 0
+	while not e._dead_landed and guard < 180:
+		await _step(1)
+		guard += 1
+	var rest_y: float = e._ground_y - float(S.hurtbox_size.y) * 0.5
+	var fell: bool = e._dead_landed and e.global_position.y > y0 \
+			and absf(e.global_position.y - rest_y) <= 0.5
+	var visible_on_land: bool = e._body_sprite != null and e._body_sprite.visible
+	await _step(int(0.35 / dt))
+	var hidden_after: bool = e._body_sprite != null and not e._body_sprite.visible
+	_check("MC_dead_fall", fell and visible_on_land and hidden_after,
+			"y=%.1f->%.1f rest=%.1f landed=%s visible=%s hidden=%s" % [
+				y0, e.global_position.y, rest_y, str(e._dead_landed),
+				str(visible_on_land), str(hidden_after)])
 
 
 ## MC_dive_miss：玩家在落点外（x 偏移 200）→ 全程无命中，仍正常收招进 climb。

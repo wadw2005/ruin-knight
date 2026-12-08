@@ -16,7 +16,8 @@ const EXPECTED_TAGS: Array[String] = [
 	"S13_a", "S13_b", "S13_c", "S13_d",
 	"M_idle", "M_run", "M_jump_rise", "M_jump_fall", "M_land",
 	"M_air_attack_rise", "M_air_attack_fall",
-	"M_attack_1", "M_attack_2", "M_attack_3",
+	"M_attack_1", "M_attack_2", "M_attack_3", "M_combo_early",
+	"M_attack_fx", "M_parry_fx", "M_parry_cooldown",
 	"M_block", "M_parry", "M_block_recover", "M_hurt", "M_dead",
 ]
 const MAX_WAIT_FRAMES: int = 240
@@ -64,6 +65,8 @@ func _ready() -> void:
 	await _p_m_attack_1()
 	await _p_m_attack_2()
 	await _p_m_attack_3()
+	await _p_m_combo_early()
+	await _p_m_attack_fx()
 	await _p_m_block()
 	await _p_m_parry()
 	await _p_m_block_recover()
@@ -391,6 +394,49 @@ func _p_m_attack_3() -> void:
 	_check("M_attack_3", ok, detail)
 
 
+## 批 8A-FIX t76：连段容错——攻击动画整个持续时间内按下攻击都要缓存下一段。
+## 旧实现只认 active+combo_window 与末段 attack_buffer 前输入，attack_1 前摇早段（0.03s）按攻击会
+## 直接被丢弃，出现「只打出第一段」。本用例在前摇早段第二次按攻击，断言缓存成立且段末进入 attack_2。
+func _p_m_combo_early() -> void:
+	await _reset_arena()
+	await _press("attack")
+	await _step(1)
+	var elapsed_before: float = _player._attack_elapsed
+	var windup: float = _player.weapon.steps[0].windup_s
+	await _press("attack")
+	var buffered: bool = _player._combo_buffered
+	var early: bool = elapsed_before > 0.0 and elapsed_before < windup
+	var entered: bool = await _wait_until(func() -> bool: return _player._current_state == "attack_2", 60)
+	var ok: bool = buffered and early and entered
+	var detail: String = "elapsed0=%.3f windup=%.3f buffered=%s state=%s" % [
+		elapsed_before, windup, str(buffered), _player._current_state,
+	]
+	await _wait_until(func() -> bool: return _player._combat_state == "none", 120)
+	_check("M_combo_early", ok, detail)
+
+
+## 8A-FIX：三段攻击刀光走段条带（attack_1 = 3 帧），结束必须隐藏（不留残影）。
+func _p_m_attack_fx() -> void:
+	await _reset_arena()
+	await _press("attack")
+	await _step(2)
+	var fx: Sprite2D = _player._attack_fx
+	var step: Resource = _player.weapon.steps[0]
+	var frames_ok: bool = _player.weapon.steps.size() >= 3 \
+			and int(_player.weapon.steps[0].fx_frames) == 3 \
+			and int(_player.weapon.steps[1].fx_frames) == 3 \
+			and int(_player.weapon.steps[2].fx_frames) == 5 \
+			and _player.weapon.steps[0].fx_strip != null \
+			and _player.weapon.steps[1].fx_strip != null \
+			and _player.weapon.steps[2].fx_strip != null
+	var shown: bool = frames_ok and fx != null and fx.visible and fx.texture == step.fx_strip and fx.hframes == int(step.fx_frames)
+	await _wait_until(func() -> bool: return _player._combat_state == "none", 120)
+	var hidden: bool = fx != null and not fx.visible
+	_check("M_attack_fx", shown and hidden, "steps3/3/5=%s shown=%s hidden=%s hframes=%d" % [
+		str(frames_ok), str(shown), str(hidden), fx.hframes if fx != null else -1,
+	])
+
+
 func _p_m_block() -> void:
 	await _reset_arena()
 	_hold("block")
@@ -406,15 +452,23 @@ func _p_m_parry() -> void:
 	await _reset_arena()
 	if PlayerTuning.parry_window < 4.0 * _dt:
 		_check("M_parry", false, "window_too_small=%.3f dt=%.5f" % [PlayerTuning.parry_window, _dt])
+		_check("M_parry_fx", false, "window_too_small")
+		_check("M_parry_cooldown", false, "window_too_small")
 		return
 	var entered: float = await _block_and_wait(_parry_sample)
 	_mossguard.sweep()
 	var ok: bool = await _wait_until(func() -> bool: return _player._current_state == "parry", 30)
 	var margin: float = (PlayerTuning.parry_window - (entered + _dt)) * float(Engine.physics_ticks_per_second)
+	var cd_ok: bool = _mossguard._cooldown_remaining >= MossguardStats.attack_cooldown - 0.02
+	_check("M_parry_cooldown", cd_ok, "cd=%.2f expect=%.2f" % [_mossguard._cooldown_remaining, MossguardStats.attack_cooldown])
 	ok = ok and _player.last_state == "parry" and _hp() == PlayerTuning.max_hp and margin >= MARGIN_MIN_FRAMES
-	var detail: String = "state=%s last=%s hp=%d entered=%.4f margin=%.2f" % [
-		_player._current_state, _player.last_state, _hp(), entered, margin,
+	var detail: String = "state=%s last=%s hp=%d entered=%.4f margin=%.2f cd=%.2f" % [
+		_player._current_state, _player.last_state, _hp(), entered, margin, _mossguard._cooldown_remaining,
 	]
+	var fx_on: bool = _player._parry_fx != null and _player._parry_fx.visible
+	await _step(18)
+	var fx_off: bool = _player._parry_fx != null and not _player._parry_fx.visible
+	_check("M_parry_fx", fx_on and fx_off, "on=%s off_after=0.30s=%s" % [str(fx_on), str(fx_off)])
 	_release_all()
 	_check("M_parry", ok, detail)
 

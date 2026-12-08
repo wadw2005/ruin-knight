@@ -26,6 +26,10 @@ var respawn_frame: int = 0
 var unused_mod: Color = Color(1, 1, 1, 1)
 var used_mod: Color = Color(0, 0, 0, 0)
 var _e1_at_respawn: float = 0.0
+var _e1_pre_hp: int = -1
+var _e1_boxes_pre: int = 0
+var _e2_boxes_pre: int = 0
+var _e1_box_active_s: float = 0.0
 var _death_frame: int = 0
 
 
@@ -143,11 +147,20 @@ func _c_checkpoint_light() -> void:
 		level._checkpoint_position.y, str(light_ok), str(duration_ok), str(width_ok)])
 
 
-## 死前把两只敌人各打 8：e1（重生点右侧）应复位，e2（左侧）不应复位。
+## 死前把两只敌人都打到 0 血：e1（重生点右侧）应复位，e2（左侧）不应复位。
+## e1 手工盒 5.0 s（必须活过 1.2 s 重生延迟），e2 0.5 s 自然到期作负分支；
+## 记录 active_s 防止把 e1 改回 0.5 s 造成「盒已自然到期」的假绿。
 func _c_enemy_prep() -> void:
 	e1.activate_ai()
-	e1.take_hit(8, "horizontal")
-	e2.take_hit(8, "horizontal")
+	e1.take_hit(999, "horizontal")
+	e2.take_hit(999, "horizontal")
+	_e1_pre_hp = e1._health.current_hp()
+	e1._spawn_hitbox("sweep_test", 4, 18, "horizontal", Vector2i(26, 16), Vector2i(13, -10), 5.0)
+	e2._spawn_hitbox("sweep_test", 4, 18, "horizontal", Vector2i(26, 16), Vector2i(13, -10), 0.5)
+	_e1_boxes_pre = e1._live_hitboxes.size()
+	_e2_boxes_pre = e2._live_hitboxes.size()
+	if _e1_boxes_pre > 0:
+		_e1_box_active_s = float(e1._live_hitboxes[0]["active_s"])
 	await _step(10)
 
 
@@ -187,10 +200,12 @@ func _c_death_fade() -> void:
 
 ## RS_death_terminal：1.15 s（重生点前 0.05 s）仍死亡、0 血、未被传送。
 func _c_death_terminal() -> void:
-	var ok: bool = p._dead and p._health.current_hp() == 0 			and absf(p.global_position.y - _death_y) <= 1.0 and level.respawn_count() == 0
-	_check("RS_death_terminal", ok, "dead=%s hp=%d dy=%.2f count=%d" % [
+	await _wait_since_death(PlayerTuning.respawn_delay - 0.05)
+	var elapsed_ok: bool = (seen - _death_frame) >= int(ceil((PlayerTuning.respawn_delay - 0.05) / dt))
+	var ok: bool = p._dead and p._health.current_hp() == 0 			and absf(p.global_position.y - _death_y) <= 1.0 and level.respawn_count() == 0 			and elapsed_ok
+	_check("RS_death_terminal", ok, "dead=%s hp=%d dy=%.2f count=%d elapsed=%d" % [
 		str(p._dead), p._health.current_hp(),
-		p.global_position.y - _death_y, level.respawn_count()])
+		p.global_position.y - _death_y, level.respawn_count(), seen - _death_frame])
 
 
 ## RS_pos + RS_combo_clear：延迟到点后回检查点、站地、战斗中间态清零。
@@ -237,15 +252,17 @@ func _c_invuln_1s() -> void:
 		str(hit_early), hp_early, str(hit_late), hp_late])
 
 
-## RS_enemy_reset：右侧 e1 回出生点满血 patrol；左侧 e2 保持 32 血不回位。
+## RS_enemy_reset：右侧 e1 从 0 血回满/patrol/受击框开；左侧 e2 保持 0 血/DEAD/不复活。
 func _c_enemy_reset() -> void:
-	var e1_ok: bool = e1._health.current_hp() == e1._health.max_hp() 			and absf(_e1_at_respawn - 1200.0) <= 1.0 			and e1._state == E.STATE_PATROL and not e1._hurtbox.is_disabled()
-	var e2_ok: bool = e2._health.current_hp() == 32 			and absf(e2.global_position.x - 900.0) <= 1.0
-	var boxes_ok: bool = e1._live_hitboxes.is_empty() and e2._live_hitboxes.is_empty()
+	var e1_ok: bool = e1._health.current_hp() == e1._health.max_hp() 			and absf(_e1_at_respawn - 1200.0) <= 1.0 			and e1._state == E.STATE_PATROL and not e1._hurtbox.is_disabled() 			and _e1_pre_hp == 0
+	var e2_ok: bool = e2._health.current_hp() == 0 			and absf(e2.global_position.x - 900.0) <= 1.0 			and e2._state == E.STATE_DEAD and e2._hurtbox.is_disabled()
+	var boxes_ok: bool = _e1_boxes_pre == 1 and _e2_boxes_pre == 1 			and _e1_box_active_s >= 4.99 			and e1._live_hitboxes.is_empty() and e2._live_hitboxes.is_empty()
 	_check("RS_enemy_reset", e1_ok and e2_ok and boxes_ok,
-		"e1 hp=%d x@respawn=%.1f state=%s | e2 hp=%d x=%.1f boxes=%s" % [
-			e1._health.current_hp(), _e1_at_respawn, e1._state,
-			e2._health.current_hp(), e2.global_position.x, str(boxes_ok)])
+		"e1 pre_hp=%d hp=%d x@respawn=%.1f state=%s | e2 hp=%d x=%.1f state=%s | boxes pre=%d/%d active=%.2f now=%d/%d" % [
+			_e1_pre_hp, e1._health.current_hp(), _e1_at_respawn, e1._state,
+			e2._health.current_hp(), e2.global_position.x, e2._state,
+			_e1_boxes_pre, _e2_boxes_pre, _e1_box_active_s,
+			e1._live_hitboxes.size(), e2._live_hitboxes.size()])
 
 
 ## RS_heal_full：满血进入不消耗（event=full）；受伤后进入回满并置 used、关 monitoring。

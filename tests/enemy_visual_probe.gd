@@ -5,11 +5,14 @@ extends Node
 
 const MG = preload("res://scripts/enemies/mossguard_enemy.gd")
 const MC = preload("res://scripts/enemies/moss_crow_enemy.gd")
+const WI = preload("res://scripts/enemies/weeping_idol_enemy.gd")
 const MG_STATS = preload("res://data/enemies/mossguard_stats.tres")
 const MC_STATS = preload("res://data/enemies/moss_crow_stats.tres")
+const WI_STATS = preload("res://data/enemies/weeping_idol_stats.tres")
 const MG_BODY = preload("res://data/sprite_frames/mossguard_body_frames.tres")
 const MG_WEAPON = preload("res://data/sprite_frames/mossguard_weapon_frames.tres")
 const MC_BODY = preload("res://data/sprite_frames/moss_crow_body_frames.tres")
+const WI_BODY = preload("res://data/sprite_frames/weeping_idol_body_frames.tres")
 
 const EXPECTED_TAGS: Array[String] = [
 	"EV_MG_build", "EV_MG_patrol", "EV_MG_flip", "EV_MG_alert", "EV_MG_chase",
@@ -17,6 +20,7 @@ const EXPECTED_TAGS: Array[String] = [
 	"EV_MG_dead", "EV_MG_parry_asset",
 	"EV_MC_build", "EV_MC_telegraph_hold", "EV_MC_dive_hold", "EV_MC_climb_hold",
 	"EV_MC_dead",
+	"EV_WI_build", "EV_WI_states", "EV_WI_mark", "EV_WI_bullet",
 ]
 const MAXF: int = 5400
 const PARRY_ORANGE := Color("f77622")
@@ -28,6 +32,7 @@ var _seen: int = 0
 var _seen_tags: Array[String] = []
 var _mg: MG = null
 var _mc: MC = null
+var _wi: WI = null
 var _mock: Node2D = null
 
 
@@ -43,6 +48,9 @@ func _ready() -> void:
 	await _c_mc_build()
 	await _c_mc_telegraph_dive_climb()
 	await _c_mc_dead()
+	await _c_wi_build()
+	await _c_wi_states()
+	await _c_wi_mark_bullet()
 	_report()
 
 
@@ -177,7 +185,8 @@ func _c_mg_attack_cycle() -> void:
 	await _step(1)
 	var recover_orange: int = _count_orange_frame(MG_WEAPON, String(weapon.animation), weapon.frame)
 	var recover_fine: bool = recover_ok and _mg._state == MG.STATE_RECOVER
-	recover_fine = recover_fine and String(body.animation) == "stagger"
+	recover_fine = recover_fine and String(body.animation) == "idle"
+	recover_fine = recover_fine and String(body.animation) != "stagger"
 	recover_fine = recover_fine and body.frame == 0
 	recover_fine = recover_fine and not body.is_playing()
 	recover_fine = recover_fine and String(weapon.animation) == "stagger"
@@ -187,7 +196,7 @@ func _c_mg_attack_cycle() -> void:
 	recover_fine = recover_fine and recover_orange == 0
 	recover_fine = recover_fine and _mg._live_hitboxes.is_empty()
 	recover_fine = recover_fine and not _mg._windup_hold_active
-	_check("EV_MG_recover", recover_fine, "state=%s frame=%d weapon_frame=%d orange=%d boxes=%d" % [_mg._state, body.frame, weapon.frame, recover_orange, _mg._live_hitboxes.size()])
+	_check("EV_MG_recover", recover_fine, "state=%s body=%s frame=%d weapon=%s weapon_frame=%d orange=%d boxes=%d" % [_mg._state, body.animation, body.frame, weapon.animation, weapon.frame, recover_orange, _mg._live_hitboxes.size()])
 
 
 func _c_mg_stagger() -> void:
@@ -336,6 +345,79 @@ func _c_mc_dead() -> void:
 	_check("EV_MC_dead", ok, "state=%s anim=%s frame=%d" % [_mc._state, String(body.animation), body.frame])
 
 
+## 8A-FIX：泣石像视觉层——Body 精灵（idle 4f）+ 蓄力落点虚影 + 石弹贴图。
+func _c_wi_build() -> void:
+	await _reset_wi(Vector2(100.0, 0.0), Vector2(120.0, 0.0))
+	var body: AnimatedSprite2D = _wi._body_sprite
+	var mark: Sprite2D = _wi._telegraph_mark
+	var ok: bool = body != null and mark != null
+	if ok:
+		ok = body.sprite_frames == WI_BODY and body.centered
+		ok = ok and body.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST
+		ok = ok and body.offset.is_equal_approx(Vector2(0.0, -16.0))
+		ok = ok and absf(_sprite_rect(body, String(body.animation), body.frame).end.y) < 0.01
+		ok = ok and String(body.animation) == "idle"
+		ok = ok and _wi._state == WI.STATE_DORMANT
+		ok = ok and mark.texture != null and not mark.visible
+	_check("EV_WI_build", ok, "body=%s anim=%s offset=%s" % [
+		str(body != null), String(body.animation), str(body.offset if body != null else Vector2.ZERO)])
+
+
+## 8A-FIX：六态→动画映射（dormant/recover=idle、charge/fire、shatter/break）。
+func _c_wi_states() -> void:
+	await _reset_wi(Vector2(100.0, 0.0), Vector2(120.0, 0.0))
+	_wi.activate_ai()
+	var body: AnimatedSprite2D = _wi._body_sprite
+	var charge_ok: bool = await _wait_wi(WI.STATE_CHARGE, 120)
+	await _step(1)
+	var charge_anim: bool = String(body.animation) == "charge"
+	var fire_ok: bool = await _wait_wi(WI.STATE_FIRE, 120)
+	await _step(1)
+	var fire_anim: bool = String(body.animation) == "fire"
+	var recover_ok: bool = await _wait_wi(WI.STATE_RECOVER, 60)
+	await _step(1)
+	var recover_anim: bool = String(body.animation) == "idle"
+	_check("EV_WI_states", charge_ok and charge_anim and fire_ok and fire_anim and recover_ok and recover_anim,
+		"charge=%s/%s fire=%s/%s recover=%s/%s" % [
+			str(charge_ok), str(charge_anim), str(fire_ok), str(fire_anim), str(recover_ok), str(recover_anim)])
+
+
+## 8A-FIX：蓄力期落点虚影贴在锁定落点，出弹/后摇隐藏；石弹带 6×6 贴图。
+func _c_wi_mark_bullet() -> void:
+	await _reset_wi(Vector2(100.0, 0.0), Vector2(120.0, 0.0))
+	_wi.activate_ai()
+	var mark: Sprite2D = _wi._telegraph_mark
+	var charge_ok: bool = await _wait_wi(WI.STATE_CHARGE, 120)
+	await _step(2)
+	var landing: Vector2 = _wi.get_landing_point()
+	var mark_ok: bool = charge_ok and mark.visible and mark.global_position.distance_to(landing) <= 0.01
+	var fire_ok: bool = await _wait_wi(WI.STATE_FIRE, 120)
+	await _step(1)
+	var bullet: Node = _wi.get_node_or_null("StoneBullet")
+	var bullet_sprite: Sprite2D = null
+	if bullet != null:
+		bullet_sprite = bullet.get_node_or_null("Sprite") as Sprite2D
+	var bullet_ok: bool = fire_ok and bullet_sprite != null and bullet_sprite.texture != null \
+			and bullet_sprite.texture.get_size() == Vector2(6.0, 6.0)
+	var recover_ok: bool = await _wait_wi(WI.STATE_RECOVER, 60)
+	await _step(1)
+	var hidden: bool = not mark.visible
+	_check("EV_WI_mark", mark_ok and recover_ok and hidden,
+		"mark=%s landing=%s hidden_after=%s" % [str(mark_ok), str(landing), str(hidden)])
+	_check("EV_WI_bullet", bullet_ok, "fire=%s bullet=%s" % [str(fire_ok), str(bullet_sprite != null)])
+
+
+func _reset_wi(enemy_pos: Vector2, target_pos: Vector2) -> void:
+	await _clear_actors()
+	_wi = WI.new()
+	_wi.stats = WI_STATS
+	_wi.position = enemy_pos
+	add_child(_wi)
+	await _step(2)
+	_spawn_mock(target_pos)
+	await _step(1)
+
+
 func _reset_mg(enemy_pos: Vector2, target_pos: Vector2) -> void:
 	await _clear_actors()
 	_mg = MG.new()
@@ -371,11 +453,14 @@ func _clear_actors() -> void:
 		_mg.queue_free()
 	if _mc != null and is_instance_valid(_mc):
 		_mc.queue_free()
+	if _wi != null and is_instance_valid(_wi):
+		_wi.queue_free()
 	if _mock != null and is_instance_valid(_mock):
 		_mock.remove_from_group("player")
 		_mock.queue_free()
 	_mg = null
 	_mc = null
+	_wi = null
 	_mock = null
 	await _step(2)
 
@@ -394,6 +479,14 @@ func _wait_mc(state: String, maxf: int) -> bool:
 			return true
 		await _step(1)
 	return _mc._state == state
+
+
+func _wait_wi(state: String, maxf: int) -> bool:
+	for i in range(maxf):
+		if _wi._state == state:
+			return true
+		await _step(1)
+	return _wi._state == state
 
 
 func _step(count: int) -> void:

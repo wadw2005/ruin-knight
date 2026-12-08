@@ -1,5 +1,5 @@
 extends Node
-## RK-031 苔甲卫 AI 探针（M4 批 1）：14 个 tag，见 out/exec-m1m2-fix/M4-batch01-dev.md §6。
+## RK-031 苔甲卫 AI 探针（M4 批 1 + 8A-FIX）：17 个 tag，见 out/exec-m1m2-fix/M4-batch01-dev.md §6。
 ## 只读状态事实、不写 res://；阈值由 .tres 派生；全局帧护栏；fails>0 → exit 1。
 const E = preload("res://scripts/enemies/mossguard_enemy.gd")
 const P = preload("res://scripts/player/player.gd")
@@ -21,6 +21,9 @@ func _ready() -> void:
 	await _c_hurt_kb()
 	await _c_death()
 	await _c_parry()
+	await _c_facing_lock()
+	await _c_vertical_dodge()
+	await _c_parry_cooldown()
 	await _c_stagger_dormant()
 	print("[probe] summary fails=%d" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
@@ -191,6 +194,57 @@ func _c_death() -> void:
 	_check("AI_death", hp_before == 5 and lethal and dead and no_atk and e._state == "dead",
 		"hp=%d lethal=%s dead=%s" % [hp_before, str(lethal), str(dead)])
 ## F3：ai_enabled=false（休眠/探针态）时 stagger 到期不得自行转 chase/windup/active，也不得位移。
+## 8A-FIX：WINDUP/ACTIVE/RECOVER 锁定朝向——前摇中玩家换边不得甩头。
+func _c_facing_lock() -> void:
+	if await _windup(20.0) < 0:
+		_check("AI_facing_lock", false, "no_windup")
+		return
+	var facing0: int = e._facing
+	p.global_position = Vector2(40.0, 0.0)
+	await _step(5)
+	var windup_ok: bool = facing0 == -1 and e._facing == facing0 and e._state == "windup"
+	await _wait("active", 120, true)
+	var active_ok: bool = e._facing == facing0 and e._state == "active"
+	await _wait("recover", 60, true)
+	var recover_ok: bool = e._facing == facing0 and e._state == "recover"
+	_check("AI_facing_lock", windup_ok and active_ok and recover_ok,
+		"facing=%d->%d windup=%s active=%s recover=%s" % [facing0, e._facing, str(windup_ok), str(active_ok), str(recover_ok)])
+
+
+## 8A-FIX：贴地横扫的纵向容差 16 px——站在 64 px 高处不被打中。
+func _c_vertical_dodge() -> void:
+	if await _windup(20.0) < 0:
+		_check("AI_vertical_dodge", false, "no_windup")
+		return
+	p.global_position = Vector2(0.0, -64.0)
+	p.velocity = Vector2.ZERO
+	p.set_physics_process(false)
+	var hp0: int = p._health.current_hp()
+	await _wait("active", 180, true)
+	await _step(4)
+	_check("AI_vertical_dodge", p._health.current_hp() == hp0,
+		"hp=%d->%d state=%s" % [hp0, p._health.current_hp(), e._state])
+
+
+## 8A-FIX：弹反写满额冷却，且 STAGGER 期间冷却冻结——硬直结束仍剩 attack_cooldown。
+func _c_parry_cooldown() -> void:
+	if await _windup(20.0) < 0:
+		_check("AI_parry_cooldown", false, "no_windup")
+		return
+	e.apply_attack_cooldown()
+	e.stagger(T.parry_stagger)
+	for i: int in range(_frames(T.parry_stagger) + 12):
+		if e._state != "stagger":
+			break
+		await _step(1)
+	var rem: float = e._cooldown_remaining
+	var frozen: bool = absf(rem - S.attack_cooldown) <= 0.02
+	var to_windup: int = await _wait("windup", 240, true)
+	var waited: bool = to_windup >= _frames(S.attack_cooldown) - 2
+	_check("AI_parry_cooldown", frozen and waited and e._state == "windup",
+		"rem=%.3f expect=%.3f to_windup=%d" % [rem, S.attack_cooldown, to_windup])
+
+
 func _c_stagger_dormant() -> void:
 	await _reset(160.0)
 	var x0: float = e.global_position.x

@@ -1,9 +1,9 @@
 {
-  "captured_at": "2026-12-08T02:49:41+08:00",
-  "captured_commit": "28d75bffe9d3d66a8c4c84768f4f473a0dd7b7ce",
+  "captured_at": "2026-12-08T21:37:39+08:00",
+  "captured_commit": "cb7ffa6e553f4768a1732270d953f711d957ec3f",
   "captured_dirty": [],
   "note": "由 tools/compare_golden.py --write 生成；带 captured_commit 供新鲜度判定",
-  "previous_captured_commit": "715312b37c386cf17aae28192e720c91bcbc47d7",
+  "previous_captured_commit": "28d75bffe9d3d66a8c4c84768f4f473a0dd7b7ce",
   "scenes": {
     "scenes/backgrounds/parallax_bg.tscn": {
       "exit_code": 0,
@@ -241,8 +241,8 @@
         "camera|room=3200x180|look_ahead": "12.0",
         "camera|room=3200x180|room": "3200",
         "camera|room=3200x180|start_speed": "45",
-        "dump|scene=res://scenes/levels/l1_graybox.tscn|named": "57",
-        "dump|scene=res://scenes/levels/l1_graybox.tscn|pos": "149",
+        "dump|scene=res://scenes/levels/l1_graybox.tscn|named": "63",
+        "dump|scene=res://scenes/levels/l1_graybox.tscn|pos": "155",
         "level|id=l1|checkpoints": "2",
         "level|id=l1|segments": "16",
         "level|id=l1|width": "3200",
